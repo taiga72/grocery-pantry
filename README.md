@@ -1,4 +1,4 @@
-# Grocery + Pantry
+# Kusina
 
 Shared grocery list, pantry, meals and budget for a two-person household in Cebu (₱).
 Mobile-first web app (iPhone Safari / Home Screen), Material 3 design from `design-reference/`.
@@ -47,6 +47,20 @@ Mobile-first web app (iPhone Safari / Home Screen), Material 3 design from `desi
 6. Supabase → Authentication → **URL Configuration**: Site URL = your Vercel URL; add `https://YOUR-VERCEL-URL/**`
    under Redirect URLs.
 
+### 2c. Phone notifications (Phase 6)
+1. Supabase → **SQL Editor** → paste all of `supabase/migrations/20261211020000_push.sql` → **Run**.
+   It makes two server-only tables and an hourly job that calls `https://grocery-pantry-rho.vercel.app/api/push`
+   (change that URL in the file first if your app lives elsewhere). If the `pg_cron` or `pg_net` line fails, turn both
+   on under Database → Extensions and run the file again.
+2. Supabase → Project Settings → **API Keys** → copy the **secret** key (`sb_secret_…`, or the legacy `service_role` key).
+   Vercel → Project → Settings → Environment Variables → add `SUPABASE_SECRET_KEY` with it → **Redeploy**.
+   This key can read every household's data: keep it in Vercel only.
+3. On iPhone: open the app in Safari → Share → **Add to Home Screen** → open Kusina from the Home Screen →
+   Reminders (bell on Home) → **Turn on**. A test notification should arrive. iOS 16.4 or newer is needed.
+
+The notification keys (VAPID) are made automatically on first use and stored in `app_secrets`.
+Each household gets at most one notification a day, in the hour picked under Reminders → Send at.
+
 ### 3. First run
 1. Open the Vercel URL, tap **Continue with Google** (or create an email + password account), then choose **Start new** — the starter Weekly, Every 2 weeks
    and Household items are added automatically.
@@ -71,4 +85,5 @@ npm run build   # typecheck + production build
    Receipt review, Past trips, household spending
 5. ✅ Meals (week plan, ingredients vs pantry/list, swap), Budget (combined budget by category, week/month,
    snack card + limit, price changes, recent trips), Home overview
-6. PWA install + Web Push notifications
+6. ✅ Kusina name and icon, installable app (manifest, service worker, offline shell), Web Push: once-a-day
+   notification for expiring items, low stock, shopping day and tonight's meal (`api/push.ts`, hourly Supabase pg_cron job)

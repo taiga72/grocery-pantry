@@ -9,7 +9,9 @@ import { dueLabel, expiringSoon, kindLabel, notificationSettings, pendingEntry, 
 import { LIST_LABELS, type Item, type ListEntry } from '../data/types';
 import { formatQty } from '../lib/format';
 import { stockText } from './pantry/stockText';
+import { PhoneNotifications } from './settings/PhoneNotifications';
 
+const HOURS = Array.from({ length: 17 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`); // 6 AM to 10 PM
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function Reminders() {
@@ -55,7 +57,7 @@ export function Reminders() {
         <section className="notify-preview" aria-label="Today's summary">
           <span aria-hidden="true" className="notify-preview__icon"><Icon name="bell" size={20} /></span>
           <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span className="muted" style={{ fontSize: 12 }}>Grocery + Pantry · {formatTime(n.dailySummaryTime)}</span>
+            <span className="muted" style={{ fontSize: 12 }}>Kusina · {formatTime(n.dailySummaryTime)}</span>
             <span style={{ fontSize: 15, fontWeight: 500 }}>{summaryTitle(expiring, low)}</span>
             {summaryBody(expiring, low) && <span className="muted" style={{ fontSize: 14 }}>{summaryBody(expiring, low)}</span>}
           </span>
@@ -108,7 +110,13 @@ export function Reminders() {
         )}
 
         <h2 className="section-title" style={{ margin: '4px 0 0 8px' }}>Notify me</h2>
+        <PhoneNotifications />
         <section className="white-card" style={{ padding: '0 16px' }}>
+          <label className="ofield" style={{ margin: '16px 0 8px' }}><span style={{ background: '#fff' }}>Send at</span>
+            <select value={n.dailySummaryTime} onChange={(e) => void setPref({ dailySummaryTime: e.target.value })}>
+              {HOURS.map((h) => <option key={h} value={h}>{formatTime(h)}</option>)}
+            </select>
+          </label>
           <Switch label="Expiry alerts" supporting={`${n.expiryDaysBefore} day${n.expiryDaysBefore === 1 ? '' : 's'} before the date, and on the day`} checked={n.expiry} onChange={(v) => void setPref({ expiry: v })} />
           {n.expiry && (
             <label className="ofield" style={{ margin: '4px 0 12px' }}><span style={{ background: '#fff' }}>Default warning</span>
@@ -117,9 +125,9 @@ export function Reminders() {
               </select>
             </label>
           )}
-          <Switch label="Low stock alerts" supporting="When an item drops below its minimum" checked={n.lowStock} onChange={(v) => void setPref({ lowStock: v })} />
-          <Switch label="Daily summary" supporting={`Every morning at ${formatTime(n.dailySummaryTime)}`} checked={n.dailySummary} onChange={(v) => void setPref({ dailySummary: v })} />
-          <Switch label="Shopping day nudge" supporting={`${WEEKDAYS[n.shoppingWeekday]} morning, with your list`} checked={n.shoppingDay} onChange={(v) => void setPref({ shoppingDay: v })} />
+          <Switch label="Low stock alerts" supporting="Items below their minimum that aren't on a list yet" checked={n.lowStock} onChange={(v) => void setPref({ lowStock: v })} />
+          <Switch label="Tonight's meal" supporting="What's planned for dinner" checked={n.dailySummary} onChange={(v) => void setPref({ dailySummary: v })} />
+          <Switch label="Shopping day nudge" supporting={`On ${WEEKDAYS[n.shoppingWeekday]}s, with how much is on your list`} checked={n.shoppingDay} onChange={(v) => void setPref({ shoppingDay: v })} />
           {n.shoppingDay && (
             <label className="ofield" style={{ margin: '4px 0 12px' }}><span style={{ background: '#fff' }}>Shopping day</span>
               <select value={n.shoppingWeekday} onChange={(e) => void setPref({ shoppingWeekday: Number(e.target.value) })}>
@@ -128,7 +136,7 @@ export function Reminders() {
             </label>
           )}
         </section>
-        <p className="muted" style={{ fontSize: 12, padding: '0 8px' }}>Phone notifications switch on in a later update. Until then, these show here and on Home.</p>
+        <p className="muted" style={{ fontSize: 12, padding: '0 8px' }}>One notification a day at {formatTime(n.dailySummaryTime)}, only when there's something to say. Everything also shows here and on Home.</p>
       </div>
     </div>
   );

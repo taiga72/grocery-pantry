@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { previousMonth, snackSpend, useSpendingData } from '../data/budget';
@@ -6,6 +7,7 @@ import { dayKey, mealOn, readinessLine } from '../data/meals';
 import { expiringSoon, notificationSettings, runningLow, type Expiring } from '../data/pantry';
 import { listEntries, listProgress, plannedMonthly } from '../data/selectors';
 import { greeting, initial, longDate, peso } from '../lib/format';
+import { isIOS, isStandalone } from '../lib/push';
 
 export function Home() {
   const { me, household, entries, items, meals } = useReadyHousehold();
@@ -41,6 +43,7 @@ export function Home() {
         </div>
       </header>
       <div className="scroll">
+        <InstallBanner />
         <Link to="/meals" className="card primary">
           <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--md-on-primary-container-variant)' }}>Tonight</span>
           <span style={{ fontSize: 22, lineHeight: 1.25 }}>{tonight ? tonight.title : 'Nothing planned yet'}</span>
@@ -118,4 +121,22 @@ function expiringLine(xs: Expiring[]) {
 
 function names(xs: string[]) {
   return xs.length <= 2 ? xs.join(', ') : `${xs.slice(0, 2).join(', ')} +${xs.length - 2}`;
+}
+
+const INSTALL_KEY = 'kusina.install-banner';
+
+/** On iPhone Safari: a nudge to add Kusina to the Home Screen (needed for notifications). */
+function InstallBanner() {
+  const [hidden, setHidden] = useState(() => !isIOS() || isStandalone() || localStorage.getItem(INSTALL_KEY) === 'hidden');
+  if (hidden) return null;
+  return (
+    <section className="card install-banner" aria-label="Add Kusina to your Home Screen">
+      <img src="/icons/apple-touch-icon.png" alt="" />
+      <Link to="/reminders" style={{ flex: 1, color: 'inherit', fontSize: 14, lineHeight: 1.4 }}>
+        <b style={{ fontWeight: 500 }}>Add Kusina to your Home Screen</b><br />
+        <span className="muted">It opens like an app and can send reminders. Tap to see how.</span>
+      </Link>
+      <button className="icon-btn" aria-label="Hide" onClick={() => { localStorage.setItem(INSTALL_KEY, 'hidden'); setHidden(true); }}><Icon name="close" size={20} /></button>
+    </section>
+  );
 }

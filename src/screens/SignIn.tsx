@@ -59,7 +59,7 @@ export function SignIn() {
 
   return (
     <main className="center-page">
-      <h1>Grocery + Pantry</h1>
+      <h1>Kusina</h1>
       <p>Your shared grocery list, pantry and budget.</p>
       <button type="button" className="btn google block" onClick={() => void google()} disabled={busy}>
         <GoogleLogo />Continue with Google
