@@ -93,7 +93,7 @@ export function ShoppingList() {
                 width="78" height="78" viewBox="0 0 78 78" className="cart-card__ring">
                 <circle cx="39" cy="39" r={R} fill="none" stroke="#3A3A3E" strokeWidth="9" />
                 {progress.percent > 0 && (
-                  <circle cx="39" cy="39" r={R} fill="none" stroke="var(--lime)" strokeWidth="9" strokeLinecap="round"
+                  <circle cx="39" cy="39" r={R} fill="none" style={{ stroke: "var(--lime)" }} strokeWidth="9" strokeLinecap="round"
                     strokeDasharray={`${(C * progress.percent) / 100} 999`} transform="rotate(-90 39 39)" />
                 )}
                 <text x="39" y="44" textAnchor="middle" fill="#fff" fontSize="15" fontWeight="700" fontFamily="inherit">{progress.percent}%</text>

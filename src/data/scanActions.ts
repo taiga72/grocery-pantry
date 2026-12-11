@@ -373,7 +373,7 @@ export function useScanActions() {
         let item = matchSavedLine(name, items) ?? undefined;
         if (!item) {
           const group = h.categories.find((c) => c.id === l.category_id)?.name ?? null;
-          const place = placeForNew({ storage: null, food_group: group, tag: l.tag, weight_kg: weight }, h.categories, h.locations);
+          const place = placeForNew({ storage: null, food_group: group, tag: l.tag, weight_kg: weight, name: l.name ?? undefined }, h.categories, h.locations);
           if (l.category_id && !place.category_id) place.category_id = l.category_id;
           item = check(
             await db().from('items').insert({ household_id: hid, name, ...place, track_stock: true, unit: weight ? 'kg' : null }).select().single(),

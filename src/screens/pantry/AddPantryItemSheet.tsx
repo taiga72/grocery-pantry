@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon';
 import { useSnackbar } from '../../components/Snackbar';
 import { useActions } from '../../data/actions';
 import { useReadyHousehold } from '../../data/HouseholdContext';
+import { smartDefaults } from '../../data/aisles';
 import { inPantry } from '../../data/pantry';
 import type { Location } from '../../data/types';
 import { bestMatches } from '../../lib/match';
@@ -23,8 +24,12 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
   const [stock, setStock] = useState<Qty>({ qty: null, unit: null });
   const [min, setMin] = useState<number | null>(null);
   const [bestBefore, setBestBefore] = useState('');
-  const [locationId, setLocationId] = useState(location.id);
-  const [categoryId, setCategoryId] = useState<string | null>(isHousehold ? householdCat?.id ?? null : null);
+  const [locationChoice, setLocationId] = useState<string | null>(null);
+  const [categoryChoice, setCategoryId] = useState<string | null | undefined>(isHousehold ? householdCat?.id ?? null : undefined);
+  // Smart defaults from the name until the person picks: "Milk" → Dairy & Eggs, Fridge.
+  const guess = useMemo(() => (isHousehold || name.trim().length < 3 ? null : smartDefaults(name, categories, locations)), [isHousehold, name, categories, locations]);
+  const locationId = locationChoice ?? guess?.location?.id ?? location.id;
+  const categoryId = categoryChoice !== undefined ? categoryChoice : (guess?.category?.id ?? null);
   const [section, setSection] = useState<string | null>(sections[0] ?? null);
   const [newSection, setNewSection] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,7 +62,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
   }
 
   return (
-    <BottomSheet title={isHousehold ? 'Add household item' : `Add to ${location.name}`} onClose={onClose}>
+    <BottomSheet title={isHousehold ? 'Add household item' : `Add to ${locations.find((l) => l.id === locationId)?.name ?? location.name}`} onClose={onClose}>
       <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <label className="ofield"><span>Item</span>
           <input data-autofocus value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" autoCapitalize="sentences" />

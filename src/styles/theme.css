@@ -430,3 +430,14 @@ body { background: var(--canvas); }
 .color-grid__dot { width: 56px; height: 56px; border-radius: 50%; border: none; cursor: pointer; font: 700 18px var(--md-font); }
 .color-grid__dot[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ink); }
 .btn.filled.danger { background: #D7322B; }
+
+/* Store-aisle switch */
+.aisles-card { background: var(--lime); gap: 8px; }
+.aisles-card h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+.aisles-card p { margin: 0; font-size: 14px; line-height: 1.45; }
+.aisle-preview { display: flex; flex-direction: column; gap: 12px; max-height: 58vh; overflow-y: auto; }
+.aisle-preview__changes { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.aisle-preview__changes b { font-weight: 700; }
+.aisle-preview__grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.aisle-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.aisle-chip b { font-weight: 800; }

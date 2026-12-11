@@ -1,4 +1,5 @@
 /** Receipt review: turning what Claude read into list check-offs, pantry stock, tags and price flags. */
+import { smartDefaults } from './aisles';
 import { barcodeFromLine } from '../lib/barcode';
 import { bestMatches, normalize } from '../lib/match';
 import { addQty, type Qty } from '../lib/qty';
@@ -125,17 +126,19 @@ export function spendingTag(line: Pick<ReviewLine, 'action' | 'tag'>): string | 
 }
 
 const GROUP_TO_CATEGORY: Record<string, string[]> = {
-  protein: ['protein', 'meat'],
-  vegetables: ['vegetables', 'veg'],
-  fruit: ['fruit', 'fruits'],
-  staples: ['staples'],
-  dairy: ['milk', 'dairy'],
-  condiments: ['staples', 'condiments'],
+  protein: ['meat & seafood', 'protein', 'meat'],
+  vegetables: ['produce', 'vegetables', 'veg'],
+  fruit: ['produce', 'fruit', 'fruits'],
+  staples: ['pantry staples', 'staples'],
+  dairy: ['dairy & eggs', 'milk', 'dairy'],
+  condiments: ['condiments & sauces', 'staples', 'condiments'],
+  snacks: ['snacks & sweets', 'snacks'],
+  drinks: ['beverages', 'drinks'],
 };
 
 /** Location and category for a new pantry item made from a receipt line. */
 export function placeForNew(
-  line: Pick<ReviewLine, 'storage' | 'food_group' | 'tag' | 'weight_kg'>,
+  line: Pick<ReviewLine, 'storage' | 'food_group' | 'tag' | 'weight_kg'> & { name?: string },
   categories: Category[],
   locations: Location[],
 ): { location_id: string | null; category_id: string | null } {
@@ -150,7 +153,13 @@ export function placeForNew(
     : (line.storage ? byName(line.storage) : undefined) ?? byName(guess) ?? byName('cupboard');
   loc ??= liveLoc.find((l) => l.kind === (household ? 'household' : 'food'));
   let cat: Category | undefined;
+  // The product name decides first when it is clear ("Eden cheese" → Dairy & Eggs, kept in the fridge).
+  const smart = !household && line.name ? smartDefaults(line.name, categories, locations) : null;
+  // The reader's Snack tag beats the name ("Potato Kingdom" is chips, not potatoes).
+  if (smart && line.tag === 'Snack') smart.category = liveCat.find((c) => c.name === 'Snacks & Sweets') ?? smart.category;
+  if (smart?.location && !line.storage) loc = smart.location;
   if (household) cat = liveCat.find((c) => c.kind === 'household');
+  else if (smart?.category) cat = smart.category;
   else {
     const names = GROUP_TO_CATEGORY[(line.food_group ?? '').toLowerCase()] ?? [];
     cat = names.map((n) => liveCat.find((c) => c.kind === 'food' && c.name.toLowerCase() === n)).find(Boolean);

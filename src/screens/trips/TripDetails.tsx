@@ -168,7 +168,7 @@ function AddToPantrySheet({ lines, purchasedOn, store, onClose, onDone }: {
     const match = matchSavedLine(l.name ?? '', items);
     if (match) return `Adds to ${match.name}`;
     const group = categories.find((c) => c.id === l.category_id)?.name ?? null;
-    const loc = locations.find((x) => x.id === placeForNew({ storage: null, food_group: group, tag: l.tag, weight_kg: l.weight_kg }, categories, locations).location_id);
+    const loc = locations.find((x) => x.id === placeForNew({ storage: null, food_group: group, tag: l.tag, weight_kg: l.weight_kg, name: l.name ?? undefined }, categories, locations).location_id);
     return loc ? `New · ${loc.name}` : 'New';
   };
   const [picked, setPicked] = useState(() => new Set(lines.filter((l) => !NOT_FOOD_OR_STUFF.test(l.name ?? '')).map((l) => l.id)));

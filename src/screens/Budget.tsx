@@ -18,6 +18,7 @@ import {
 } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { todayIso } from '../data/pantry';
+import type { Category, CategoryColor } from '../data/types';
 import { peso, shortDate } from '../lib/format';
 
 export function Budget() {
@@ -62,7 +63,7 @@ export function Budget() {
       </header>
       <div className="scroll" style={{ gap: 16 }}>
         <section className="card ring-card" aria-label="Plan">
-          <BudgetRing rows={rows.filter((r) => r.planned > 0)} total={Math.max(plan.budget, plan.planned)} />
+          <BudgetRing rows={rows.filter((r) => r.planned > 0)} total={Math.max(plan.budget, plan.planned)} categories={categories} />
           <div className="ring-card__center">
             <span className="muted">Planned {period === 'week' ? 'this week' : `in ${month.label}`}</span>
             <b>{peso(plan.planned)}</b>
@@ -86,7 +87,7 @@ export function Budget() {
           {rows.length === 0 && <p className="placeholder">Add items to your lists to see the plan by category.</p>}
           {rows.map((r, i) => {
             const pct = plan.budget > 0 ? Math.round((r.planned / plan.budget) * 100) : 0;
-            const [bg, fg] = RING_COLORS[i % RING_COLORS.length];
+            const [bg, fg] = rowColors(r.key, i, categories);
             return (
               <div key={r.key} className="stack-card" style={{ background: bg, color: fg, zIndex: i }}>
                 <span className="stack-card__top">
@@ -159,16 +160,30 @@ const RING_COLORS: [string, string][] = [
 ];
 
 /** Three-quarter ring: one arc per category, sized by its share of the budget (or of the plan when over). */
-function BudgetRing({ rows, total }: { rows: CategoryRow[]; total: number }) {
+/** Card colours per category colour, so Budget matches the category letters elsewhere. */
+const CARD_COLORS: Record<CategoryColor, [string, string]> = {
+  red: ['var(--accent)', '#fff'], green: ['#A9E39F', 'var(--ink)'], orange: ['#FFB877', 'var(--ink)'], yellow: ['var(--butter)', 'var(--ink)'],
+  blue: ['#B5C8FF', 'var(--ink)'], purple: ['var(--lilac)', 'var(--ink)'], pink: ['#FFB3D6', 'var(--ink)'], teal: ['#92DDCD', 'var(--ink)'],
+  lime: ['var(--lime)', 'var(--ink)'], brown: ['#D8B793', 'var(--ink)'], neutral: ['var(--ink)', '#fff'],
+};
+
+function rowColors(key: string, i: number, categories: Category[]): [string, string] {
+  if (key === 'household') return CARD_COLORS.neutral;
+  const c = categories.find((x) => x.id === key);
+  return c ? CARD_COLORS[c.color] : RING_COLORS[i % RING_COLORS.length];
+}
+
+function BudgetRing({ rows, total, categories }: { rows: CategoryRow[]; total: number; categories: Category[] }) {
   const R = 92, C = 2 * Math.PI * R, sweep = C * 0.75, gap = 6;
   let off = 0;
   return (
     <svg className="ring-card__svg" width="240" height="240" viewBox="0 0 240 240" aria-hidden="true">
       <circle r={R} cx="120" cy="120" fill="none" stroke="#EFEFEC" strokeWidth="22" strokeLinecap="round" strokeDasharray={`${sweep} ${C}`} />
       {total > 0 && rows.map((r, i) => {
+        const [bg] = rowColors(r.key, i, categories);
         const len = (sweep * r.planned) / total;
         const el = (
-          <circle key={r.key} r={R} cx="120" cy="120" fill="none" stroke={RING_COLORS[i % RING_COLORS.length][0] === '#fff' ? '#D8D8D3' : RING_COLORS[i % RING_COLORS.length][0]}
+          <circle key={r.key} r={R} cx="120" cy="120" fill="none" style={{ stroke: bg === "#fff" ? "#D8D8D3" : bg }}
             strokeWidth="22" strokeLinecap="round" strokeDasharray={`${Math.max(len - gap, 0.5)} ${C}`} strokeDashoffset={-off} />
         );
         off += len;

@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon';
 import { useSnackbar } from '../../components/Snackbar';
 import { Switch } from '../../components/Switch';
 import { useActions } from '../../data/actions';
+import { smartDefaults } from '../../data/aisles';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { LIST_LABELS, type ListEntry, type ListKind } from '../../data/types';
 import { qtyLabel } from '../../lib/format';
@@ -13,7 +14,7 @@ import { parseQty, qtyText, addQty } from '../../lib/qty';
 const LIST_PHRASE: Record<ListKind, string> = { weekly: "this week's list", biweekly: 'the Every 2 weeks list' };
 
 export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKind; initialName?: string; onClose: () => void }) {
-  const { entries, items, categories } = useReadyHousehold();
+  const { entries, items, categories, locations } = useReadyHousehold();
   const actions = useActions();
   const snack = useSnackbar();
 
@@ -49,7 +50,8 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
   }, [name, items]);
   const repeat = repeatChoice ?? known?.repeat_list === list;
   const remindLow = remindChoice ?? !!known?.notify_low;
-  const effectiveCategory = categoryTouched ? categoryId : (known?.category_id ?? showDup?.category_id ?? categoryId);
+  const guess = useMemo(() => (name.trim().length < 3 ? null : smartDefaults(name, categories, locations)), [name, categories, locations]);
+  const effectiveCategory = categoryTouched ? categoryId : (known?.category_id ?? showDup?.category_id ?? guess?.category?.id ?? categoryId);
 
   const mergeLabel = (() => {
     if (!showDup) return '';
@@ -96,6 +98,7 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
         repeat,
         remindLow,
         itemId: known?.id ?? null,
+        locationId: guess?.location?.id ?? null,
       });
       onClose();
       snack(`Added ${entry.name}`, {

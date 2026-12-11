@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { addQty, type Qty } from '../lib/qty';
 import { useReadyHousehold } from './HouseholdContext';
 import { isLow, listFor, pendingEntry, type NotificationSettings } from './pantry';
+import { locationFor, smartDefaults } from './aisles';
 import { BASE_COLORS, CATEGORY_COLORS, type Category, type CategoryColor, type Household, type Item, type ListEntry, type ListKind, type Location } from './types';
 
 export interface NewEntryInput {
@@ -16,6 +17,8 @@ export interface NewEntryInput {
   remindLow: boolean;
   /** Reuse an existing catalog item (same name) instead of creating a new one. */
   itemId?: string | null;
+  /** Where a new item will be kept once bought (smart default from its name). */
+  locationId?: string | null;
 }
 
 
@@ -81,6 +84,7 @@ export function useActions() {
               household_id: hid,
               name: input.name,
               category_id: input.categoryId,
+              location_id: input.locationId ?? null,
               default_qty: input.qty.qty,
               unit: input.qty.unit,
               est_price: input.estPrice,
@@ -238,6 +242,12 @@ export function useActions() {
         check(await db().from('list_entries').delete().in('id', oneOff.map((e) => e.id)));
       }
       // Bought items land in the pantry: add the bought amount to the stock count.
+      // Items that never had a spot get one from their name (or their category), else the cupboard.
+      const placeFor = (it: Item): string | null => {
+        const cat = h.categories.find((c) => c.id === it.category_id);
+        if (cat?.kind === 'household') return h.locations.find((l) => !l.archived && l.kind === 'household')?.id ?? null;
+        return (smartDefaults(it.name, h.categories, h.locations).location ?? locationFor('cupboard', h.locations) ?? h.locations.find((l) => !l.archived && l.kind === 'food'))?.id ?? null;
+      };
       const itemPatches = new Map<string, Partial<Item>>();
       for (const e of checked) {
         const it = e.item_id ? itemById.get(e.item_id) : undefined;
@@ -250,6 +260,7 @@ export function useActions() {
         const bought = e.qty != null ? { qty: e.qty, unit: e.unit } : { qty: 1, unit: base.unit };
         const sum = base.qty === 0 ? { qty: bought.qty, unit: bought.unit ?? base.unit } : addQty(base, bought);
         itemPatches.set(it.id, {
+          ...(it.location_id ? {} : { location_id: placeFor(it) }),
           track_stock: true,
           stock_qty: sum ? sum.qty : base.qty,
           stock_unit: sum ? sum.unit : base.unit,
