@@ -66,9 +66,11 @@ export function CategoriesCard() {
               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
               style={{ height: 44 }} />
           </label>
-          <button type="button" className="btn text" style={{ padding: '0 8px' }} onClick={() => void actions.updateCategory(c, { archived: !c.archived }).catch(() => snack("Couldn't update"))}>
-            {c.archived ? 'Show' : 'Hide'}
-          </button>
+          {c.archived && (
+            <button type="button" className="btn text" style={{ padding: '0 8px' }} onClick={() => void actions.updateCategory(c, { archived: false }).catch(() => snack("Couldn't update"))}>
+              Show
+            </button>
+          )}
           <button type="button" className="icon-btn" aria-label={`Delete ${c.name}`} onClick={() => setDeleting(c)}><Icon name="trash" size={20} /></button>
         </div>
       ))}
@@ -83,7 +85,7 @@ export function CategoriesCard() {
         </label>
         <button className="btn tonal" disabled={!newName.trim()}><Icon name="plus" size={18} />Add</button>
       </form>
-      <p className="muted" style={{ fontSize: 12 }}>Tap a letter to change its colour. Hidden categories disappear from Add item but keep their items.</p>
+      <p className="muted" style={{ fontSize: 12 }}>Tap a letter to change its colour. The bin lets you delete a category or just hide it from Add item.</p>
 
       {coloring && (
         <BottomSheet title={`Colour for ${coloring.name}`} onClose={() => setColoring(null)}>

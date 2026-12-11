@@ -111,7 +111,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
             <div className="chips" role="group" aria-labelledby="pcat-label">
               {categories.filter((c) => !c.archived).map((c) => (
                 <button key={c.id} type="button" className="fchip" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(categoryId === c.id ? null : c.id)}>
-                  {categoryId === c.id && <Icon name="check" size={18} strokeWidth={2.4} />}{c.short_name || c.name}
+                  {categoryId === c.id && <Icon name="check" size={18} strokeWidth={2.4} />}{c.name}
                 </button>
               ))}
             </div>

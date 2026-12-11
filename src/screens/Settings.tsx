@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { SubScreenBar } from '../components/SubScreenBar';
 import { Icon } from '../components/Icon';
 import { useReadyHousehold } from '../data/HouseholdContext';
+import { BudgetSheet } from './Budget';
+import { peso } from '../lib/format';
 import { AislesCard } from './settings/AislesCard';
 import { CategoriesCard } from './settings/CategoriesCard';
 
 export function Settings() {
   const { household, members, me, session, signOut } = useReadyHousehold();
   const [copied, setCopied] = useState(false);
+  const [budgetOpen, setBudgetOpen] = useState(false);
 
   async function copy() {
     try {
@@ -36,8 +39,15 @@ export function Settings() {
             {household.invite_code}
           </span>
           <span style={{ fontSize: 14 }}>On their phone: open the app, sign in, then choose "Join with code" and enter this code.</span>
-          <button className="btn filled" style={{ alignSelf: 'flex-start' }} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy code'}</button>
+          <button className="btn tonal" style={{ alignSelf: 'flex-start' }} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy code'}</button>
         </section>
+        <button type="button" className="card settings-row" onClick={() => setBudgetOpen(true)}>
+          <span>
+            <span className="muted" style={{ fontSize: 14 }}>Monthly budget</span>
+            <span style={{ fontSize: 22, display: 'block' }}>{peso(Number(household.monthly_budget))}</span>
+          </span>
+          <span className="settings-row__action"><Icon name="edit" size={18} />Change</span>
+        </button>
         <AislesCard />
         <CategoriesCard />
         <section className="card">
@@ -48,6 +58,7 @@ export function Settings() {
           </button>
         </section>
       </div>
+      {budgetOpen && <BudgetSheet onClose={() => setBudgetOpen(false)} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { previousMonth, snackSpend, useSpendingData } from '../data/budget';
+import { periodRange, previousMonth, snackSpend, useSpendingData } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { dayKey, ingredientState, mealOn, readinessLine } from '../data/meals';
 import { expiringSoon, notificationSettings, runningLow, type Expiring } from '../data/pantry';
@@ -13,7 +13,9 @@ export function Home() {
   const { me, household, entries, items, meals } = useReadyHousehold();
   const tonight = mealOn(meals, dayKey(new Date()));
   const spending = useSpendingData();
-  const lastSnacks = spending.data ? snackSpend(spending.data.receipts, spending.data.lines, previousMonth()) : null;
+  // Same numbers as the Budget snack card: this month, or last month while this one has none yet.
+  const thisSnacks = spending.data ? snackSpend(spending.data.receipts, spending.data.lines, periodRange('month')) : null;
+  const lastSnacks = spending.data && !thisSnacks?.total ? snackSpend(spending.data.receipts, spending.data.lines, previousMonth()) : null;
   const week = listProgress(listEntries(entries, 'weekly'));
   const budget = plannedMonthly(entries, household);
   const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
@@ -98,9 +100,11 @@ export function Home() {
             <span className={`pill-tag ${budget.over > 0 ? 'pill-tag--over' : 'pill-tag--ok'}`}>
               {budget.over > 0 ? `${peso(budget.over)} over` : `${peso(-budget.over)} left`}
             </span>
-            {lastSnacks && lastSnacks.total > 0 && (
+            {thisSnacks && thisSnacks.total > 0 ? (
+              <span className="muted" style={{ fontSize: 13 }}>Snacks {peso(thisSnacks.total)} so far</span>
+            ) : lastSnacks && lastSnacks.total > 0 ? (
               <span className="muted" style={{ fontSize: 13 }}>Snacks were {peso(lastSnacks.total)} last month</span>
-            )}
+            ) : null}
           </span>
         </Link>
 

@@ -212,7 +212,7 @@ function SnackCard({ snacks, limit, over, onLimit }: { snacks: SnackSpend; limit
   const alarm = overLimit || (limit == null && over > 0);
   let line: string | null = null;
   if (limit != null) line = overLimit ? `${peso(snacks.total - limit)} over your ${peso(limit)} limit.` : `${peso(limit - snacks.total)} left of your ${peso(limit)} limit.`;
-  else if (over > 0) line = snacks.total / 2 >= over ? "Halving it would close this month's gap." : `That's ${Math.round((snacks.total / over) * 100)}% of this month's gap.`;
+  else if (over > 0) line = snacks.total / 2 >= over ? "Halving these would bring you back under budget." : `Cutting these would cover ${Math.round((snacks.total / over) * 100)}% of the ${peso(over)} you're over.`;
   return (
     <section className={`card snack-card${alarm ? ' snack-card--alarm' : ''}`} aria-label="Snacks and processed meat">
       <span style={{ fontSize: 14, fontWeight: 500 }}>Snacks and processed meat, {snacks.label}</span>
@@ -225,7 +225,7 @@ function SnackCard({ snacks, limit, over, onLimit }: { snacks: SnackSpend; limit
   );
 }
 
-function BudgetSheet({ onClose }: { onClose: () => void }) {
+export function BudgetSheet({ onClose }: { onClose: () => void }) {
   const { household } = useReadyHousehold();
   const actions = useActions();
   const snack = useSnackbar();

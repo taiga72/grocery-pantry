@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { periodRange, priceMoves, snackSpend } from './budget';
-import type { Item, Receipt, ReceiptLine } from './types';
+import { categoryRows, periodRange, priceMoves, snackSpend } from './budget';
+import type { Category, Household, Item, Receipt, ReceiptLine } from './types';
 
 describe('periods', () => {
   it('covers the month and the Monday-to-Sunday week', () => {
@@ -36,5 +36,16 @@ describe('price moves', () => {
       { item_id: 'e', price: 129.5, per_unit: 'pc', source: 'receipt', observed_on: '2026-11-25' },
     ], items);
     expect(moves).toEqual([{ itemId: 'b', name: 'Bananas, lakatan', per: 'kg', now: 190, before: 90, beforeIsPlan: true, on: '2026-12-03' }]);
+  });
+});
+
+describe('category rows', () => {
+  it('files tagged receipt lines under their store aisle, not a separate Snacks row', () => {
+    const cat = (id: string, name: string, kind = 'food') => ({ id, name, kind, archived: false, sort: 1 }) as Category;
+    const categories = [cat('s', 'Snacks & Sweets'), cat('m', 'Meat & Seafood'), cat('h', 'Household', 'household')];
+    const line = (tag: string | null, line_total: number) => ({ receipt_id: 'r', tag, line_total, category_id: null, item_id: null, name: 'x' }) as ReceiptLine;
+    const rows = categoryRows('month', periodRange('month', new Date('2026-12-11T12:00:00')), [], categories,
+      { monthly_budget: 10000, settings: {} } as unknown as Household, [line('Snack', 100), line('Processed meat', 50), line('Drinks', 30)], []);
+    expect(rows.map((r) => [r.name, r.spent])).toEqual([['Snacks & Sweets', 100], ['Meat & Seafood', 50], ['Other', 30]]);
   });
 });

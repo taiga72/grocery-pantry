@@ -483,3 +483,7 @@ body { background: var(--canvas); }
 .ring-card__budget { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 8px; margin: -4px -8px; border-radius: 999px; font: inherit; color: var(--md-on-surface-variant); cursor: pointer; }
 .ring-card__budget:hover { background: rgba(20,20,22,.05); }
 .ring-card__budget:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.scroll > .ofield { flex: none; }
+.settings-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+.settings-row__action { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.settings-row:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }

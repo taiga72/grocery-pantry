@@ -68,7 +68,7 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
           <div className="chips" role="group" aria-labelledby="edit-cat">
             {categories.filter((c) => !c.archived || c.id === categoryId).map((c) => (
               <button key={c.id} type="button" className="fchip" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(categoryId === c.id ? null : c.id)}>
-                {categoryId === c.id && <Icon name="check" size={18} strokeWidth={2.4} />}{c.short_name || c.name}
+                {categoryId === c.id && <Icon name="check" size={18} strokeWidth={2.4} />}{c.name}
               </button>
             ))}
           </div>

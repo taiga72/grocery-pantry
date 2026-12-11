@@ -166,7 +166,7 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
                 <button key={c.id} type="button" className="fchip" aria-pressed={on}
                   onClick={() => { setCategoryTouched(true); setCategoryId(on ? null : c.id); }}>
                   {on && <Icon name="check" size={18} strokeWidth={2.4} />}
-                  {c.short_name || c.name}
+                  {c.name}
                 </button>
               );
             })}

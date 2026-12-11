@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useReadyHousehold } from './HouseholdContext';
+import { nameKey } from './aisles';
 import { todayIso } from './pantry';
 import { listEntries, listProgress, RUNS_PER_MONTH } from './selectors';
 import type { Category, Household, Item, ListEntry, ListKind, Receipt, ReceiptLine } from './types';
@@ -9,6 +10,8 @@ import type { Category, Household, Item, ListEntry, ListKind, Receipt, ReceiptLi
 export type Period = 'week' | 'month';
 
 export const SNACK_TAGS = new Set(['Snack', 'Processed meat']);
+/** Which store aisle a receipt tag belongs to when the line has no category of its own. */
+const TAG_AISLE: Record<string, string> = { Snack: 'Snacks & Sweets', 'Processed meat': 'Meat & Seafood', Drinks: 'Beverages' };
 
 export interface PeriodRange {
   from: string; // inclusive YYYY-MM-DD
@@ -82,6 +85,10 @@ export function categoryRows(
     if (tag === 'Household' || tag === 'Personal care') return ['household', 'Household'];
     const c = categoryId ? categories.find((x) => x.id === categoryId) : undefined;
     if (c) return [c.id, c.name];
+    // Tagged receipt lines join their store aisle, so Budget never shows "Snacks" next to "Snacks & Sweets".
+    const aisle = tag ? TAG_AISLE[tag] : undefined;
+    const home = aisle ? categories.find((x) => !x.archived && x.kind === 'food' && nameKey(x.name) === nameKey(aisle)) : undefined;
+    if (home) return [home.id, home.name];
     if (tag && SNACK_TAGS.has(tag)) return ['snacks', 'Snacks'];
     return ['other', 'Other'];
   };
