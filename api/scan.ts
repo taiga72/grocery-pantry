@@ -1,7 +1,9 @@
 /**
  * POST /api/scan — reads receipts and price tags with Claude, and looks up barcodes.
  *
- * The Anthropic API key lives only here, in the Vercel environment (ANTHROPIC_API_KEY).
+ * Photos are read by Gemini when GEMINI_API_KEY is set (default model gemini-3.8-flash, override
+ * with GEMINI_MODEL), otherwise by Claude when ANTHROPIC_API_KEY is set. Keys live only here, in the
+ * Vercel environment.
  * Callers must send their Supabase session token and belong to a household, so the
  * endpoint can't be used by strangers to spend the household's API credit.
  *
@@ -12,10 +14,12 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { ApiError as GeminiApiError, GoogleGenAI } from '@google/genai';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
 export const MODEL = 'claude-opus-5-5';
+export const GEMINI_MODEL = 'gemini-3.8-flash';
 const MAX_IMAGES = 4;
 const MAX_ITEM_NAMES = 400;
 
@@ -112,10 +116,7 @@ export async function readImages<T>(
   items: string[] | undefined,
 ): Promise<T> {
   const schema = mode === 'receipt' ? ReceiptSchema : PriceTagSchema;
-  const ask =
-    mode === 'receipt'
-      ? `Read this receipt${images.length > 1 ? ` (${images.length} photos of the same receipt, top to bottom; don't count overlapping lines twice)` : ''}. Return every product line in printed order.`
-      : 'Read this shelf price tag.';
+  const ask = askText(mode, images.length);
   const response = await client.beta.messages.parse({
     model: MODEL,
     max_tokens: 16000,
@@ -137,6 +138,64 @@ export async function readImages<T>(
   if (response.stop_reason === 'max_tokens') throw new ScanError(422, 'That receipt is too long to read in one go. Try it in two scans.');
   if (!response.parsed_output) throw new ScanError(502, "Couldn't read that photo. Try again.");
   return response.parsed_output as T;
+}
+
+function askText(mode: 'receipt' | 'price_tag', photos: number) {
+  return mode === 'receipt'
+    ? `Read this receipt${photos > 1 ? ` (${photos} photos of the same receipt, top to bottom; don't count overlapping lines twice)` : ''}. Return every product line in printed order.`
+    : 'Read this shelf price tag.';
+}
+
+// ---------------------------------------------------------------- Gemini
+
+/** Minimal surface of @google/genai we use, so tests can pass a fake. */
+export interface GeminiLike {
+  models: { generateContent: GoogleGenAI['models']['generateContent'] };
+}
+
+export function geminiSchema(schema: z.ZodType): Record<string, unknown> {
+  const { $schema: _drop, ...rest } = z.toJSONSchema(schema) as Record<string, unknown>;
+  return rest;
+}
+
+export async function readImagesGemini<T>(
+  ai: GeminiLike,
+  mode: 'receipt' | 'price_tag',
+  images: ImageInput[],
+  items: string[] | undefined,
+  model = GEMINI_MODEL,
+): Promise<T> {
+  const schema = mode === 'receipt' ? ReceiptSchema : PriceTagSchema;
+  const response = await ai.models.generateContent({
+    model,
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          ...images.map((img) => ({ inlineData: { mimeType: img.media_type, data: img.data } })),
+          { text: `${itemListText(items)}\n\n${askText(mode, images.length)}` },
+        ],
+      },
+    ],
+    config: {
+      systemInstruction: SYSTEM,
+      responseMimeType: 'application/json',
+      responseJsonSchema: geminiSchema(schema),
+    },
+  });
+  const finish = response.candidates?.[0]?.finishReason;
+  if (finish === 'MAX_TOKENS') throw new ScanError(422, 'That receipt is too long to read in one go. Try it in two scans.');
+  const text = response.text;
+  if (!text) throw new ScanError(422, "Couldn't read that photo. Try another one.");
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new ScanError(502, "Couldn't read that photo. Try again.");
+  }
+  const parsed = schema.safeParse(json);
+  if (!parsed.success) throw new ScanError(502, "Couldn't read that photo. Try again.");
+  return parsed.data as T;
 }
 
 // ---------------------------------------------------------------- Open Food Facts
@@ -200,16 +259,27 @@ export async function POST(request: Request): Promise<Response> {
       return json(await lookupBarcode(String(body.code ?? '').trim()));
     }
     if (mode !== 'receipt' && mode !== 'price_tag') throw new ScanError(400, 'Unknown scan mode.');
-    if (!process.env.ANTHROPIC_API_KEY) {
-      throw new ScanError(503, 'Receipt reading is not set up yet: add ANTHROPIC_API_KEY in Vercel.');
+    const geminiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
+    if (!geminiKey && !process.env.ANTHROPIC_API_KEY) {
+      throw new ScanError(503, 'Receipt reading is not set up yet: add GEMINI_API_KEY in Vercel and redeploy.');
     }
     const images = validateImages(body.images);
     const items = Array.isArray(body.items) ? (body.items as string[]) : undefined;
-    const client = new Anthropic();
-    const result = await readImages(client, mode, images, items);
+    const result = geminiKey
+      ? await readImagesGemini(new GoogleGenAI({ apiKey: geminiKey }), mode, images, items, process.env.GEMINI_MODEL || GEMINI_MODEL)
+      : await readImages(new Anthropic(), mode, images, items);
     return json({ mode, result });
   } catch (e) {
     if (e instanceof ScanError) return json({ error: e.message }, e.status);
+    if (e instanceof GeminiApiError) {
+      console.error('gemini error', e.status, e.message);
+      if (e.status === 400 && /api key/i.test(e.message)) return json({ error: 'The Gemini API key in Vercel is not valid.' }, 503);
+      if (e.status === 401 || e.status === 403) return json({ error: 'The Gemini API key in Vercel is not valid or not allowed to use this model.' }, 503);
+      if (e.status === 404) return json({ error: 'That Gemini model is not available. Check GEMINI_MODEL in Vercel.' }, 503);
+      if (e.status === 429) return json({ error: 'Too many scans right now (Gemini quota). Wait a minute and try again.' }, 429);
+      if (e.status === 400) return json({ error: "That photo couldn't be sent for reading. Try a smaller or clearer one." }, 400);
+      return json({ error: 'The reading service is busy. Try again in a moment.' }, 502);
+    }
     if (e instanceof Anthropic.AuthenticationError) return json({ error: 'The Anthropic API key in Vercel is not valid.' }, 503);
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'Too many scans right now. Wait a minute and try again.' }, 429);
     if (e instanceof Anthropic.BadRequestError) {

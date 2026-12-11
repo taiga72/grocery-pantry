@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { lookupBarcode, MODEL, readImages, ScanError, validateImages, type ClaudeLike } from '../api/scan';
+import { GEMINI_MODEL, geminiSchema, lookupBarcode, MODEL, PriceTagSchema, readImages, readImagesGemini, ReceiptSchema, ScanError, validateImages, type ClaudeLike, type GeminiLike } from '../api/scan';
 
 const fake = (response: object) => {
   const parse = vi.fn().mockResolvedValue(response);
@@ -45,5 +45,36 @@ describe('lookupBarcode', () => {
     expect(await lookupBarcode('123456789', vi.fn().mockResolvedValue(new Response('{"status":0}')))).toEqual({ found: false });
     expect(await lookupBarcode('123456789', vi.fn().mockRejectedValue(new Error('down')))).toEqual({ found: false });
     await expect(lookupBarcode('abc')).rejects.toThrow();
+  });
+});
+
+describe('readImagesGemini', () => {
+  const gem = (response: object) => {
+    const generateContent = vi.fn().mockResolvedValue(response);
+    return { ai: { models: { generateContent } } as unknown as GeminiLike, generateContent };
+  };
+  const receipt = { store: 'S&R', branch: null, purchased_on: '2026-12-11', total: 100, notes: null, lines: [
+    { raw_text: 'EGGS', name: 'Eggs', kind: 'item', qty: 1, unit_price: 100, weight_kg: null, line_total: 100, matched_item: 'Eggs', tag: null },
+  ] };
+  it('sends photos inline with a JSON schema and validates the answer', async () => {
+    const { ai, generateContent } = gem({ text: JSON.stringify(receipt), candidates: [{ finishReason: 'STOP' }] });
+    expect(await readImagesGemini(ai, 'receipt', [{ media_type: 'image/jpeg', data: 'abc' }], ['Eggs'])).toEqual(receipt);
+    const req = generateContent.mock.calls[0][0];
+    expect(req.model).toBe(GEMINI_MODEL);
+    expect(req.contents[0].parts[0]).toEqual({ inlineData: { mimeType: 'image/jpeg', data: 'abc' } });
+    expect(req.contents[0].parts[1].text).toContain('- Eggs');
+    expect(req.config.responseMimeType).toBe('application/json');
+    expect(req.config.responseJsonSchema).not.toHaveProperty('$schema');
+    expect(req.config.systemInstruction).toContain('Cebu');
+  });
+  it('rejects answers that do not fit the schema', async () => {
+    await expect(readImagesGemini(gem({ text: '{"store":1}' }).ai, 'receipt', [{ media_type: 'image/jpeg', data: 'x' }], [])).rejects.toBeInstanceOf(ScanError);
+    await expect(readImagesGemini(gem({ text: 'not json' }).ai, 'price_tag', [{ media_type: 'image/jpeg', data: 'x' }], [])).rejects.toBeInstanceOf(ScanError);
+    await expect(readImagesGemini(gem({ text: '', candidates: [{ finishReason: 'MAX_TOKENS' }] }).ai, 'receipt', [{ media_type: 'image/jpeg', data: 'x' }], [])).rejects.toThrow('too long');
+  });
+  it('builds a schema Gemini understands (types, nullable, enums)', () => {
+    const s = geminiSchema(ReceiptSchema) as { properties: Record<string, { type?: unknown }> };
+    expect(s.properties.store.type).toEqual(['string', 'null']);
+    expect(JSON.stringify(geminiSchema(PriceTagSchema))).toContain('"enum":["pc","kg","pack"]');
   });
 });
