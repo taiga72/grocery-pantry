@@ -5,7 +5,8 @@ import { useHousehold } from '../data/HouseholdContext';
 export function HouseholdSetup() {
   const { reload, signOut, session } = useHousehold();
   const [mode, setMode] = useState<'create' | 'join'>('create');
-  const [name, setName] = useState('');
+  const meta = session?.user.user_metadata ?? {};
+  const [name, setName] = useState<string>(String(meta.given_name ?? meta.full_name ?? meta.name ?? '').split(' ')[0] ?? '');
   const [householdName, setHouseholdName] = useState('Our household');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);

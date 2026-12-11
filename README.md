@@ -22,10 +22,24 @@ Mobile-first web app (iPhone Safari / Home Screen), Material 3 design from `desi
 1. [vercel.com/new](https://vercel.com/new) → import `grocery-pantry` from GitHub (framework: Vite, defaults are fine).
 2. **Environment Variables**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from step 1.4. Deploy.
 
+### 2b. Google sign-in (after Vercel gives you a URL)
+1. [Google Cloud console](https://console.cloud.google.com/) → create a project (e.g. "Grocery Pantry").
+2. **Google Auth Platform → Branding**: app name "Grocery + Pantry", your email as support and developer contact.
+3. **Audience**: User type *External*. While it says *Testing*, add both of your Google emails under
+   **Test users** (or press *Publish app*; the basic email/profile scopes don't need Google review).
+4. **Clients → Create client → Web application**
+   - Authorized JavaScript origins: your Vercel URL, e.g. `https://grocery-pantry.vercel.app`
+   - Authorized redirect URIs: the *Callback URL* shown in Supabase → Authentication → Sign In / Providers → Google
+     (looks like `https://YOUR-PROJECT.supabase.co/auth/v1/callback`)
+5. Copy the **Client ID** and **Client secret** into Supabase → Authentication → Sign In / Providers → **Google**,
+   turn it on, Save.
+6. Supabase → Authentication → **URL Configuration**: Site URL = your Vercel URL; add `https://YOUR-VERCEL-URL/**`
+   under Redirect URLs.
+
 ### 3. First run
-1. Open the Vercel URL, tap **Create account** (email + password), then choose **Start new** — the starter Weekly, Every 2 weeks
+1. Open the Vercel URL, tap **Continue with Google** (or create an email + password account), then choose **Start new** — the starter Weekly, Every 2 weeks
    and Household items are added automatically.
-2. Your partner taps **Create account** on their phone and chooses **Join with code** using the code shown in Settings
+2. Your partner signs in the same way on their phone and chooses **Join with code** using the code shown in Settings
    (avatar at top right of Home).
 
 ## Development

@@ -142,3 +142,9 @@ a.card:hover { color: inherit; filter: brightness(0.98); }
 .center-page h1 { font-size: 28px; font-weight: 400; }
 .center-page p { font-size: 16px; line-height: 1.5; color: var(--md-on-surface-variant); }
 .error-text { font-size: 14px; line-height: 1.4; color: var(--md-error); }
+.btn.google {
+  background: #FFFFFF; color: #1F1F1F; border: 1px solid #747775; gap: 12px; font-size: 16px;
+}
+.btn.google:hover { background: #F8F9FA; }
+.divider { display: flex; align-items: center; gap: 12px; color: var(--md-on-surface-variant); font-size: 14px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--md-outline-variant); }
