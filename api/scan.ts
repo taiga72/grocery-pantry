@@ -36,6 +36,7 @@ export const ReceiptLineSchema = z.object({
   matched_item: z.string().nullable().describe('Exact name from the household item list that this product is, or null if none fits'),
   tag: z.enum(['Snack', 'Processed meat', 'Household', 'Drinks', 'Personal care', 'Other']).nullable()
     .describe('Only for products that are NOT matched to the household item list; null when matched_item is set'),
+  barcode: z.string().nullable().optional().describe('The product barcode digits printed on this line (8 to 14 digits, keep leading zeros), else null'),
 });
 
 export const ReceiptSchema = z.object({
@@ -70,6 +71,7 @@ Receipt conventions:
 - Items sold by weight have a second line like "1.172 x P190.00": that is 1.172 kg at ₱190.00/kg. Join it into the same line.
 - Multi-buys look like "2 x P54.50": qty 2, unit_price 54.50.
 - Ignore subtotal, VAT, VATable sales, tendered cash, change, points, card numbers and other non-product lines.
+- Some receipts print the product barcode on each line (e.g. "CHEEZY RED HOT CHEES 65.00 V 04000007336368"): copy those digits into barcode.
 - Keep discounts as their own lines with kind "discount" and a negative line_total.
 - Copy amounts exactly as printed. If a number is unreadable, give your best reading and mention it in notes.
 

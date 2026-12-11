@@ -12,6 +12,7 @@ export interface ParsedReceiptLine {
   line_total: number;
   matched_item: string | null;
   tag: string | null;
+  barcode?: string | null;
 }
 export interface ParsedReceipt {
   store: string | null;

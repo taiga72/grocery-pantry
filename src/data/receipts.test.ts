@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ParsedReceipt } from '../lib/scanApi';
-import { boughtQty, buildDraft, findItem, linePerUnit, newEstimate, priceChange, referencePrice, stockAfter, summarize } from './receipts';
-import type { Item, ListEntry } from './types';
+import { boughtQty, buildDraft, findItem, isPastReceipt, linePerUnit, tripMatchesReceipt, newEstimate, priceChange, referencePrice, stockAfter, summarize } from './receipts';
+import type { Item, ListEntry, Trip } from './types';
 
 const item = (p: Partial<Item>): Item => ({
   id: p.name ?? 'x', household_id: 'h', name: 'x', category_id: null, location_id: 'fridge', section: null,
@@ -35,8 +35,10 @@ const parsed: ParsedReceipt = {
   ],
 };
 
+const shopDay = new Date('2026-11-27T15:00:00');
+
 describe('buildDraft', () => {
-  const draft = buildDraft(parsed, items, entries);
+  const draft = buildDraft(parsed, items, entries, null, shopDay);
   it('checks off list items, stocks pantry items, tags the rest', () => {
     expect(draft.lines.map((l) => l.action.kind)).toEqual(['list', 'list', 'item', 'tag', 'tag', 'tag', 'tag']);
     expect(draft.lines[3].action).toEqual({ kind: 'tag', tag: 'Snack' });
@@ -66,7 +68,7 @@ describe('prices', () => {
     expect(referencePrice(rice, 'kg', [])).toBe(64);
     expect(referencePrice(eggs, 'pc', [])).toBeNull(); // dozen vs tray: can't compare
     expect(referencePrice(bananas, 'kg', [{ item_id: bananas.id, price: 195, per_unit: 'kg', observed_on: '2026-11-20' }, { item_id: bananas.id, price: 170, per_unit: 'kg', observed_on: '2026-10-01' }])).toBe(195);
-    const draft = buildDraft(parsed, items, entries);
+    const draft = buildDraft(parsed, items, entries, null, shopDay);
     expect(priceChange(draft.lines[0], items, [])).toEqual({ direction: 'up', perUnit: 190, per: 'kg', previous: 180 });
     expect(priceChange(draft.lines[0], items, [{ item_id: bananas.id, price: 189, per_unit: 'kg', observed_on: '2026-11-20' }])).toBeNull();
   });
@@ -89,5 +91,39 @@ describe('stock', () => {
     expect(findItem(items, 'EGGS')?.id).toBe('Eggs');
     expect(findItem(items, 'Banana (lakatan)')?.id).toBe('Bananas (lakatan)');
     expect(findItem(items, 'Chocolate milk')).toBeNull();
+  });
+});
+
+describe('old receipts', () => {
+  const trip = (completed_at: string): Trip => ({ id: 't', household_id: 'h', list: 'weekly', store: null, started_at: completed_at, completed_at, total: 0 });
+
+  it('counts a receipt older than yesterday as past', () => {
+    const now = new Date('2026-12-11T12:00:00');
+    expect(isPastReceipt('2026-11-25', now)).toBe(true);
+    expect(isPastReceipt('2026-12-09', now)).toBe(true);
+    expect(isPastReceipt('2026-12-10', now)).toBe(false);
+    expect(isPastReceipt('2026-12-11', now)).toBe(false);
+    expect(isPastReceipt(null, now)).toBe(false);
+  });
+
+  it('does not check anything off the list for a past receipt', () => {
+    const d = buildDraft(parsed, items, entries, null, new Date('2026-12-11T12:00:00'));
+    expect(d.lines.some((l) => l.action.kind === 'list')).toBe(false);
+    expect(d.lines[0].action).toEqual({ kind: 'item', itemId: 'Bananas (lakatan)' });
+  });
+
+  it('only offers a finished trip from the same day', () => {
+    const t = trip(new Date('2026-12-11T11:05:00').toISOString());
+    expect(tripMatchesReceipt(t, '2026-11-25')).toBe(false);
+    expect(tripMatchesReceipt(t, '2026-12-11')).toBe(true);
+    expect(tripMatchesReceipt(t, null)).toBe(true);
+  });
+
+  it('keeps the barcode printed on a line', () => {
+    const d = buildDraft(
+      { ...parsed, lines: [{ raw_text: 'CHEEZY RED HOT CHEES 65.00 V 04000007336368', name: 'Cheezy', kind: 'item', qty: 1, unit_price: 65, weight_kg: null, line_total: 65, matched_item: null, tag: 'Snack' }] },
+      items, entries, null, shopDay,
+    );
+    expect(d.lines[0].barcode).toBe('4000007336368');
   });
 });

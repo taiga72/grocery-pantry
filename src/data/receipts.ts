@@ -1,4 +1,5 @@
 /** Receipt review: turning what Claude read into list check-offs, pantry stock, tags and price flags. */
+import { barcodeFromLine } from '../lib/barcode';
 import { bestMatches } from '../lib/match';
 import { addQty, type Qty } from '../lib/qty';
 import type { ParsedReceipt, ParsedReceiptLine } from '../lib/scanApi';
@@ -42,6 +43,8 @@ export interface ReviewLine {
   unit_price: number | null;
   weight_kg: number | null;
   line_total: number;
+  /** Product barcode printed on the line (canonical form), if any. */
+  barcode?: string | null;
   action: LineAction;
 }
 
@@ -86,7 +89,31 @@ export function defaultAction(line: Pick<ReviewLine, 'kind'> & { matched_item?: 
   return { kind: 'tag', tag: line.tag && (TAGS as readonly string[]).includes(line.tag) ? line.tag : 'Other' };
 }
 
-export function buildDraft(parsed: ParsedReceipt, items: Item[], entries: ListEntry[], attachTrip: Trip | null = null): ReceiptDraft {
+/** YYYY-MM-DD in the phone's time zone. */
+export function localDay(d: Date | string): string {
+  const x = typeof d === 'string' ? new Date(d) : d;
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}
+
+function dayNumber(day: string): number {
+  return Math.round(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) / 86_400_000);
+}
+
+/** Older than yesterday: saved as a past trip on its own date, without touching the list or pantry stock. */
+export function isPastReceipt(purchasedOn: string | null | undefined, now = new Date()): boolean {
+  if (!purchasedOn || !/^\d{4}-\d{2}-\d{2}$/.test(purchasedOn)) return false;
+  return dayNumber(localDay(now)) - dayNumber(purchasedOn) > 1;
+}
+
+/** A finished trip a receipt can be attached to: same day (or a day apart, for shops around midnight). */
+export function tripMatchesReceipt(trip: Trip, purchasedOn: string | null | undefined): boolean {
+  if (!trip.completed_at) return false;
+  if (!purchasedOn || !/^\d{4}-\d{2}-\d{2}$/.test(purchasedOn)) return true;
+  return Math.abs(dayNumber(localDay(trip.completed_at)) - dayNumber(purchasedOn)) <= 1;
+}
+
+export function buildDraft(parsed: ParsedReceipt, items: Item[], entries: ListEntry[], attachTrip: Trip | null = null, now = new Date()): ReceiptDraft {
+  const noList = attachTrip != null || isPastReceipt(parsed.purchased_on, now);
   return {
     store: parsed.store,
     branch: parsed.branch,
@@ -103,7 +130,8 @@ export function buildDraft(parsed: ParsedReceipt, items: Item[], entries: ListEn
       unit_price: l.unit_price,
       weight_kg: l.weight_kg,
       line_total: l.line_total,
-      action: defaultAction(l, items, entries, attachTrip != null),
+      barcode: barcodeFromLine(l.barcode, l.raw_text),
+      action: defaultAction(l, items, entries, noList),
     })),
   };
 }

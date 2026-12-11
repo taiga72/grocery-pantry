@@ -2,8 +2,10 @@ import { useMemo } from 'react';
 import { supabase } from '../lib/supabase';
 import { useActions } from './actions';
 import { useReadyHousehold } from './HouseholdContext';
+import { barcodeVariants } from '../lib/barcode';
 import {
   boughtQty,
+  isPastReceipt,
   itemIdOf,
   linePerUnit,
   newEstimate,
@@ -27,6 +29,13 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 }
 
 const ATTACH_WINDOW_HOURS = 18;
+
+export interface LastPaid {
+  price: number;
+  per: string | null;
+  store: string | null;
+  on: string;
+}
 
 export function useScanActions() {
   const h = useReadyHousehold();
@@ -57,7 +66,7 @@ export function useScanActions() {
       return trips.find((t) => !receipts.some((r) => r.trip_id === t.id && r.raw?.source !== 'list')) ?? null;
     }
 
-    async function recordPrice(itemId: string, price: number, per: Per | 'pack', source: 'receipt' | 'price_tag' | 'manual', store: string | null, receiptLineId: string | null = null) {
+    async function recordPrice(itemId: string, price: number, per: Per | 'pack', source: 'receipt' | 'price_tag' | 'manual', store: string | null, receiptLineId: string | null = null, observedOn: string | null = null) {
       check(
         await db().from('price_history').insert({
           household_id: hid,
@@ -67,6 +76,7 @@ export function useScanActions() {
           store,
           source,
           receipt_line_id: receiptLineId,
+          ...(observedOn ? { observed_on: observedOn } : {}),
         }),
       );
     }
@@ -77,6 +87,11 @@ export function useScanActions() {
       let items: Item[] = [...h.items];
       const lines = draft.lines.map((l) => ({ ...l }));
       const store = draft.store?.trim() || null;
+      // An old receipt: a past trip on its own date. The list and pantry stock are left as they are.
+      const past = !draft.attachTrip && isPastReceipt(draft.purchased_on);
+      if (past) {
+        for (const l of lines) if (l.action.kind === 'list') l.action = { kind: 'item', itemId: l.action.itemId };
+      }
 
       // 1. New pantry items for lines the person marked as new.
       const foodLocation = h.locations.find((l) => l.kind === 'food' && !l.archived) ?? null;
@@ -161,7 +176,8 @@ export function useScanActions() {
           const est = newEstimate(item, change);
           if (est != null) patch.est_price = est;
         }
-        if (per) prices.push(recordPrice(id, per.price, per.per, 'receipt', store, lineId(i)));
+        if (per) prices.push(recordPrice(id, per.price, per.per, 'receipt', store, lineId(i), draft.purchased_on || null));
+        if (past) return; // history only: newer prices and today's stock stay as they are
         if (l.action.kind === 'item' && !alreadyStocked(base)) {
           Object.assign(patch, { track_stock: true, last_bought_at: now, ...stockAfter(item, boughtQty(l, item)) });
         }
@@ -172,10 +188,20 @@ export function useScanActions() {
       items = items.map((x) => (patches.has(x.id) ? { ...x, ...patches.get(x.id) } : x));
       setItems(items);
 
-      // 4. Trip: attach to the one already finished, or check off and finish now.
+      // 4. Barcodes printed on the receipt, so scanning the product later finds it.
+      await rememberReceiptBarcodes(kept, items).catch(() => undefined);
+
+      // 5. Trip: attach to the one already finished, record a past one, or check off and finish now.
       let tripId: string | null = attach?.id ?? null;
       const finished: ListKind[] = [];
-      if (attach) {
+      if (past) {
+        const at = new Date(`${draft.purchased_on}T12:00:00`).toISOString();
+        const t = check(
+          await db().from('trips').insert({ household_id: hid, list: null, store, started_at: at, completed_at: at, total }).select('id').single(),
+        ) as { id: string };
+        check(await db().from('receipts').update({ trip_id: t.id }).eq('id', receipt.id));
+        tripId = t.id;
+      } else if (attach) {
         check(await db().from('trips').update({ total, store }).eq('id', attach.id));
         const old = check(await db().from('receipts').select('id, raw').eq('trip_id', attach.id)) as Pick<Receipt, 'id' | 'raw'>[];
         const snapshots = old.filter((r) => r.id !== receipt.id && r.raw?.source === 'list').map((r) => r.id);
@@ -216,14 +242,71 @@ export function useScanActions() {
           tripId = t.id;
         }
       }
-      return { receiptId: receipt.id, tripId, finished, summary };
+      return { receiptId: receipt.id, tripId, finished, summary, past };
+    }
+
+    /** New codes are added; a code saved earlier without an item gets linked. Links the person made are kept. */
+    async function rememberReceiptBarcodes(lines: ReceiptDraft['lines'], items: Item[]) {
+      const found = new Map<string, { name: string; itemId: string | null }>();
+      for (const l of lines) {
+        if (!l.barcode || l.kind !== 'item' || l.action.kind === 'skip') continue;
+        const itemId = itemIdOf(l.action);
+        const item = itemId ? items.find((i) => i.id === itemId) : undefined;
+        const prev = found.get(l.barcode);
+        if (!prev || (!prev.itemId && itemId)) found.set(l.barcode, { name: item?.name ?? l.name.trim(), itemId: item?.id ?? null });
+      }
+      if (!found.size) return;
+      const lookups = [...found.keys()].flatMap(barcodeVariants);
+      const existing = check(await db().from('barcodes').select('*').in('code', lookups)) as Barcode[];
+      const fresh: Barcode[] = [];
+      for (const [code, v] of found) {
+        const variants = barcodeVariants(code);
+        const rows = existing.filter((r) => variants.includes(r.code));
+        if (!rows.length) fresh.push({ household_id: hid, code, name: v.name, item_id: v.itemId });
+        else if (v.itemId && rows.every((r) => !r.item_id)) {
+          check(await db().from('barcodes').update({ item_id: v.itemId, name: v.name }).eq('code', rows[0].code));
+        }
+      }
+      if (fresh.length) check(await db().from('barcodes').insert(fresh));
     }
 
     async function findBarcode(code: string): Promise<Barcode | null> {
-      const rows = check(await db().from('barcodes').select('*').eq('code', code)) as Barcode[];
-      if (rows[0]) return rows[0];
-      const item = h.items.find((i) => i.barcode === code && !i.archived);
+      const variants = barcodeVariants(code);
+      const rows = check(await db().from('barcodes').select('*').in('code', variants)) as Barcode[];
+      const best = rows.find((r) => r.code === code) ?? rows.find((r) => r.item_id) ?? rows[0];
+      if (best) return best;
+      const item = h.items.find((i) => !i.archived && i.barcode != null && variants.includes(i.barcode));
       return item ? { household_id: hid, code, name: item.name, item_id: item.id } : null;
+    }
+
+    /** What was last paid for a product: from its item's price history, or a receipt line that printed this barcode. */
+    async function lastPaid(code: string | null, itemId: string | null): Promise<LastPaid | null> {
+      const options: LastPaid[] = [];
+      if (itemId) {
+        const rows = check(
+          await db().from('price_history').select('price, per_unit, store, observed_on').eq('item_id', itemId).order('observed_on', { ascending: false }).limit(1),
+        ) as { price: number; per_unit: string | null; store: string | null; observed_on: string }[];
+        if (rows[0]) options.push({ price: Number(rows[0].price), per: rows[0].per_unit, store: rows[0].store, on: rows[0].observed_on });
+      }
+      const core = code?.replace(/\D/g, '').replace(/^0+/, '');
+      if (core && core.length >= 7) {
+        const lines = check(
+          await db().from('receipt_lines').select('receipt_id, qty, unit_price, weight_kg, line_total').ilike('raw_text', `%${core}%`).limit(20),
+        ) as { receipt_id: string; qty: number | null; unit_price: number | null; weight_kg: number | null; line_total: number }[];
+        if (lines.length) {
+          const receipts = check(
+            await db().from('receipts').select('id, store, purchased_on').in('id', [...new Set(lines.map((l) => l.receipt_id))]),
+          ) as { id: string; store: string | null; purchased_on: string | null }[];
+          for (const l of lines) {
+            const r = receipts.find((x) => x.id === l.receipt_id);
+            if (!r?.purchased_on) continue;
+            const weighed = l.weight_kg != null && l.weight_kg > 0;
+            const price = weighed ? (l.unit_price ?? Number(l.line_total) / l.weight_kg!) : (l.unit_price ?? Number(l.line_total) / (l.qty || 1));
+            options.push({ price: Number(price), per: weighed ? 'kg' : 'pc', store: r.store, on: r.purchased_on });
+          }
+        }
+      }
+      return options.sort((a, b) => b.on.localeCompare(a.on))[0] ?? null;
     }
 
     /** Remembers what a barcode is, so the next scan of it is instant. */
@@ -255,6 +338,6 @@ export function useScanActions() {
       return next;
     }
 
-    return { priceHistory, trip, recentTripWithoutReceipt, recordPrice, saveReceipt, findBarcode, rememberBarcode, newItem, addStock };
+    return { priceHistory, trip, recentTripWithoutReceipt, recordPrice, saveReceipt, findBarcode, lastPaid, rememberBarcode, newItem, addStock };
   }, [h, hid, me.user_id, actions, setItems, setEntries]);
 }

@@ -346,3 +346,7 @@
 .camera .sheet .icon-btn { color: var(--md-on-surface-variant); }
 
 .camera__hint { align-self: center; background: rgba(18,18,20,.45); border-radius: 12px; padding: 6px 12px; }
+
+/* Barcode sheet: what was last paid */
+.paid-line { margin: 4px 0 12px; font-size: 15px; color: var(--md-on-surface); }
+.paid-line b { font-weight: 600; }

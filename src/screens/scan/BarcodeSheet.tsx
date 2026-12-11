@@ -5,9 +5,10 @@ import { useSnackbar } from '../../components/Snackbar';
 import { useActions } from '../../data/actions';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { pendingEntry } from '../../data/pantry';
-import { useScanActions } from '../../data/scanActions';
+import { useScanActions, type LastPaid } from '../../data/scanActions';
 import { LIST_LABELS, type Item } from '../../data/types';
 import { bestMatches } from '../../lib/match';
+import { pesoExact, shortDate } from '../../lib/format';
 import { lookupBarcode } from '../../lib/scanApi';
 import { stockText } from '../pantry/stockText';
 
@@ -31,6 +32,7 @@ export function BarcodeSheet({ code: scanned, onClose }: { code: string | null; 
   const [linkId, setLinkId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paid, setPaid] = useState<LastPaid | null>(null);
 
   useEffect(() => {
     if (!code) return;
@@ -40,6 +42,8 @@ export function BarcodeSheet({ code: scanned, onClose }: { code: string | null; 
       const known = await scan.findBarcode(code).catch(() => null);
       const item = known?.item_id ? items.find((i) => i.id === known.item_id && !i.archived) : undefined;
       if (!live) return;
+      setPaid(null);
+      void scan.lastPaid(code, item?.id ?? null).then((p) => live && setPaid(p)).catch(() => undefined);
       if (item) return setState({ step: 'known', item });
       if (known) {
         setName(known.name);
@@ -140,6 +144,7 @@ export function BarcodeSheet({ code: scanned, onClose }: { code: string | null; 
             .filter(Boolean)
             .join(' · ') || 'Remembered from an earlier scan.'}
         </p>
+        <PaidLine paid={paid} />
         {error && <p className="error-text" role="alert">{error}</p>}
         <div className="sheet__actions" style={{ flexWrap: 'wrap' }}>
           <button type="button" className="btn text" onClick={() => navigate(`/pantry/item/${item.id}`)}>Open item</button>
@@ -156,9 +161,10 @@ export function BarcodeSheet({ code: scanned, onClose }: { code: string | null; 
         {state.online
           ? `Open Food Facts calls this “${state.suggestion}”${state.detail ? ` (${state.detail})` : ''}. Name it the way you'd write it on your list; it's remembered next time.`
           : state.suggestion
-            ? 'Remembered from an earlier scan. Check the name.'
+            ? 'Remembered from a receipt or an earlier scan. Check the name.'
             : `Barcode ${code} isn't in Open Food Facts. What is it? It's remembered next time.`}
       </p>
+      <PaidLine paid={paid} />
       <label className="ofield">
         <span>What is it?</span>
         <input value={name} onChange={(e) => { setName(e.target.value); setLinkId(null); }} data-autofocus />
@@ -181,4 +187,17 @@ export function BarcodeSheet({ code: scanned, onClose }: { code: string | null; 
       </div>
     </BottomSheet>
   );
+}
+
+function PaidLine({ paid }: { paid: LastPaid | null }) {
+  if (paid) {
+    const per = paid.per === 'kg' ? '/kg' : '';
+    return (
+      <p className="paid-line">
+        Last paid <b>{pesoExact(paid.price)}{per}</b>
+        {[paid.store ? ` at ${paid.store}` : '', ` · ${shortDate(paid.on)}`].join('')}
+      </p>
+    );
+  }
+  return null;
 }
