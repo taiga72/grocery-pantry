@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { Category, Household, Item, ListEntry, Location, Member } from './types';
@@ -18,6 +18,10 @@ interface HouseholdState {
   entries: ListEntry[];
   reload: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Optimistic local updates; the server write happens in data/actions.ts. */
+  setEntries: React.Dispatch<React.SetStateAction<ListEntry[]>>;
+  setItems: React.Dispatch<React.SetStateAction<Item[]>>;
+  setCategories: React.Dispatch<React.SetStateAction<Category[]>>;
 }
 
 const Ctx = createContext<HouseholdState | null>(null);
@@ -144,7 +148,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<HouseholdState>(
-    () => ({ status, error, session, household, me, members, categories, locations, items, entries, reload, signOut }),
+    () => ({
+      status, error, session, household, me, members, categories, locations, items, entries, reload, signOut,
+      setEntries, setItems, setCategories,
+    }),
     [status, error, session, household, me, members, categories, locations, items, entries, reload, signOut],
   );
 

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { BottomNav } from './components/BottomNav';
+import { SnackbarProvider } from './components/Snackbar';
 import { useHousehold } from './data/HouseholdContext';
 import { supabase } from './lib/supabase';
 import { Budget } from './screens/Budget';
@@ -15,7 +16,11 @@ import { ShoppingList } from './screens/ShoppingList';
 import { SignIn } from './screens/SignIn';
 
 export function App() {
-  return <div className="app">{supabase ? <Gate /> : <SetupNeeded />}</div>;
+  return (
+    <div className="app">
+      <SnackbarProvider>{supabase ? <Gate /> : <SetupNeeded />}</SnackbarProvider>
+    </div>
+  );
 }
 
 function Gate() {

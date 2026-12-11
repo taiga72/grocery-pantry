@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { SubScreenBar } from '../components/SubScreenBar';
 import { Icon } from '../components/Icon';
 import { useReadyHousehold } from '../data/HouseholdContext';
+import { CategoriesCard } from './settings/CategoriesCard';
 
 export function Settings() {
   const { household, members, me, session, signOut } = useReadyHousehold();
@@ -36,6 +37,7 @@ export function Settings() {
           <span style={{ fontSize: 14 }}>On their phone: open the app, sign in, then choose "Join with code" and enter this code.</span>
           <button className="btn filled" style={{ alignSelf: 'flex-start' }} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy code'}</button>
         </section>
+        <CategoriesCard />
         <section className="card">
           <span className="muted" style={{ fontSize: 14 }}>Signed in as</span>
           <span>{session?.user.email}</span>

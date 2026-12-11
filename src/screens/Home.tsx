@@ -89,7 +89,7 @@ export function Home() {
         <h2 className="section-title">Quick actions</h2>
         <div className="quick-actions">
           <Link to="/scan" className="quick-action"><span className="tile"><Icon name="scan" size={24} /></span>Scan receipt</Link>
-          <Link to="/list?add=1" className="quick-action"><span className="tile"><Icon name="plus" size={24} /></span>Add item</Link>
+          <Link to="/list?add=" className="quick-action"><span className="tile"><Icon name="plus" size={24} /></span>Add item</Link>
           <Link to="/pantry?tab=Household" className="quick-action"><span className="tile"><Icon name="household" size={24} /></span>Household</Link>
           <Link to="/reminders" className="quick-action"><span className="tile"><Icon name="bell" size={24} /></span>Reminders</Link>
         </div>

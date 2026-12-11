@@ -148,3 +148,7 @@ a.card:hover { color: inherit; filter: brightness(0.98); }
 .btn.google:hover { background: #F8F9FA; }
 .divider { display: flex; align-items: center; gap: 12px; color: var(--md-on-surface-variant); font-size: 14px; }
 .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--md-outline-variant); }
+/* Visually hidden until keyboard focus (row edit buttons). */
+.vh-until-focus:not(:focus-visible) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; margin: 0;
+}

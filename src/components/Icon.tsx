@@ -13,6 +13,7 @@ const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',
   household: 'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10',
+  more: 'M12 5.5h.01M12 12h.01M12 18.5h.01',
   logout: 'M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l-5-5 5-5M5 12h11',
 } as const;
 
@@ -27,7 +28,7 @@ export function Icon({ name, size = 22, strokeWidth = 2 }: { name: IconName; siz
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={strokeWidth}
+      strokeWidth={name === "more" ? 3 : strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
