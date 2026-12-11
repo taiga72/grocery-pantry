@@ -206,11 +206,14 @@ export function Pantry() {
                   const on = picked.has(i.id);
                   return (
                     <button key={i.id} type="button" className={`ptile ptile--pick${low ? ' ptile--low' : ''}`} aria-pressed={on} onClick={() => togglePick(i.id)}>
-                      <span className="ptile__top">
-                        <span className="ptile__name">{i.name}</span>
-                        <span className="pick-box" aria-hidden="true">{on && <Icon name="check" size={16} strokeWidth={2.6} />}</span>
+                      <span className="pick-box" aria-hidden="true">{on && <Icon name="check" size={16} strokeWidth={2.6} />}</span>
+                      <span className="ptile__link">
+                        <span className="ptile__top">
+                          <span className="ptile__name">{i.name}</span>
+                          {low && <span className="ptile__low">Low</span>}
+                        </span>
+                        {amount}
                       </span>
-                      {amount}
                     </button>
                   );
                 }

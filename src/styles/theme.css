@@ -402,3 +402,15 @@ body { background: var(--canvas); }
 .cam-btn { border-radius: 999px; background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 600; min-height: 46px; }
 .cam-btn.primary { background: var(--accent); color: #fff; }
 .shots__thumb { border-radius: 10px; border-color: #fff; }
+
+/* Pantry: one item per row (Kim, Dec 11) */
+.ptiles { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ptile { flex-direction: row; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; border-radius: 22px; }
+.ptile__link { gap: 2px; }
+.ptile__top { justify-content: flex-start; align-items: center; }
+.ptile__name { font-size: 16px; }
+.ptile__amt { font-size: 22px; margin-top: 2px; }
+.ptile__note { font-size: 13px; margin-top: 2px; }
+.ptile__ctl { flex: none; }
+.round-btn--cart { margin-left: 0; }
+.ptile--pick { min-height: 0; gap: 14px; }
