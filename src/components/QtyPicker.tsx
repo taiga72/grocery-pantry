@@ -22,16 +22,13 @@ export function moreAmounts(unit: string | null): { qty: number; label: string }
   if (u === 'g') return plain([100, 200, 250, 500, 750, 1000]);
   if (u === 'l') return plain([0.5, 1, 1.5, 2, 4, 5]);
   if (u === 'ml') return plain([250, 330, 500, 750, 1000]);
+  if (u === 'dozen') return plain([0.5, 1, 2, 2.5]).map((a) => (a.qty === 2.5 ? { ...a, label: `${a.label} (1 tray)` } : a));
   if (isCountUnit(u)) {
     return [
       { qty: 6, label: '6 pcs (half dozen)' },
-      { qty: 10, label: '10 pcs' },
       { qty: 12, label: '12 pcs (1 dozen)' },
-      { qty: 18, label: '18 pcs' },
       { qty: 24, label: '24 pcs (2 dozen)' },
       { qty: 30, label: '30 pcs (1 tray)' },
-      { qty: 36, label: '36 pcs (3 dozen)' },
-      { qty: 48, label: '48 pcs (4 dozen)' },
     ];
   }
   return plain([5, 6, 10, 12, 20, 24]);
@@ -43,7 +40,7 @@ export function amountText(qty: number, unit: string | null): string {
   if (isCountUnit(unit)) return `${n} ${qty === 1 ? 'pc' : 'pcs'}`;
   const u = unit!;
   if (['kg', 'g', 'l', 'ml'].includes(u.toLowerCase())) return `${n} ${u}`;
-  return `${n} ${qty === 1 || u.endsWith('s') ? u : `${u}s`}`;
+  return `${n} ${qty <= 1 || u.endsWith('s') ? u : `${u}s`}`;
 }
 
 /** Converts an amount when switching units (kg ↔ g, L ↔ ml); otherwise keeps the number. */
@@ -108,7 +105,6 @@ export function QtyPicker({
   function pickAmount(v: string) {
     if (v === 'clear') return set(null);
     if (v === 'zero') return set(0);
-    if (v === 'type') return startTyping();
     if (v) set(Number(v));
   }
   function startTyping() {
@@ -169,7 +165,6 @@ export function QtyPicker({
             {clearLabel && <option value="clear">{clearLabel}</option>}
             {zeroLabel && <option value="zero">{zeroLabel}</option>}
             {amounts.map((a) => <option key={a.qty} value={String(a.qty)}>{a.label}</option>)}
-            <option value="type">Type another amount…</option>
           </select>
         </label>
       </div>

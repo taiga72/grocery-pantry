@@ -5,20 +5,23 @@ import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { useMonthSpending } from '../data/history';
-import { expiringSoon, inPantry, isLow, notificationSettings, pendingEntry } from '../data/pantry';
+import { expiringSoon, inPantry, isLow, needsCategory, notificationSettings, pendingEntry } from '../data/pantry';
 import { LIST_LABELS, type Item } from '../data/types';
 import { peso } from '../lib/format';
 import { stockText } from './pantry/stockText';
 import { AddPantryItemSheet } from './pantry/AddPantryItemSheet';
 import { EditLocationsSheet } from './pantry/EditLocationsSheet';
+import { AssignCategorySheet } from './pantry/AssignCategorySheet';
 
 export function Pantry() {
-  const { locations, items, entries, household } = useReadyHousehold();
+  const { locations, items, entries, household, categories } = useReadyHousehold();
   const actions = useActions();
   const snack = useSnackbar();
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
   const [editingLocations, setEditingLocations] = useState(false);
+  const [assigning, setAssigning] = useState(false);
+  const uncategorized = needsCategory(items, categories);
 
   const visible = locations.filter((l) => !l.archived);
   const active = visible.find((l) => l.name === params.get('tab')) ?? visible[0];
@@ -72,6 +75,17 @@ export function Pantry() {
       <div className="scroll with-fab" role="tabpanel" aria-label={active?.name} style={{ paddingTop: 16, gap: 16 }}>
         {isHousehold && <HouseholdSpendingCard budget={household.monthly_budget} planned={Number(household.settings?.household_monthly_estimate ?? 0)} />}
 
+        {uncategorized.length > 0 && (
+          <button type="button" className="needs-cat" onClick={() => setAssigning(true)}>
+            <Icon name="tag" size={18} />
+            <span>
+              {uncategorized.length === 1 ? `${uncategorized[0].name} needs a category` : `${uncategorized.length} items need a category`}
+              <small>{uncategorized.slice(0, 3).map((i) => i.name).join(', ')}{uncategorized.length > 3 ? '…' : ''}</small>
+            </span>
+            <b>Assign</b>
+          </button>
+        )}
+
         {useSoon.length > 0 && (
           <section className="use-soon" aria-labelledby="use-soon-title">
             <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -124,6 +138,7 @@ export function Pantry() {
       </button>
 
       {adding && active && <AddPantryItemSheet location={active} onClose={() => setAdding(false)} />}
+      {assigning && <AssignCategorySheet items={uncategorized} onClose={() => setAssigning(false)} />}
       {editingLocations && <EditLocationsSheet onClose={() => setEditingLocations(false)} />}
     </div>
   );

@@ -56,3 +56,13 @@ describe('stockStep', () => {
     expect(stockStep('tubs')).toBe(1);
   });
 });
+
+describe('needsCategory', () => {
+  it('lists items with no category or a removed one', async () => {
+    const { needsCategory } = await import('./pantry');
+    const cats = [{ id: 'veg', archived: false }, { id: 'old', archived: true }] as never[];
+    const it = (name: string, category_id: string | null, archived = false) => ({ name, category_id, archived }) as never;
+    const out = needsCategory([it('Tofu', null), it('Carrots', 'veg'), it('Ham', 'old'), it('Gone', null, true)], cats);
+    expect(out.map((i: { name: string }) => i.name)).toEqual(['Ham', 'Tofu']);
+  });
+});

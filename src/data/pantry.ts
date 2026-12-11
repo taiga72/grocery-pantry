@@ -102,3 +102,11 @@ export function dueLabel(isoDate: string, days: number): string {
   const date = new Date(y, m - 1, d);
   return `${date.toLocaleDateString('en-US', { weekday: 'short' })} ${d}`;
 }
+
+/** Items with no category (or one that was removed), so Budget can't place them. */
+export function needsCategory(items: Item[], categories: Category[]): Item[] {
+  const live = new Set(categories.filter((c) => !c.archived).map((c) => c.id));
+  return items
+    .filter((i) => !i.archived && !(i.category_id && live.has(i.category_id)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
