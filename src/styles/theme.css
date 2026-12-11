@@ -517,3 +517,5 @@ body { background: var(--canvas); }
   .stack-card, .stack-card__panel, .stack-card__chev { transition: none; }
   .stack-card--open .cat-detail li { animation: none; }
 }
+.cat-detail__plan { margin: 0; font-size: 12px; line-height: 1.4; opacity: .85; padding: 0 4px; }
+.cat-detail__plan a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }

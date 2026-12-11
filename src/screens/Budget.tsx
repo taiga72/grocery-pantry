@@ -202,7 +202,6 @@ function CategoryCard({ row: r, index: i, budget, categories, open, onToggle, pe
   const panelId = `cat-panel-${r.key}`;
   const qtyText = (b: CategoryRow['bought'][number]) =>
     b.weight_kg ? `${Number(b.weight_kg).toLocaleString('en-US', { maximumFractionDigits: 3 })} kg` : b.qty && b.qty > 1 ? `×${b.qty}` : null;
-  const timesText = (t: number) => (t === 1 ? null : Number.isInteger(t) ? `×${t}` : `×${t.toLocaleString('en-US', { maximumFractionDigits: 1 })}`);
   let n = 0; // stagger index for the rows that slide in
   return (
     <div className={`stack-card${open ? ' stack-card--open' : ''}`} style={{ background: bg, color: fg, zIndex: i }}>
@@ -223,9 +222,9 @@ function CategoryCard({ row: r, index: i, budget, categories, open, onToggle, pe
       <div className="stack-card__panel" id={panelId} role="region" aria-label={`${r.name} details`} inert={!open}>
         <div className="stack-card__inner">
           <section className="cat-detail">
-            <h3>Bought {periodLabel}<span>{r.spent ? peso(Math.round(r.spent)) : ''}</span></h3>
+            <h3>From your receipts, {periodLabel.replace(/^in /, '')}<span>{r.spent ? peso(Math.round(r.spent)) : ''}</span></h3>
             {r.bought.length === 0 ? (
-              <p className="cat-detail__empty">Nothing from receipts yet. Scan one after your next trip.</p>
+              <p className="cat-detail__empty">Nothing bought in this category {periodLabel} yet.</p>
             ) : (
               <ul>
                 {r.bought.map((b, k) => (
@@ -238,20 +237,19 @@ function CategoryCard({ row: r, index: i, budget, categories, open, onToggle, pe
               </ul>
             )}
           </section>
-          {r.plannedItems.length > 0 && (
-            <section className="cat-detail">
-              <h3>Planned on your lists<span>{peso(r.planned)}</span></h3>
-              <ul>
-                {r.plannedItems.map((p, k) => (
-                  <li key={k} style={{ '--d': n++ } as React.CSSProperties}>
-                    <span className="cat-detail__name">{p.name}</span>
-                    <small>{timesText(p.times) ? `${peso(p.each)} ${timesText(p.times)} trips` : null}</small>
-                    <b>{peso(p.amount)}</b>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {r.planned > 0 && (() => {
+            const listed = r.plannedItems.filter((p) => p.name !== 'Supplies estimate');
+            const estimate = r.plannedItems.find((p) => p.name === 'Supplies estimate');
+            const parts = [
+              listed.length ? `${listed.length === 1 ? listed[0].name : `${listed.length} items`} on your shopping lists` : null,
+              estimate ? `your ${peso(estimate.amount)} supplies estimate` : null,
+            ].filter(Boolean).join(' plus ');
+            return (
+              <p className="cat-detail__plan">
+                The {peso(r.planned)} plan comes from {parts}. {listed.length > 0 && <Link to="/list">Edit lists</Link>}
+              </p>
+            );
+          })()}
         </div>
       </div>
     </div>
