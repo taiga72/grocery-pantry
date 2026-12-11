@@ -18,12 +18,12 @@ describe('amount picker helpers', () => {
     expect(convertAmount(null, 'kg', 'g')).toBeNull();
   });
   it('offers bigger amounts in the dropdown', () => {
-    expect(moreAmounts('kg').map((a) => a.qty)).toEqual([0.25, 0.5, 1, 2, 3, 5, 10, 25]);
-    expect(moreAmounts('kg')[1].label).toBe('½ kg');
-    expect(moreAmounts(null).map((a) => a.qty)).toEqual([6, 12, 24, 30]);
+    expect(moreAmounts('kg').map((a) => a.qty)).toEqual([0.5, 1, 2, 5]);
+    expect(moreAmounts('kg')[0].label).toBe('½ kg');
+    expect(moreAmounts(null).map((a) => a.qty)).toEqual([6, 12, 30]);
     expect(moreAmounts('pcs').find((a) => a.qty === 30)?.label).toBe('30 pcs (1 tray)');
-    expect(moreAmounts('dozen').map((a) => a.label)).toEqual(['½ dozen', '1 dozen', '2 dozens', '2½ dozens (1 tray)']);
-    expect(moreAmounts('pack').map((a) => a.label)[0]).toBe('5 packs');
+    expect(moreAmounts('dozen').map((a) => a.label)).toEqual(['½ dozen', '1 dozen', '2½ dozens (1 tray)']);
+    expect(moreAmounts('pack').map((a) => a.label)[0]).toBe('6 packs');
     expect(isCountUnit('pcs')).toBe(true);
     expect(isCountUnit('kg')).toBe(false);
   });

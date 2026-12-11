@@ -18,20 +18,19 @@ export function isCountUnit(unit: string | null | undefined): boolean {
 export function moreAmounts(unit: string | null): { qty: number; label: string }[] {
   const u = unit?.toLowerCase() ?? null;
   const plain = (ns: number[]) => ns.map((qty) => ({ qty, label: amountText(qty, unit) }));
-  if (u === 'kg') return plain([0.25, 0.5, 1, 2, 3, 5, 10, 25]);
-  if (u === 'g') return plain([100, 200, 250, 500, 750, 1000]);
-  if (u === 'l') return plain([0.5, 1, 1.5, 2, 4, 5]);
-  if (u === 'ml') return plain([250, 330, 500, 750, 1000]);
-  if (u === 'dozen') return plain([0.5, 1, 2, 2.5]).map((a) => (a.qty === 2.5 ? { ...a, label: `${a.label} (1 tray)` } : a));
+  if (u === 'kg') return plain([0.5, 1, 2, 5]);
+  if (u === 'g') return plain([100, 250, 500]);
+  if (u === 'l') return plain([1, 1.5, 2]);
+  if (u === 'ml') return plain([250, 500, 1000]);
+  if (u === 'dozen') return plain([0.5, 1, 2.5]).map((a) => (a.qty === 2.5 ? { ...a, label: `${a.label} (1 tray)` } : a));
   if (isCountUnit(u)) {
     return [
       { qty: 6, label: '6 pcs (half dozen)' },
       { qty: 12, label: '12 pcs (1 dozen)' },
-      { qty: 24, label: '24 pcs (2 dozen)' },
       { qty: 30, label: '30 pcs (1 tray)' },
     ];
   }
-  return plain([5, 6, 10, 12, 20, 24]);
+  return plain([6, 12, 24]);
 }
 
 /** "1 pc", "3 pcs", "½ kg", "250 g", "2 packs". */
