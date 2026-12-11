@@ -12,6 +12,7 @@ import { stockText } from './pantry/stockText';
 import { AddPantryItemSheet } from './pantry/AddPantryItemSheet';
 import { EditLocationsSheet } from './pantry/EditLocationsSheet';
 import { AssignCategorySheet } from './pantry/AssignCategorySheet';
+import { BatchSheet } from './pantry/BatchSheet';
 
 export function Pantry() {
   const { locations, items, entries, household, categories } = useReadyHousehold();
@@ -22,12 +23,54 @@ export function Pantry() {
   const [editingLocations, setEditingLocations] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const uncategorized = needsCategory(items, categories);
+  // Batch edit: null when not selecting, otherwise the picked item ids.
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [batch, setBatch] = useState<'category' | 'move' | null>(null);
 
   const visible = locations.filter((l) => !l.archived);
   const active = visible.find((l) => l.name === params.get('tab')) ?? visible[0];
   const isHousehold = active?.kind === 'household';
   const here = items.filter((i) => inPantry(i) && i.location_id === active?.id).sort((a, b) => a.name.localeCompare(b.name));
   const useSoon = expiringSoon(here, notificationSettings(household).expiryDaysBefore);
+
+  const selecting = picked != null;
+  const pickedItems = here.filter((i) => picked?.has(i.id));
+  const togglePick = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const allPicked = selecting && here.length > 0 && pickedItems.length === here.length;
+
+  async function applyBatch(id: string) {
+    const list = pickedItems;
+    const kind = batch;
+    setBatch(null);
+    setPicked(null);
+    const things = list.length === 1 ? list[0].name : `${list.length} items`;
+    try {
+      if (kind === 'category') {
+        await actions.updateItems(list, { category_id: id });
+        const name = categories.find((c) => c.id === id)?.name ?? 'category';
+        snack(`${things} → ${name}`, { action: { label: 'Undo', onClick: () => void actions.restoreItems(list, ['category_id']) } });
+      } else {
+        await actions.updateItems(list, { location_id: id });
+        const name = locations.find((l) => l.id === id)?.name ?? 'there';
+        snack(`Moved ${things} to ${name}`, { action: { label: 'Undo', onClick: () => void actions.restoreItems(list, ['location_id']) } });
+      }
+    } catch {
+      snack(`Couldn't change ${things}. Check your connection.`);
+    }
+  }
+
+  async function addPickedToList() {
+    const list = pickedItems;
+    setPicked(null);
+    let added = 0;
+    try {
+      for (const i of list) if (await actions.addItemToList(i)) added++;
+      const skipped = list.length - added;
+      snack(`Added ${added} to the list${skipped ? ` · ${skipped} already on it` : ''}`);
+    } catch {
+      snack(`Added ${added}, then lost the connection.`);
+    }
+  }
 
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -65,14 +108,25 @@ export function Pantry() {
 
   return (
     <div className="screen">
-      <header className="small-bar" style={{ paddingLeft: 16 }}>
-        <h1>Pantry</h1>
-        <button className="icon-btn" aria-label="Edit locations" onClick={() => setEditingLocations(true)}><Icon name="edit" /></button>
-        <Link to="/reminders" className="icon-btn" aria-label="Reminders"><Icon name="bell" /></Link>
-      </header>
+      {selecting ? (
+        <header className="small-bar select-bar-top">
+          <button className="icon-btn" aria-label="Stop selecting" onClick={() => setPicked(null)}><Icon name="close" /></button>
+          <h1>{pickedItems.length ? `${pickedItems.length} selected` : 'Select items'}</h1>
+          <button type="button" className="btn text" onClick={() => setPicked(allPicked ? new Set() : new Set(here.map((i) => i.id)))}>
+            {allPicked ? 'Clear' : 'Select all'}
+          </button>
+        </header>
+      ) : (
+        <header className="small-bar" style={{ paddingLeft: 16 }}>
+          <h1>Pantry</h1>
+          <button className="icon-btn" aria-label="Select items" onClick={() => setPicked(new Set())} disabled={!here.length}><Icon name="select" /></button>
+          <button className="icon-btn" aria-label="Edit locations" onClick={() => setEditingLocations(true)}><Icon name="edit" /></button>
+          <Link to="/reminders" className="icon-btn" aria-label="Reminders"><Icon name="bell" /></Link>
+        </header>
+      )}
       <div ref={tabsRef} className="tabs" role="tablist" aria-label="Locations">
         {visible.map((l) => (
-          <button key={l.id} role="tab" aria-selected={l.id === active?.id} onClick={() => setParams({ tab: l.name }, { replace: true })}>
+          <button key={l.id} role="tab" aria-selected={l.id === active?.id} onClick={() => { setParams({ tab: l.name }, { replace: true }); if (selecting) setPicked(new Set()); }}>
             {l.name}
           </button>
         ))}
@@ -80,7 +134,7 @@ export function Pantry() {
       <div className="scroll with-fab" role="tabpanel" aria-label={active?.name} style={{ paddingTop: 16, gap: 16 }}>
         {isHousehold && <HouseholdSpendingCard budget={household.monthly_budget} planned={Number(household.settings?.household_monthly_estimate ?? 0)} />}
 
-        {uncategorized.length > 0 && (
+        {uncategorized.length > 0 && !selecting && (
           <button type="button" className="needs-cat" onClick={() => setAssigning(true)}>
             <Icon name="tag" size={18} />
             <span>
@@ -112,6 +166,18 @@ export function Pantry() {
               {list.map((i) => {
                 const low = isLow(i);
                 const waiting = !!pendingEntry(entries, i.id);
+                if (selecting) {
+                  const on = picked.has(i.id);
+                  return (
+                    <button key={i.id} type="button" className="prow prow--pick" aria-pressed={on} onClick={() => togglePick(i.id)}>
+                      <span className="pick-box" aria-hidden="true">{on && <Icon name="check" size={16} strokeWidth={2.6} />}</span>
+                      <span className="prow__text">
+                        <span className="prow__title">{i.name}{low && <span className="chip low">Low</span>}</span>
+                        <span className="row__sub">{stockText(i)}</span>
+                      </span>
+                    </button>
+                  );
+                }
                 return (
                   <div key={i.id} className="prow">
                     <Link to={`/pantry/item/${i.id}`} className="prow__text">
@@ -137,10 +203,19 @@ export function Pantry() {
         )}
       </div>
 
-      <button className="fab" onClick={() => setAdding(true)}>
-        <Icon name="plus" size={24} />
-        <span>{isHousehold ? 'Add household item' : 'Add item'}</span>
-      </button>
+      {selecting ? (
+        <div className="batch-bar" role="toolbar" aria-label="Change selected items">
+          <button type="button" onClick={() => setBatch('category')} disabled={!pickedItems.length}><Icon name="tag" size={20} />Category</button>
+          <button type="button" onClick={() => setBatch('move')} disabled={!pickedItems.length}><Icon name="pantry" size={20} />Move</button>
+          <button type="button" onClick={() => void addPickedToList()} disabled={!pickedItems.length}><Icon name="cart" size={20} />Add to list</button>
+        </div>
+      ) : (
+        <button className="fab" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={24} />
+          <span>{isHousehold ? 'Add household item' : 'Add item'}</span>
+        </button>
+      )}
+      {batch && <BatchSheet mode={batch} count={pickedItems.length} currentLocationId={active?.id ?? null} onPick={(id) => void applyBatch(id)} onClose={() => setBatch(null)} />}
 
       {adding && active && <AddPantryItemSheet location={active} onClose={() => setAdding(false)} />}
       {assigning && <AssignCategorySheet items={uncategorized} onClose={() => setAssigning(false)} />}

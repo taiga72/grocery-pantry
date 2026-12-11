@@ -500,3 +500,25 @@
 .assign-row { display: flex; flex-direction: column; gap: 8px; }
 .assign-row__name { font-size: 16px; font-weight: 500; }
 .assign-row .chips { gap: 6px; }
+
+/* Pantry batch edit */
+.select-bar-top { padding-left: 4px; }
+.select-bar-top h1 { flex: 1; }
+.prow--pick { width: 100%; border: none; background: transparent; font: inherit; text-align: left; cursor: pointer; padding-right: 16px; }
+.prow--pick[aria-pressed='true'] { background: var(--md-secondary-container, var(--md-primary-container)); }
+.pick-box {
+  width: 22px; height: 22px; border-radius: 4px; border: 2px solid var(--md-on-surface-variant); flex: none;
+  display: flex; align-items: center; justify-content: center; color: var(--md-on-primary);
+}
+.prow--pick[aria-pressed='true'] .pick-box { background: var(--md-primary); border-color: var(--md-primary); }
+.batch-bar {
+  position: absolute; left: 16px; right: 16px; bottom: calc(var(--nav-height) + var(--safe-bottom) + 16px); z-index: 20;
+  display: flex; gap: 4px; padding: 6px; border-radius: 16px; background: var(--md-surface-container-high); box-shadow: var(--shadow-fab);
+}
+.batch-bar button {
+  flex: 1; min-height: 56px; border: none; border-radius: 12px; background: transparent; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font: 500 13px var(--md-font); color: var(--md-on-surface);
+}
+.batch-bar button:disabled { opacity: .38; cursor: default; }
+.batch-bar button:not(:disabled):active { background: var(--md-surface-container-highest, var(--md-surface-container)); }

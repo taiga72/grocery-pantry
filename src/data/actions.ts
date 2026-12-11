@@ -347,6 +347,37 @@ export function useActions() {
       return null;
     }
 
+    /** Applies one change to several items at once (batch edit). Waiting list entries follow a new category. */
+    async function updateItems(list: Item[], patch: Partial<Item>) {
+      if (!list.length) return;
+      const ids = new Set(list.map((i) => i.id));
+      const before = new Map(list.map((i) => [i.id, i]));
+      setItems((xs) => xs.map((x) => (ids.has(x.id) ? { ...x, ...patch } : x)));
+      try {
+        check(await db().from('items').update(patch).in('id', [...ids]));
+      } catch (e) {
+        setItems((xs) => xs.map((x) => before.get(x.id) ?? x));
+        throw e;
+      }
+      if ('category_id' in patch) {
+        const waiting = h.entries.filter((e) => e.item_id && ids.has(e.item_id) && !e.checked_at && e.category_id !== patch.category_id);
+        if (waiting.length) {
+          const wid = new Set(waiting.map((e) => e.id));
+          setEntries((es) => es.map((e) => (wid.has(e.id) ? { ...e, category_id: patch.category_id ?? null } : e)));
+          await db().from('list_entries').update({ category_id: patch.category_id ?? null }).in('id', [...wid]);
+        }
+      }
+    }
+
+    /** Puts items back the way they were (undo for a batch edit). */
+    async function restoreItems(list: Item[], keys: (keyof Item)[]) {
+      for (const i of list) {
+        const patch = Object.fromEntries(keys.map((k) => [k, i[k]])) as Partial<Item>;
+        setItems((xs) => xs.map((x) => (x.id === i.id ? { ...x, ...patch } : x)));
+        check(await db().from('items').update(patch).eq('id', i.id));
+      }
+    }
+
     async function addPantryItem(input: {
       name: string; locationId: string; categoryId: string | null; section: string | null;
       stockQty: number | null; stockUnit: string | null; minQty: number | null; bestBefore: string | null;
@@ -417,7 +448,7 @@ export function useActions() {
 
     return {
       setChecked, addEntry, mergeInto, updateEntry, removeEntry, restoreEntry, finishTrip, addCategory, updateCategory,
-      addItemToList, updateItem, addPantryItem, updateNotifications, updateSettings, addLocation, updateLocation,
+      addItemToList, updateItem, updateItems, restoreItems, addPantryItem, updateNotifications, updateSettings, addLocation, updateLocation,
     };
   }, [h, hid, household, me.user_id, setEntries, setItems, setCategories, setLocations, setHousehold]);
 }
