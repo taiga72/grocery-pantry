@@ -11,6 +11,9 @@ import { Meals } from './screens/Meals';
 import { Pantry } from './screens/Pantry';
 import { Reminders } from './screens/Reminders';
 import { Scan } from './screens/Scan';
+import { ReceiptReview } from './screens/scan/ReceiptReview';
+import { TripDetails } from './screens/trips/TripDetails';
+import { Trips } from './screens/trips/Trips';
 import { Settings } from './screens/Settings';
 import { SetupNeeded } from './screens/SetupNeeded';
 import { ShoppingList } from './screens/ShoppingList';
@@ -52,6 +55,9 @@ function Gate() {
             <Route path="/meals" element={<Meals />} />
             <Route path="/budget" element={<Budget />} />
             <Route path="/scan" element={<Scan />} />
+            <Route path="/scan/review" element={<ReceiptReview />} />
+            <Route path="/trips" element={<Trips />} />
+            <Route path="/trips/:id" element={<TripDetails />} />
             <Route path="/reminders" element={<Reminders />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />

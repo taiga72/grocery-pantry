@@ -84,3 +84,52 @@ export interface ListEntry {
   checked_by: string | null;
   sort: number;
 }
+
+export interface Trip {
+  id: string;
+  household_id: string;
+  list: ListKind | null;
+  store: string | null;
+  started_at: string;
+  completed_at: string | null;
+  total: number | null;
+}
+
+export interface Receipt {
+  id: string;
+  household_id: string;
+  trip_id: string | null;
+  store: string | null;
+  branch: string | null;
+  purchased_on: string | null;
+  total: number | null;
+  image_path: string | null;
+  /** source 'scan' (read from a photo) or 'list' (snapshot of checked-off items at list prices). */
+  raw: { source?: 'scan' | 'list'; list?: ListKind; notes?: string | null } | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface ReceiptLine {
+  id: string;
+  household_id: string;
+  receipt_id: string;
+  position: number;
+  raw_text: string | null;
+  name: string | null;
+  qty: number | null;
+  unit_price: number | null;
+  weight_kg: number | null;
+  line_total: number | null;
+  tag: string | null;
+  category_id: string | null;
+  item_id: string | null;
+  list_entry_id: string | null;
+}
+
+export interface Barcode {
+  household_id: string;
+  code: string;
+  name: string;
+  item_id: string | null;
+}

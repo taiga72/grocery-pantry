@@ -1,0 +1,73 @@
+import { supabase } from './supabase';
+import type { PreparedImage } from './image';
+
+/** Shapes returned by /api/scan (see api/scan.ts). */
+export interface ParsedReceiptLine {
+  raw_text: string;
+  name: string;
+  kind: 'item' | 'discount' | 'fee';
+  qty: number | null;
+  unit_price: number | null;
+  weight_kg: number | null;
+  line_total: number;
+  matched_item: string | null;
+  tag: string | null;
+}
+export interface ParsedReceipt {
+  store: string | null;
+  branch: string | null;
+  purchased_on: string | null;
+  total: number | null;
+  lines: ParsedReceiptLine[];
+  notes: string | null;
+}
+export interface ParsedPriceTag {
+  name: string;
+  price: number;
+  per_unit: 'pc' | 'kg' | 'pack';
+  size: string | null;
+  barcode: string | null;
+  matched_item: string | null;
+  store: string | null;
+}
+export type BarcodeLookup = { found: false } | { found: true; name: string; brand: string | null; quantity: string | null };
+
+async function post<T>(body: unknown): Promise<T> {
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token;
+  let res: Response;
+  try {
+    res = await fetch('/api/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(130_000),
+    });
+  } catch (e) {
+    throw new Error((e as Error).name === 'TimeoutError' ? 'Reading took too long. Try again.' : "Couldn't reach the server. Check your connection.");
+  }
+  const text = await res.text();
+  let json: Record<string, unknown> = {};
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // e.g. the Vite dev server, which has no /api
+  }
+  if (!res.ok || 'error' in json) {
+    throw new Error(typeof json.error === 'string' ? json.error : `Scanning isn't available here (${res.status}).`);
+  }
+  return json as T;
+}
+
+const strip = (imgs: PreparedImage[]) => imgs.map(({ media_type, data }) => ({ media_type, data }));
+
+export async function readReceipt(images: PreparedImage[], items: string[]): Promise<ParsedReceipt> {
+  return (await post<{ result: ParsedReceipt }>({ mode: 'receipt', images: strip(images), items })).result;
+}
+
+export async function readPriceTag(image: PreparedImage, items: string[]): Promise<ParsedPriceTag> {
+  return (await post<{ result: ParsedPriceTag }>({ mode: 'price_tag', images: strip([image]), items })).result;
+}
+
+export function lookupBarcode(code: string): Promise<BarcodeLookup> {
+  return post<BarcodeLookup>({ mode: 'barcode', code });
+}

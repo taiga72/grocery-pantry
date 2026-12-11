@@ -87,7 +87,7 @@ export function ShoppingList() {
                 {progress.checked > 0 ? (
                   <button className="btn tonal" style={{ padding: '0 16px' }} onClick={() => setFinishing(true)}><Icon name="check" size={18} />Finish trip</button>
                 ) : (
-                  <Link to="/scan" className="btn tonal" style={{ padding: '0 16px' }}><Icon name="scan" size={18} />Scan receipt</Link>
+                  <Link to="/scan?mode=receipt" className="btn tonal" style={{ padding: '0 16px' }}><Icon name="scan" size={18} />Scan receipt</Link>
                 )}
               </div>
               <div role="progressbar" aria-label="Cart progress" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100} className="progress">
@@ -121,6 +121,7 @@ export function ShoppingList() {
               <div className="search-empty"><p>The {LIST_LABELS[list]} list is empty.</p></div>
             )}
             {current.length > 0 && <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>Tip: press and hold an item to edit or remove it.</p>}
+            <Link to="/trips" className="btn text" style={{ alignSelf: 'center' }}><Icon name="history" size={18} />Past trips</Link>
           </>
         )}
       </div>

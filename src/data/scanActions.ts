@@ -1,0 +1,260 @@
+import { useMemo } from 'react';
+import { supabase } from '../lib/supabase';
+import { useActions } from './actions';
+import { useReadyHousehold } from './HouseholdContext';
+import {
+  boughtQty,
+  itemIdOf,
+  linePerUnit,
+  newEstimate,
+  priceChange,
+  spendingCategory,
+  stockAfter,
+  summarize,
+  type Per,
+  type PricePoint,
+  type ReceiptDraft,
+} from './receipts';
+import type { Barcode, Item, ListEntry, ListKind, Receipt, Trip } from './types';
+
+function db() {
+  if (!supabase) throw new Error('Not connected');
+  return supabase;
+}
+function check<T>(r: { data: T; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+}
+
+const ATTACH_WINDOW_HOURS = 18;
+
+export function useScanActions() {
+  const h = useReadyHousehold();
+  const actions = useActions();
+  const { household, me, setItems, setEntries } = h;
+  const hid = household.id;
+
+  return useMemo(() => {
+    async function priceHistory(): Promise<PricePoint[]> {
+      return check(
+        await db().from('price_history').select('item_id, price, per_unit, observed_on').order('observed_on', { ascending: false }).limit(1000),
+      ) as PricePoint[];
+    }
+
+    async function trip(id: string): Promise<Trip | null> {
+      const rows = check(await db().from('trips').select('*').eq('id', id)) as Trip[];
+      return rows[0] ?? null;
+    }
+
+    /** A trip finished in the last few hours that has no scanned receipt yet. */
+    async function recentTripWithoutReceipt(): Promise<Trip | null> {
+      const since = new Date(Date.now() - ATTACH_WINDOW_HOURS * 3600_000).toISOString();
+      const trips = check(
+        await db().from('trips').select('*').gte('completed_at', since).order('completed_at', { ascending: false }).limit(5),
+      ) as Trip[];
+      if (!trips.length) return null;
+      const receipts = check(await db().from('receipts').select('id, trip_id, raw').in('trip_id', trips.map((t) => t.id))) as Pick<Receipt, 'id' | 'trip_id' | 'raw'>[];
+      return trips.find((t) => !receipts.some((r) => r.trip_id === t.id && r.raw?.source !== 'list')) ?? null;
+    }
+
+    async function recordPrice(itemId: string, price: number, per: Per | 'pack', source: 'receipt' | 'price_tag' | 'manual', store: string | null, receiptLineId: string | null = null) {
+      check(
+        await db().from('price_history').insert({
+          household_id: hid,
+          item_id: itemId,
+          price,
+          per_unit: per,
+          store,
+          source,
+          receipt_line_id: receiptLineId,
+        }),
+      );
+    }
+
+    async function saveReceipt(draft: ReceiptDraft, history: PricePoint[]) {
+      const now = new Date().toISOString();
+      const today = now.slice(0, 10);
+      let items: Item[] = [...h.items];
+      const lines = draft.lines.map((l) => ({ ...l }));
+      const store = draft.store?.trim() || null;
+
+      // 1. New pantry items for lines the person marked as new.
+      const foodLocation = h.locations.find((l) => l.kind === 'food' && !l.archived) ?? null;
+      for (const l of lines) {
+        if (l.action.kind !== 'new') continue;
+        const existing = items.find((i) => !i.archived && i.name.toLowerCase() === l.name.trim().toLowerCase());
+        const item =
+          existing ??
+          (check(
+            await db()
+              .from('items')
+              .insert({ household_id: hid, name: l.name.trim(), location_id: foodLocation?.id ?? null, track_stock: true, unit: l.weight_kg ? 'kg' : null })
+              .select()
+              .single(),
+          ) as Item);
+        if (!existing) items.push(item);
+        l.action = { kind: 'item', itemId: item.id };
+      }
+
+      // 2. The receipt and its lines.
+      const summary = summarize({ ...draft, lines }, items, history);
+      const total = draft.total ?? summary.linesTotal;
+      const receipt = check(
+        await db()
+          .from('receipts')
+          .insert({
+            household_id: hid,
+            trip_id: draft.attachTrip?.id ?? null,
+            store,
+            branch: draft.branch?.trim() || null,
+            purchased_on: draft.purchased_on || today,
+            total,
+            raw: { source: 'scan', notes: draft.notes },
+            created_by: me.user_id,
+          })
+          .select()
+          .single(),
+      ) as Receipt;
+      const kept = lines.filter((l) => l.action.kind !== 'skip');
+      const inserted = kept.length
+        ? (check(
+            await db()
+              .from('receipt_lines')
+              .insert(
+                kept.map((l, i) => ({
+                  household_id: hid,
+                  receipt_id: receipt.id,
+                  position: i,
+                  raw_text: l.raw_text,
+                  name: l.name,
+                  qty: l.qty,
+                  unit_price: l.unit_price,
+                  weight_kg: l.weight_kg,
+                  line_total: l.line_total,
+                  tag: l.action.kind === 'tag' ? l.action.tag : null,
+                  category_id: spendingCategory(l, items, h.categories),
+                  item_id: itemIdOf(l.action),
+                  list_entry_id: l.action.kind === 'list' ? l.action.entryId : null,
+                })),
+              )
+              .select('id, position'),
+          ) as { id: string; position: number }[])
+        : [];
+      const lineId = (i: number) => inserted.find((r) => r.position === i)?.id ?? null;
+
+      // 3. Prices and pantry stock.
+      const attach = draft.attachTrip;
+      const alreadyStocked = (item: Item) =>
+        !!attach?.completed_at && !!item.last_bought_at && new Date(item.last_bought_at).getTime() >= new Date(attach.completed_at).getTime() - 10 * 60_000;
+      const patches = new Map<string, Partial<Item>>();
+      const prices: Promise<void>[] = [];
+      kept.forEach((l, i) => {
+        const id = itemIdOf(l.action);
+        if (!id || l.kind !== 'item') return;
+        const base = items.find((x) => x.id === id);
+        if (!base) return;
+        const item = { ...base, ...patches.get(id) } as Item;
+        const patch: Partial<Item> = { ...patches.get(id), last_price: l.line_total };
+        const per = linePerUnit(l);
+        const change = priceChange(l, items, history);
+        if (change) {
+          const est = newEstimate(item, change);
+          if (est != null) patch.est_price = est;
+        }
+        if (per) prices.push(recordPrice(id, per.price, per.per, 'receipt', store, lineId(i)));
+        if (l.action.kind === 'item' && !alreadyStocked(base)) {
+          Object.assign(patch, { track_stock: true, last_bought_at: now, ...stockAfter(item, boughtQty(l, item)) });
+        }
+        patches.set(id, patch);
+      });
+      await Promise.all(prices);
+      await Promise.all([...patches].map(async ([id, p]) => check(await db().from('items').update(p).eq('id', id))));
+      items = items.map((x) => (patches.has(x.id) ? { ...x, ...patches.get(x.id) } : x));
+      setItems(items);
+
+      // 4. Trip: attach to the one already finished, or check off and finish now.
+      let tripId: string | null = attach?.id ?? null;
+      const finished: ListKind[] = [];
+      if (attach) {
+        check(await db().from('trips').update({ total, store }).eq('id', attach.id));
+        const old = check(await db().from('receipts').select('id, raw').eq('trip_id', attach.id)) as Pick<Receipt, 'id' | 'raw'>[];
+        const snapshots = old.filter((r) => r.id !== receipt.id && r.raw?.source === 'list').map((r) => r.id);
+        if (snapshots.length) check(await db().from('receipts').delete().in('id', snapshots));
+      } else {
+        const listLines = kept.filter((l) => l.action.kind === 'list');
+        const checkIds = new Set(listLines.map((l) => (l.action as { entryId: string }).entryId));
+        let entries: ListEntry[] = h.entries.map((e) => {
+          if (!checkIds.has(e.id)) return e;
+          const line = listLines.find((l) => (l.action as { entryId: string }).entryId === e.id)!;
+          // Weighed items: stock gets the weight on the receipt, not the planned amount.
+          const unit = e.unit?.toLowerCase();
+          const weighed = line.weight_kg != null && (unit === 'kg' || unit === 'g')
+            ? { qty: unit === 'kg' ? line.weight_kg : Math.round(line.weight_kg * 1000), unit: e.unit }
+            : {};
+          return { ...e, ...weighed, checked_at: e.checked_at ?? now, checked_by: e.checked_by ?? me.user_id };
+        });
+        if (checkIds.size) {
+          check(await db().from('list_entries').update({ checked_at: now, checked_by: me.user_id }).in('id', [...checkIds]).is('checked_at', null));
+          setEntries((es) => es.map((e) => (checkIds.has(e.id) && !e.checked_at ? { ...e, checked_at: now, checked_by: me.user_id } : e)));
+        }
+        const counts = new Map<ListKind, number>();
+        for (const e of entries) if (checkIds.has(e.id)) counts.set(e.list, (counts.get(e.list) ?? 0) + 1);
+        const order = [...counts].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+        for (const list of order) {
+          const primary = list === order[0];
+          const r = await actions.finishTrip(list, { entries, items, store, at: now, total, receiptId: receipt.id, tripId: primary ? null : tripId });
+          if (primary) tripId = r.tripId;
+          finished.push(list);
+          entries = entries.filter((e) => e.list !== list || !e.checked_at);
+        }
+        if (!tripId) {
+          // Nothing from the list: still record the shop so it shows in Past trips.
+          const t = check(
+            await db().from('trips').insert({ household_id: hid, list: null, store, started_at: now, completed_at: now, total }).select('id').single(),
+          ) as { id: string };
+          check(await db().from('receipts').update({ trip_id: t.id }).eq('id', receipt.id));
+          tripId = t.id;
+        }
+      }
+      return { receiptId: receipt.id, tripId, finished, summary };
+    }
+
+    async function findBarcode(code: string): Promise<Barcode | null> {
+      const rows = check(await db().from('barcodes').select('*').eq('code', code)) as Barcode[];
+      if (rows[0]) return rows[0];
+      const item = h.items.find((i) => i.barcode === code && !i.archived);
+      return item ? { household_id: hid, code, name: item.name, item_id: item.id } : null;
+    }
+
+    /** Remembers what a barcode is, so the next scan of it is instant. */
+    async function rememberBarcode(code: string, name: string, itemId: string | null) {
+      check(await db().from('barcodes').upsert({ household_id: hid, code, name, item_id: itemId }, { onConflict: 'household_id,code' }));
+      if (itemId) {
+        const item = h.items.find((i) => i.id === itemId);
+        if (item && item.barcode !== code) await actions.updateItem(item, { barcode: code });
+      }
+    }
+
+    async function newItem(name: string, opts: { categoryId?: string | null; locationId?: string | null; barcode?: string | null; unit?: string | null } = {}) {
+      const location = opts.locationId ?? h.locations.find((l) => l.kind === 'food' && !l.archived)?.id ?? null;
+      const item = check(
+        await db()
+          .from('items')
+          .insert({ household_id: hid, name: name.trim(), category_id: opts.categoryId ?? null, location_id: location, barcode: opts.barcode ?? null, unit: opts.unit ?? null, track_stock: true })
+          .select()
+          .single(),
+      ) as Item;
+      setItems((xs) => [...xs, item]);
+      return item;
+    }
+
+    /** +n in the pantry (count-style stock). */
+    async function addStock(item: Item, n = 1) {
+      const next = stockAfter(item, { qty: n, unit: item.stock_unit });
+      await actions.updateItem(item, { track_stock: true, ...next });
+      return next;
+    }
+
+    return { priceHistory, trip, recentTripWithoutReceipt, recordPrice, saveReceipt, findBarcode, rememberBarcode, newItem, addStock };
+  }, [h, hid, me.user_id, actions, setItems, setEntries]);
+}

@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
+import { useMonthSpending } from '../data/history';
 import { expiringSoon, inPantry, isLow, notificationSettings, pendingEntry } from '../data/pantry';
 import { LIST_LABELS, type Item } from '../data/types';
 import { peso } from '../lib/format';
@@ -130,10 +131,20 @@ export function Pantry() {
 
 function HouseholdSpendingCard({ budget, planned }: { budget: number; planned: number }) {
   const month = new Date().toLocaleDateString('en-US', { month: 'long' });
+  const spend = useMonthSpending();
   return (
-    <section className="card" aria-label="Household spending">
+    <section className="card" aria-label="Household spending" style={{ gap: 4 }}>
       <span className="muted" style={{ fontSize: 14 }}>Household spending, {month}</span>
-      <span style={{ fontSize: 16 }}>Shows here once you scan receipts</span>
+      {spend && spend.receipts > 0 ? (
+        <span style={{ fontSize: 22 }}>
+          {peso(Math.round(spend.household))}
+          {spend.names.length > 0 && <span className="muted" style={{ fontSize: 14 }}> · {spend.names.slice(0, 3).join(', ').toLowerCase()}</span>}
+        </span>
+      ) : (
+        <span style={{ fontSize: 16 }}>
+          Shows here once you <Link to="/scan?mode=receipt">scan receipts</Link>
+        </span>
+      )}
       <span className="muted" style={{ fontSize: 14 }}>Part of your {peso(budget)} monthly budget · about {peso(planned)} planned</span>
     </section>
   );

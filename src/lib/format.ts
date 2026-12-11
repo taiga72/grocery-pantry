@@ -45,3 +45,16 @@ export function greeting(date = new Date()): string {
 export function longDate(date = new Date()): string {
   return date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 }
+
+/** ₱266.00 — always two places, like a receipt. Negative amounts read −₱20.00. */
+export function pesoExact(amount: number | null | undefined): string {
+  if (amount == null || Number.isNaN(amount)) return '';
+  const text = Math.abs(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${amount < 0 ? '−' : ''}₱${text}`;
+}
+
+/** "Nov 27" from 2026-11-27 (no timezone shift). */
+export function shortDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}

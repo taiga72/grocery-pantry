@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { qtyLabel } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import { addQty, type Qty } from '../lib/qty';
 import { useReadyHousehold } from './HouseholdContext';
@@ -163,19 +164,50 @@ export function useActions() {
      * Completes a trip: records it, takes checked items off the list, and puts repeating
      * items (repeat_list = this list) back on unchecked for next time.
      */
-    async function finishTrip(list: ListKind) {
-      const checked = h.entries.filter((e) => e.list === list && e.checked_at);
-      if (!checked.length) return { removed: 0, repeating: 0, stocked: 0 };
-      const repeatIds = new Set(h.items.filter((i) => i.repeat_list === list).map((i) => i.id));
+    /**
+     * Ends a shopping run for one list: checked repeating entries reset, one-offs go, bought
+     * items get stock. Saves the trip, plus a snapshot of what was checked off so Past trips
+     * can show it even without a scanned receipt. Receipt saving passes its own entries/items.
+     */
+    async function finishTrip(
+      list: ListKind,
+      opts: {
+        entries?: ListEntry[]; items?: Item[]; store?: string | null; total?: number | null; at?: string;
+        /** The scanned receipt for this trip (no list snapshot is saved then). */
+        receiptId?: string | null;
+        /** Fold into a trip already saved for the same receipt (a receipt covering both lists). */
+        tripId?: string | null;
+      } = {},
+    ) {
+      const allEntries = opts.entries ?? h.entries;
+      const allItems = opts.items ?? h.items;
+      const checked = allEntries.filter((e) => e.list === list && e.checked_at);
+      if (!checked.length) return { removed: 0, repeating: 0, stocked: 0, tripId: null as string | null };
+      const repeatIds = new Set(allItems.filter((i) => i.repeat_list === list).map((i) => i.id));
       const repeating = checked.filter((e) => e.item_id && repeatIds.has(e.item_id));
       const oneOff = checked.filter((e) => !repeating.includes(e));
-      const total = checked.reduce((s, e) => s + (e.est_price ?? 0), 0);
-      const now = new Date().toISOString();
+      const estimate = checked.reduce((s, e) => s + (e.est_price ?? 0), 0);
+      const now = opts.at ?? new Date().toISOString();
 
-      check(await db().from('trips').insert({ household_id: hid, list, started_at: now, completed_at: now, total }));
+      const trip = opts.tripId
+        ? { id: opts.tripId }
+        : (check(
+            await db()
+              .from('trips')
+              .insert({ household_id: hid, list, store: opts.store ?? null, started_at: now, completed_at: now, total: opts.total ?? estimate })
+              .select('id')
+              .single(),
+          ) as { id: string });
+      if (opts.tripId) {
+        // Already linked to its receipt.
+      } else if (opts.receiptId) {
+        check(await db().from('receipts').update({ trip_id: trip.id }).eq('id', opts.receiptId));
+      } else {
+        await saveListSnapshot(trip.id, list, checked, estimate, now).catch((e) => console.warn('trip snapshot not saved', e));
+      }
       // Repeating items go back on unchecked, reset to their usual quantity and price
       // (so a one-off "Merge +1 kg" doesn't stick for every future trip).
-      const itemById = new Map(h.items.map((i) => [i.id, i]));
+      const itemById = new Map(allItems.map((i) => [i.id, i]));
       const resets = new Map<string, Partial<ListEntry>>();
       for (const e of repeating) {
         const it = itemById.get(e.item_id!)!;
@@ -211,7 +243,7 @@ export function useActions() {
           stock_qty: sum ? sum.qty : base.qty,
           stock_unit: sum ? sum.unit : base.unit,
           last_bought_at: now,
-          ...(e.est_price != null ? { last_price: e.est_price } : {}),
+          ...(e.est_price != null && !opts.receiptId ? { last_price: e.est_price } : {}),
         });
       }
       await Promise.all(
@@ -222,7 +254,42 @@ export function useActions() {
       setEntries((es) =>
         es.filter((e) => !oneOffSet.has(e.id)).map((e) => (resets.has(e.id) ? { ...e, ...resets.get(e.id) } : e)),
       );
-      return { removed: oneOff.length, repeating: repeating.length, stocked: itemPatches.size };
+      return { removed: oneOff.length, repeating: repeating.length, stocked: itemPatches.size, tripId: trip.id };
+    }
+
+    /** What was checked off, at list prices. Replaced if a real receipt is scanned for the trip later. */
+    async function saveListSnapshot(tripId: string, list: ListKind, checked: ListEntry[], estimate: number, at: string) {
+      const receipt = check(
+        await db()
+          .from('receipts')
+          .insert({
+            household_id: hid,
+            trip_id: tripId,
+            purchased_on: at.slice(0, 10),
+            total: estimate,
+            raw: { source: 'list', list },
+            created_by: me.user_id,
+          })
+          .select('id')
+          .single(),
+      ) as { id: string };
+      check(
+        await db()
+          .from('receipt_lines')
+          .insert(
+            checked.map((e, i) => ({
+              household_id: hid,
+              receipt_id: receipt.id,
+              position: i,
+              raw_text: qtyLabel(e) || null,
+              name: e.name,
+              qty: e.qty,
+              line_total: e.est_price,
+              category_id: e.category_id,
+              item_id: e.item_id,
+            })),
+          ),
+      );
     }
 
     async function addCategory(name: string): Promise<Category> {

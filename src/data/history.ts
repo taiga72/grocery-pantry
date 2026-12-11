@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { useReadyHousehold } from './HouseholdContext';
+import type { Category, Receipt, ReceiptLine, Trip } from './types';
+
+export interface TripView {
+  trip: Trip;
+  /** The scanned receipt if there is one, else the list snapshot taken when the trip was finished. */
+  receipt: Receipt | null;
+  lines: ReceiptLine[];
+  fromReceipt: boolean;
+}
+
+function db() {
+  if (!supabase) throw new Error('Not connected');
+  return supabase;
+}
+function check<T>(r: { data: T; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+}
+
+async function linesFor(receiptIds: string[]): Promise<ReceiptLine[]> {
+  const out: ReceiptLine[] = [];
+  for (let i = 0; i < receiptIds.length; i += 50) {
+    const chunk = receiptIds.slice(i, i + 50);
+    out.push(...(check(await db().from('receipt_lines').select('*').in('receipt_id', chunk)) as ReceiptLine[]));
+  }
+  return out.sort((a, b) => a.position - b.position);
+}
+
+export function isScanned(r: Pick<Receipt, 'raw'>) {
+  return r.raw?.source !== 'list';
+}
+
+export async function loadTrips(sinceIso: string, onlyTrip?: string): Promise<TripView[]> {
+  const q = db().from('trips').select('*');
+  const trips = check(await (onlyTrip ? q.eq('id', onlyTrip) : q.gte('completed_at', sinceIso).order('completed_at', { ascending: false }).limit(200))) as Trip[];
+  if (!trips.length) return [];
+  const receipts: Receipt[] = [];
+  for (let i = 0; i < trips.length; i += 50) {
+    receipts.push(...(check(await db().from('receipts').select('*').in('trip_id', trips.slice(i, i + 50).map((t) => t.id))) as Receipt[]));
+  }
+  const lines = await linesFor(receipts.map((r) => r.id));
+  return trips
+    .filter((t) => t.completed_at)
+    .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!))
+    .map((trip) => {
+      const mine = receipts.filter((r) => r.trip_id === trip.id);
+      const scanned = mine.filter(isScanned);
+      const shown = scanned.length ? scanned : mine.slice(0, 1);
+      const ids = new Set(shown.map((r) => r.id));
+      return { trip, receipt: shown[0] ?? null, lines: lines.filter((l) => ids.has(l.receipt_id)), fromReceipt: scanned.length > 0 };
+    });
+}
+
+type Load<T> = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; data: T };
+
+export function useTrips(days = 180) {
+  const [state, setState] = useState<Load<TripView[]>>({ status: 'loading' });
+  const reload = useCallback(async () => {
+    try {
+      const since = new Date(Date.now() - days * 86400_000).toISOString();
+      setState({ status: 'ready', data: await loadTrips(since) });
+    } catch (e) {
+      setState({ status: 'error', error: (e as Error).message });
+    }
+  }, [days]);
+  useEffect(() => void reload(), [reload]);
+  return { ...state, reload };
+}
+
+export function useTrip(id: string) {
+  const [state, setState] = useState<Load<TripView | null>>({ status: 'loading' });
+  useEffect(() => {
+    let live = true;
+    loadTrips('', id)
+      .then((t) => live && setState({ status: 'ready', data: t[0] ?? null }))
+      .catch((e) => live && setState({ status: 'error', error: (e as Error).message }));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return state;
+}
+
+/** Household (cleaning, bathroom, personal care) spending this month, from scanned receipts. */
+export function householdSpend(lines: ReceiptLine[], categories: Category[]): { total: number; names: string[] } {
+  const household = new Set(categories.filter((c) => c.kind === 'household').map((c) => c.id));
+  const mine = lines.filter((l) => (l.category_id && household.has(l.category_id)) || l.tag === 'Household' || l.tag === 'Personal care');
+  const byName = new Map<string, number>();
+  for (const l of mine) if (l.name) byName.set(l.name, (byName.get(l.name) ?? 0) + Number(l.line_total ?? 0));
+  return {
+    total: Math.round(mine.reduce((s, l) => s + Number(l.line_total ?? 0), 0) * 100) / 100,
+    names: [...byName].sort((a, b) => b[1] - a[1]).map(([n]) => n),
+  };
+}
+
+export function useMonthSpending() {
+  const { categories } = useReadyHousehold();
+  const [state, setState] = useState<{ household: number; names: string[]; receipts: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const now = new Date();
+      const first = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+      const receipts = (check(await db().from('receipts').select('*').gte('purchased_on', first)) as Receipt[]).filter(isScanned);
+      const lines = receipts.length ? await linesFor(receipts.map((r) => r.id)) : [];
+      const spend = householdSpend(lines, categories);
+      if (live) setState({ household: spend.total, names: spend.names, receipts: receipts.length });
+    })().catch(() => live && setState(null));
+    return () => {
+      live = false;
+    };
+  }, [categories]);
+  return state;
+}

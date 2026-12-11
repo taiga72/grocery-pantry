@@ -5,7 +5,8 @@ Mobile-first web app (iPhone Safari / Home Screen), Material 3 design from `desi
 
 - **App:** Vite + React + TypeScript, hand-built Material 3 components (`src/styles/tokens.css`).
 - **Data:** Supabase (Postgres + email sign-in + realtime). Schema and seed data in `supabase/migrations/`.
-- **Hosting:** Vercel (static app now; serverless functions for receipt scanning and push in later phases).
+- **Hosting:** Vercel: the static app plus one serverless function, `api/scan.ts`, that reads receipt and price-tag
+  photos with Claude (`claude-opus-5-5`, structured JSON output) and looks barcodes up on Open Food Facts.
 - **Spec:** `docs/BUILD_PROMPT.md` and the 11 mockups in `design-reference/`.
 
 ## One-time setup
@@ -22,6 +23,14 @@ Mobile-first web app (iPhone Safari / Home Screen), Material 3 design from `desi
 ### 2. Vercel
 1. [vercel.com/new](https://vercel.com/new) → import `grocery-pantry` from GitHub (framework: Vite, defaults are fine).
 2. **Environment Variables**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from step 1.4. Deploy.
+
+### 2a. Receipt and price-tag reading (Anthropic API key)
+1. In the [Claude Console](https://platform.claude.com/) → **API keys**, create a key (e.g. "grocery-pantry").
+   In the Console's limits settings you can cap monthly spend; a receipt usually costs a few pesos.
+2. Vercel → your project → **Settings → Environment Variables**: add `ANTHROPIC_API_KEY` with that key
+   (Production and Preview), then **Deployments → ⋯ → Redeploy**.
+   The key stays on the server: the browser only ever talks to `/api/scan`, which also checks that the caller is
+   signed in and in a household. Barcode lookups work without the key.
 
 ### 2b. Google sign-in (after Vercel gives you a URL)
 1. [Google Cloud console](https://console.cloud.google.com/) → create a project (e.g. "Grocery Pantry").
@@ -48,7 +57,7 @@ Mobile-first web app (iPhone Safari / Home Screen), Material 3 design from `desi
 ```sh
 cp .env.example .env.local   # fill in the two values
 npm install
-npm run dev
+npm run dev     # the app; /api/scan isn't served by Vite: use `npx vercel dev` to try scanning locally
 npm test        # unit tests
 npm run build   # typecheck + production build
 ```
@@ -57,6 +66,7 @@ npm run build   # typecheck + production build
 1. ✅ Plan, design tokens, app shell, 5-tab navigation, data model, seed data
 2. ✅ Shopping list + Add item (duplicate merge, recurring items, undo)
 3. ✅ Pantry, Item details, Reminders
-4. Scanning: barcode, receipt + price tag (Claude vision via serverless function), Receipt review
+4. ✅ Scanning: barcode (Open Food Facts, remembered once named), receipt + price tag (Claude via `api/scan.ts`),
+   Receipt review, Past trips, household spending
 5. Meals, Budget, Home overview
 6. PWA install + Web Push notifications
