@@ -1,0 +1,206 @@
+/** Meal planning: one dinner per day, ingredients checked against the pantry and the list. */
+import { useMemo } from 'react';
+import { bestMatches } from '../lib/match';
+import { supabase } from '../lib/supabase';
+import { useActions } from './actions';
+import { useReadyHousehold } from './HouseholdContext';
+import { pendingEntry, todayIso } from './pantry';
+import type { Item, ListEntry, Meal, MealIngredient } from './types';
+
+export type IngredientState = 'pantry' | 'list' | 'missing';
+
+export function dayKey(d: Date): string {
+  return todayIso(d);
+}
+
+export function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return dayKey(new Date(y, m - 1, d + n));
+}
+
+/** Monday of the week that holds `day`. */
+export function weekStart(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return addDays(day, -((date.getDay() + 6) % 7));
+}
+
+export function weekDays(day: string): string[] {
+  const mon = weekStart(day);
+  return Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+}
+
+/** "Fri 11" by default; other formats via Intl options. */
+export function dayLabel(day: string, opts?: Intl.DateTimeFormatOptions): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  if (!opts || (opts.weekday && opts.day && !opts.month)) {
+    return `${date.toLocaleDateString('en-US', { weekday: opts?.weekday ?? 'short' })} ${d}`;
+  }
+  return date.toLocaleDateString('en-US', opts);
+}
+
+/** The meal for a day (a cooked or planned one before a skipped one). */
+export function mealOn(meals: Meal[], day: string): Meal | undefined {
+  const mine = meals.filter((m) => m.date === day);
+  return mine.find((m) => m.status !== 'skipped') ?? mine[0];
+}
+
+function linkedItem(ing: MealIngredient, items: Item[]): Item | undefined {
+  const live = items.filter((i) => !i.archived);
+  if (ing.item_id) {
+    const byId = live.find((i) => i.id === ing.item_id);
+    if (byId) return byId;
+  }
+  return live.find((i) => i.name.toLowerCase() === ing.name.trim().toLowerCase());
+}
+
+export function ingredientState(ing: MealIngredient, items: Item[], entries: ListEntry[]): { state: IngredientState; item?: Item } {
+  const item = linkedItem(ing, items);
+  if (item) {
+    // In stock wins over "on list": the list entry is for restocking.
+    if (item.stock_qty != null && item.stock_qty > 0) return { state: 'pantry', item };
+    if (pendingEntry(entries, item.id)) return { state: 'list', item };
+    return { state: 'missing', item };
+  }
+  const name = ing.name.trim().toLowerCase();
+  if (entries.some((e) => !e.checked_at && e.name.toLowerCase() === name)) return { state: 'list' };
+  return { state: 'missing' };
+}
+
+/** "You have everything", "You have everything except calamansi", "Missing chicken, rice +1". */
+export function readinessLine(meal: Meal, items: Item[], entries: ListEntry[]): string {
+  if (!meal.ingredients.length) return meal.notes || 'No ingredients listed';
+  const states = meal.ingredients.map((i) => ({ i, s: ingredientState(i, items, entries).state }));
+  const missing = states.filter((x) => x.s === 'missing').map((x) => x.i.name.toLowerCase());
+  const onList = states.filter((x) => x.s === 'list').map((x) => x.i.name.toLowerCase());
+  const short = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, 2).join(', ')} +${xs.length - 2}`);
+  if (!missing.length && !onList.length) return 'You have everything';
+  if (!missing.length) return `You have everything except ${short(onList)} (on your list)`;
+  if (missing.length === states.length) return `Missing ${short(missing)}`;
+  return `You have everything except ${short([...missing, ...onList])}`;
+}
+
+/** Links typed ingredient names to pantry items where the name clearly matches. */
+export function linkIngredients(names: string[], items: Item[]): MealIngredient[] {
+  const live = items.filter((i) => !i.archived);
+  return names
+    .map((n) => n.trim())
+    .filter(Boolean)
+    .map((name) => {
+      const exact = live.find((i) => i.name.toLowerCase() === name.toLowerCase());
+      const near = exact ?? bestMatches(name, live, (i) => i.name, 0.8)[0];
+      return { name, item_id: near?.id ?? null };
+    });
+}
+
+/** Past meal titles, most recent first, for quick re-planning. */
+export function pastTitles(meals: Meal[], limit = 8): Meal[] {
+  const seen = new Set<string>();
+  const out: Meal[] = [];
+  for (const m of [...meals].sort((a, b) => b.date.localeCompare(a.date))) {
+    const key = m.title.trim().toLowerCase();
+    if (seen.has(key) || m.status === 'skipped') continue;
+    seen.add(key);
+    out.push(m);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+function db() {
+  if (!supabase) throw new Error('Not connected');
+  return supabase;
+}
+function check<T>(r: { data: T; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+}
+
+export interface MealInput {
+  date: string;
+  title: string;
+  notes: string | null;
+  servings: number | null;
+  ingredients: MealIngredient[];
+}
+
+export function useMealActions() {
+  const h = useReadyHousehold();
+  const actions = useActions();
+  const { household, items, entries, meals, setMeals } = h;
+  const hid = household.id;
+
+  return useMemo(() => {
+    async function saveMeal(input: MealInput, existing?: Meal): Promise<Meal> {
+      const row = { date: input.date, title: input.title.trim(), notes: input.notes?.trim() || null, servings: input.servings, ingredients: input.ingredients };
+      if (existing) {
+        const next = { ...existing, ...row };
+        setMeals((ms) => ms.map((m) => (m.id === existing.id ? next : m)));
+        try {
+          check(await db().from('meals').update(row).eq('id', existing.id));
+        } catch (e) {
+          setMeals((ms) => ms.map((m) => (m.id === existing.id ? existing : m)));
+          throw e;
+        }
+        return next;
+      }
+      const meal = check(await db().from('meals').insert({ household_id: hid, ...row, status: 'planned' }).select().single()) as Meal;
+      setMeals((ms) => [...ms, meal]);
+      return meal;
+    }
+
+    async function setStatus(meal: Meal, status: Meal['status']) {
+      setMeals((ms) => ms.map((m) => (m.id === meal.id ? { ...m, status } : m)));
+      try {
+        check(await db().from('meals').update({ status }).eq('id', meal.id));
+      } catch (e) {
+        setMeals((ms) => ms.map((m) => (m.id === meal.id ? meal : m)));
+        throw e;
+      }
+    }
+
+    async function removeMeal(meal: Meal) {
+      setMeals((ms) => ms.filter((m) => m.id !== meal.id));
+      try {
+        check(await db().from('meals').delete().eq('id', meal.id));
+      } catch (e) {
+        setMeals((ms) => [...ms, meal]);
+        throw e;
+      }
+    }
+
+    /** Moves a meal to another day; whatever was planned there moves to this meal's day. */
+    async function swapDays(meal: Meal, day: string) {
+      if (day === meal.date) return;
+      const other = mealOn(meals, day);
+      const from = meal.date;
+      setMeals((ms) => ms.map((m) => (m.id === meal.id ? { ...m, date: day } : other && m.id === other.id ? { ...m, date: from } : m)));
+      try {
+        check(await db().from('meals').update({ date: day }).eq('id', meal.id));
+        if (other) check(await db().from('meals').update({ date: from }).eq('id', other.id));
+      } catch (e) {
+        setMeals((ms) => ms.map((m) => (m.id === meal.id ? meal : other && m.id === other.id ? other : m)));
+        throw e;
+      }
+    }
+
+    /** Puts every missing ingredient on the Weekly list. Returns how many were added. */
+    async function addMissingToList(meal: Meal): Promise<number> {
+      let added = 0;
+      for (const ing of meal.ingredients) {
+        const { state, item } = ingredientState(ing, items, entries);
+        if (state !== 'missing') continue;
+        if (item) {
+          if (await actions.addItemToList(item)) added++;
+        } else {
+          await actions.addEntry({ list: 'weekly', name: ing.name.trim(), categoryId: null, qty: { qty: null, unit: null }, estPrice: null, repeat: false, remindLow: false });
+          added++;
+        }
+      }
+      return added;
+    }
+
+    return { saveMeal, setStatus, removeMeal, swapDays, addMissingToList };
+  }, [hid, items, entries, meals, setMeals, actions]);
+}

@@ -1,37 +1,164 @@
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { BottomSheet } from '../components/BottomSheet';
+import { Icon } from '../components/Icon';
+import { useSnackbar } from '../components/Snackbar';
+import { useReadyHousehold } from '../data/HouseholdContext';
+import { addDays, dayKey, dayLabel, ingredientState, mealOn, readinessLine, useMealActions, weekDays } from '../data/meals';
+import type { Meal } from '../data/types';
+import { MealSheet } from './meals/MealSheet';
+
 export function Meals() {
-  const days = weekDays();
-  const todayKey = new Date().toDateString();
+  const { meals, items, entries } = useReadyHousehold();
+  const mealActions = useMealActions();
+  const snack = useSnackbar();
+  const [params, setParams] = useSearchParams();
+  const today = dayKey(new Date());
+  const selected = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day')! : today;
+  const days = weekDays(selected);
+  const [editing, setEditing] = useState<{ day: string; meal?: Meal } | null>(null);
+  const [swapping, setSwapping] = useState<Meal | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const meal = mealOn(meals, selected);
+  const rest = useMemo(
+    () =>
+      days
+        .filter((d) => d !== selected)
+        .map((d) => ({ day: d, meal: mealOn(meals, d) }))
+        // Upcoming days first, then the ones already past (as in the mockup).
+        .sort((a, b) => Number(a.day < today) - Number(b.day < today) || (a.day < today ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day))),
+    [days, selected, meals, today],
+  );
+
+  const select = (day: string) => setParams(day === today ? {} : { day }, { replace: true });
+
+  async function run(fn: () => Promise<string | null>) {
+    setBusy(true);
+    try {
+      const msg = await fn();
+      if (msg) snack(msg);
+    } catch (e) {
+      snack(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const heading = selected === today ? 'Tonight' : selected === addDays(today, 1) ? 'Tomorrow' : dayLabel(selected, { weekday: 'long' });
+
   return (
     <div className="screen">
-      <header className="small-bar" style={{ paddingLeft: 16 }}><h1>Meals</h1></header>
-      <div className="scroll">
-        <div role="list" aria-label="This week" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
+      <header className="small-bar" style={{ paddingLeft: 16, justifyContent: 'space-between' }}>
+        <h1>Meals</h1>
+        <span style={{ display: 'flex' }}>
+          <button className="icon-btn" aria-label="Previous week" onClick={() => select(addDays(selected, -7))}><Icon name="back" size={22} /></button>
+          <button className="icon-btn" aria-label="Next week" onClick={() => select(addDays(selected, 7))} style={{ transform: 'scaleX(-1)' }}><Icon name="back" size={22} /></button>
+        </span>
+      </header>
+      <div className="scroll" style={{ gap: 16 }}>
+        <div role="tablist" aria-label="Days" className="week-strip">
           {days.map((d) => {
-            const isToday = d.toDateString() === todayKey;
+            const m = mealOn(meals, d);
             return (
-              <div role="listitem" key={d.toISOString()} aria-current={isToday ? 'date' : undefined}
-                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '8px 0', borderRadius: 16,
-                  background: isToday ? 'var(--md-primary)' : 'transparent', color: isToday ? '#fff' : 'var(--md-on-surface)' }}>
-                <span style={{ fontSize: 12, color: isToday ? '#fff' : 'var(--md-on-surface-variant)' }}>{d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
-                <span style={{ fontSize: 16, fontWeight: 500 }}>{d.getDate()}</span>
-              </div>
+              <button
+                key={d}
+                role="tab"
+                aria-selected={d === selected}
+                aria-current={d === today ? 'date' : undefined}
+                className={`week-strip__day${d < today ? ' past' : ''}`}
+                onClick={() => select(d)}
+              >
+                <span>{dayLabel(d, { weekday: 'short' })}</span>
+                <b>{dayLabel(d, { day: 'numeric' })}</b>
+                <i aria-hidden="true" className={m ? (m.status === 'done' ? 'dot done' : 'dot') : 'dot none'} />
+              </button>
             );
           })}
         </div>
-        <p className="placeholder">Tonight's meal, ingredients marked "in pantry" or "on list", and swapping meals arrive in Phase 5.</p>
+
+        {meal ? (
+          <section className="card primary meal-card" aria-label={`${heading}'s meal`}>
+            <span className="meal-card__eyebrow">{heading} · {dayLabel(selected, { weekday: 'short', day: 'numeric' })}{meal.status === 'done' ? ' · Cooked' : ''}</span>
+            <h2 className="meal-card__title">{meal.title}</h2>
+            {(meal.servings || meal.notes) && (
+              <span className="meal-card__sub">{[meal.servings ? `Makes ${meal.servings} servings` : null, meal.notes].filter(Boolean).join(' · ')}</span>
+            )}
+            {meal.ingredients.length > 0 && (
+              <div className="chips" aria-label="Ingredients">
+                {meal.ingredients.map((ing, i) => {
+                  const s = ingredientState(ing, items, entries).state;
+                  return (
+                    <span key={i} className={`ing ing--${s}`}>
+                      <Icon name={s === 'pantry' ? 'check' : s === 'list' ? 'cart' : 'plus'} size={16} />
+                      {ing.name} · {s === 'pantry' ? 'pantry' : s === 'list' ? 'on list' : 'missing'}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            {meal.ingredients.some((ing) => ingredientState(ing, items, entries).state === 'missing') && (
+              <button className="btn tonal" disabled={busy} style={{ alignSelf: 'flex-start' }}
+                onClick={() => void run(async () => { const n = await mealActions.addMissingToList(meal); return n ? `${n} added to the Weekly list.` : 'Already on your list.'; })}>
+                <Icon name="cart" size={18} />Add missing to list
+              </button>
+            )}
+            <div className="meal-card__actions">
+              {meal.status === 'done' ? (
+                <button className="btn filled" disabled={busy} onClick={() => void run(async () => { await mealActions.setStatus(meal, 'planned'); return null; })}>Not cooked yet</button>
+              ) : (
+                <button className="btn filled" disabled={busy} onClick={() => void run(async () => { await mealActions.setStatus(meal, 'done'); return `${meal.title}: cooked.`; })}>Mark cooked</button>
+              )}
+              <button className="btn outlined" disabled={busy} onClick={() => setSwapping(meal)}>Swap meal</button>
+              <button className="icon-btn" aria-label="Edit meal" onClick={() => setEditing({ day: selected, meal })}><Icon name="edit" size={22} /></button>
+            </div>
+          </section>
+        ) : (
+          <section className="card meal-empty" aria-label={`${heading}'s meal`}>
+            <span className="muted" style={{ fontSize: 14 }}>{heading} · {dayLabel(selected, { weekday: 'short', day: 'numeric' })}</span>
+            <span style={{ fontSize: 20 }}>Nothing planned</span>
+            <button className="btn filled" style={{ alignSelf: 'flex-start' }} onClick={() => setEditing({ day: selected })}><Icon name="plus" size={18} />Plan a meal</button>
+          </section>
+        )}
+
+        <h2 className="section-title">This week</h2>
+        <div className="white-card">
+          {rest.map(({ day, meal: m }) => (
+            <button key={day} className={`meal-row${m?.status === 'done' || day < today ? ' meal-row--past' : ''}`} onClick={() => select(day)}>
+              <span className="meal-row__day">{dayLabel(day, { weekday: 'short', day: 'numeric' })}</span>
+              <span className="meal-row__text">
+                <span>{m ? m.title : 'Nothing planned'}</span>
+                {m && <small>{m.status === 'done' ? 'Cooked' : m.status === 'skipped' ? 'Skipped' : readinessLine(m, items, entries)}</small>}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
+
+      {editing && <MealSheet day={editing.day} meal={editing.meal} onClose={() => setEditing(null)} />}
+      {swapping && (
+        <BottomSheet title="Swap with another day" onClose={() => setSwapping(null)}>
+          <p className="sheet-note">{swapping.title} moves to the day you pick; that day's meal moves to {dayLabel(swapping.date, { weekday: 'long' })}.</p>
+          <div className="pick-list" role="group" aria-label="Days">
+            {weekDays(swapping.date).filter((d) => d !== swapping.date).map((d) => {
+              const other = mealOn(meals, d);
+              return (
+                <button key={d} type="button" onClick={() => {
+                  const m = swapping;
+                  setSwapping(null);
+                  void run(async () => { await mealActions.swapDays(m, d); select(d); return other ? `Swapped with ${other.title}.` : `Moved to ${dayLabel(d, { weekday: 'long' })}.`; });
+                }}>
+                  <span>{dayLabel(d, { weekday: 'long', day: 'numeric' })}</span>
+                  <small>{other ? other.title : 'Nothing planned'}</small>
+                </button>
+              );
+            })}
+          </div>
+          <div className="sheet__actions">
+            <button type="button" className="btn text" onClick={() => { const m = swapping; setSwapping(null); setEditing({ day: m.date, meal: m }); }}>Pick a different meal</button>
+          </div>
+        </BottomSheet>
+      )}
     </div>
   );
-}
-
-function weekDays() {
-  const now = new Date();
-  const monday = new Date(now);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
-    return d;
-  });
 }

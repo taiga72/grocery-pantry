@@ -386,6 +386,18 @@ export function useActions() {
       }
     }
 
+    /** Merges keys into households.settings (e.g. snack_limit). */
+    async function updateSettings(patch: Record<string, unknown>) {
+      const settings = { ...household.settings, ...patch };
+      setHousehold((cur) => (cur ? { ...cur, settings } : cur));
+      try {
+        check(await db().from('households').update({ settings }).eq('id', hid));
+      } catch (e) {
+        setHousehold((cur) => (cur ? ({ ...cur, settings: household.settings } as Household) : cur));
+        throw e;
+      }
+    }
+
     async function addLocation(name: string): Promise<Location> {
       const sort = Math.max(0, ...h.locations.map((l) => l.sort)) + 1;
       const loc = check(await db().from('locations').insert({ household_id: hid, name: name.trim(), sort }).select().single()) as Location;
@@ -405,7 +417,7 @@ export function useActions() {
 
     return {
       setChecked, addEntry, mergeInto, updateEntry, removeEntry, restoreEntry, finishTrip, addCategory, updateCategory,
-      addItemToList, updateItem, addPantryItem, updateNotifications, addLocation, updateLocation,
+      addItemToList, updateItem, addPantryItem, updateNotifications, updateSettings, addLocation, updateLocation,
     };
   }, [h, hid, household, me.user_id, setEntries, setItems, setCategories, setLocations, setHousehold]);
 }

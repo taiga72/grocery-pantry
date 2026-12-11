@@ -133,3 +133,21 @@ export interface Barcode {
   name: string;
   item_id: string | null;
 }
+
+export interface MealIngredient {
+  name: string;
+  item_id: string | null;
+}
+
+export interface Meal {
+  id: string;
+  household_id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  title: string;
+  notes: string | null;
+  servings: number | null;
+  ingredients: MealIngredient[];
+  status: 'planned' | 'done' | 'skipped';
+  created_at?: string;
+}

@@ -178,6 +178,14 @@ export function useScanActions() {
           if (est != null) patch.est_price = est;
         }
         if (per) prices.push(recordPrice(id, per.price, per.per, 'receipt', store, lineId(i), draft.purchased_on || null));
+        // First real price for an item: keep the old plan as a starting point, so Budget can show "planned ₱90/kg → ₱190/kg".
+        if (change && !past && !history.some((p) => p.item_id === id && (p.per_unit ?? 'pc') === change.per)) {
+          const day = draft.purchased_on || today;
+          const [y, m, d] = day.split('-').map(Number);
+          const before = new Date(y, m - 1, d - 1);
+          const prev = `${before.getFullYear()}-${String(before.getMonth() + 1).padStart(2, '0')}-${String(before.getDate()).padStart(2, '0')}`;
+          prices.push(recordPrice(id, change.previous, change.per, 'manual', null, null, prev));
+        }
         if (past) {
           // Newer prices stay as they are; stock goes in only if asked.
           if (pastStock && l.action.kind === 'item') {

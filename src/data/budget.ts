@@ -1,0 +1,232 @@
+/** Budget: one combined monthly budget for food and household, planned from the lists, spent from receipts. */
+import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { useReadyHousehold } from './HouseholdContext';
+import { todayIso } from './pantry';
+import { listEntries, listProgress, RUNS_PER_MONTH } from './selectors';
+import type { Category, Household, Item, ListEntry, ListKind, Receipt, ReceiptLine } from './types';
+
+export type Period = 'week' | 'month';
+
+export const SNACK_TAGS = new Set(['Snack', 'Processed meat']);
+
+export interface PeriodRange {
+  from: string; // inclusive YYYY-MM-DD
+  to: string; // inclusive
+  label: string;
+  /** Share of a month this period covers, for scaling the plan. */
+  monthShare: number;
+}
+
+function iso(d: Date) {
+  return todayIso(d);
+}
+
+export function periodRange(period: Period, now = new Date()): PeriodRange {
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  if (period === 'month') {
+    return {
+      from: iso(new Date(now.getFullYear(), now.getMonth(), 1)),
+      to: iso(new Date(now.getFullYear(), now.getMonth(), daysInMonth)),
+      label: now.toLocaleDateString('en-US', { month: 'long' }),
+      monthShare: 1,
+    };
+  }
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+  return { from: iso(mon), to: iso(sun), label: 'This week', monthShare: 7 / daysInMonth };
+}
+
+export function previousMonth(now = new Date()): PeriodRange {
+  const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return { ...periodRange('month', first), monthShare: 1 };
+}
+
+/** How many runs of each list fall in the period. */
+function runs(period: Period): Record<ListKind, number> {
+  return period === 'month' ? RUNS_PER_MONTH : { weekly: 1, biweekly: 0.5 };
+}
+
+export interface CategoryRow {
+  key: string;
+  name: string;
+  planned: number;
+  spent: number;
+  /** Household row: what the spending was on. */
+  names: string[];
+}
+
+function householdIds(categories: Category[]) {
+  return new Set(categories.filter((c) => c.kind === 'household').map((c) => c.id));
+}
+
+/** Planned (lists × runs, plus the household supplies estimate) and spent, by category; household categories share one row. */
+export function categoryRows(
+  period: Period,
+  range: PeriodRange,
+  entries: ListEntry[],
+  categories: Category[],
+  household: Household,
+  lines: ReceiptLine[],
+  items: Item[],
+): CategoryRow[] {
+  const hh = householdIds(categories);
+  const rows = new Map<string, CategoryRow>();
+  const row = (key: string, name: string) => {
+    let r = rows.get(key);
+    if (!r) rows.set(key, (r = { key, name, planned: 0, spent: 0, names: [] }));
+    return r;
+  };
+  const keyFor = (categoryId: string | null, tag: string | null = null): [string, string] => {
+    if (categoryId && hh.has(categoryId)) return ['household', 'Household'];
+    if (tag === 'Household' || tag === 'Personal care') return ['household', 'Household'];
+    const c = categoryId ? categories.find((x) => x.id === categoryId) : undefined;
+    if (c) return [c.id, c.name];
+    if (tag && SNACK_TAGS.has(tag)) return ['snacks', 'Snacks'];
+    return ['other', 'Other'];
+  };
+
+  const r = runs(period);
+  for (const list of Object.keys(r) as ListKind[]) {
+    for (const e of listEntries(entries, list)) {
+      const [k, n] = keyFor(e.category_id);
+      row(k, n).planned += (e.est_price ?? 0) * r[list];
+    }
+  }
+  const supplies = Number(household.settings?.household_monthly_estimate ?? 0);
+  if (supplies) row('household', 'Household').planned += supplies * range.monthShare;
+
+  const byName = new Map<string, number>();
+  for (const l of lines) {
+    const categoryId = l.category_id ?? items.find((i) => i.id === l.item_id)?.category_id ?? null;
+    const [k, n] = keyFor(categoryId, l.tag);
+    const amount = Number(l.line_total ?? 0);
+    if (l.tag === 'Discount') continue; // discounts lower the total but belong to no category
+    row(k, n).spent += amount;
+    if (k === 'household' && l.name) byName.set(l.name, (byName.get(l.name) ?? 0) + amount);
+  }
+  const hhRow = rows.get('household');
+  if (hhRow) hhRow.names = [...byName].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+
+  const order = (k: string) => {
+    if (k === 'household') return 900;
+    if (k === 'snacks') return 950;
+    if (k === 'other') return 999;
+    return categories.find((c) => c.id === k)?.sort ?? 500;
+  };
+  return [...rows.values()]
+    .filter((x) => Math.round(x.planned) > 0 || Math.round(x.spent) > 0)
+    .map((x) => ({ ...x, planned: Math.round(x.planned), spent: Math.round(x.spent * 100) / 100 }))
+    .sort((a, b) => order(a.key) - order(b.key));
+}
+
+export function plannedFor(period: Period, range: PeriodRange, entries: ListEntry[], household: Household) {
+  const r = runs(period);
+  const lists = (Object.keys(r) as ListKind[]).reduce((s, l) => s + listProgress(listEntries(entries, l)).estimate * r[l], 0);
+  const supplies = Number(household.settings?.household_monthly_estimate ?? 0) * range.monthShare;
+  const budget = Math.round(Number(household.monthly_budget) * range.monthShare);
+  const planned = Math.round(lists + supplies);
+  return { planned, budget, over: planned - budget };
+}
+
+export interface SnackSpend {
+  total: number;
+  trips: number;
+  label: string;
+}
+
+export function snackSpend(receipts: Receipt[], lines: ReceiptLine[], range: PeriodRange): SnackSpend {
+  const inRange = new Set(receipts.filter((r) => r.purchased_on && r.purchased_on >= range.from && r.purchased_on <= range.to).map((r) => r.id));
+  const mine = lines.filter((l) => inRange.has(l.receipt_id) && l.tag && SNACK_TAGS.has(l.tag));
+  const trips = new Set(mine.map((l) => receipts.find((r) => r.id === l.receipt_id)?.trip_id ?? l.receipt_id));
+  return { total: Math.round(mine.reduce((s, l) => s + Number(l.line_total ?? 0), 0)), trips: trips.size, label: range.label };
+}
+
+export interface PriceMove {
+  itemId: string;
+  name: string;
+  per: string;
+  now: number;
+  before: number;
+  beforeIsPlan: boolean;
+  on: string;
+}
+
+interface HistoryRow {
+  item_id: string;
+  price: number;
+  per_unit: string | null;
+  source: string;
+  observed_on: string;
+}
+
+/** Latest receipt price vs the one before it (or the plan it replaced), for items whose price moved. */
+export function priceMoves(history: HistoryRow[], items: Item[], limit = 6): PriceMove[] {
+  const groups = new Map<string, HistoryRow[]>();
+  for (const h of history) {
+    const k = `${h.item_id}|${h.per_unit ?? 'pc'}`;
+    groups.set(k, [...(groups.get(k) ?? []), h]);
+  }
+  const out: PriceMove[] = [];
+  for (const rows of groups.values()) {
+    const sorted = [...rows].sort((a, b) => b.observed_on.localeCompare(a.observed_on) || (a.source === 'manual' ? 1 : -1));
+    const latest = sorted.find((r) => r.source !== 'manual');
+    if (!latest) continue;
+    const prev = sorted.slice(sorted.indexOf(latest) + 1)[0];
+    if (!prev) continue;
+    const now = Number(latest.price);
+    const before = Number(prev.price);
+    if (Math.abs(now - before) < Math.max(1, before * 0.02)) continue;
+    const item = items.find((i) => i.id === latest.item_id);
+    if (!item || item.archived) continue;
+    out.push({ itemId: item.id, name: item.name, per: latest.per_unit ?? 'pc', now, before, beforeIsPlan: prev.source === 'manual', on: latest.observed_on });
+  }
+  return out.sort((a, b) => b.on.localeCompare(a.on)).slice(0, limit);
+}
+
+function db() {
+  if (!supabase) throw new Error('Not connected');
+  return supabase;
+}
+function check<T>(r: { data: T; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+}
+
+export interface SpendingData {
+  receipts: Receipt[];
+  lines: ReceiptLine[];
+  history: HistoryRow[];
+}
+
+/** Receipts (scanned, and list snapshots for trips without one) from the start of last month, with their lines and price history. */
+export function useSpendingData(): { data: SpendingData | null; error: string | null } {
+  const { household } = useReadyHousehold();
+  const [state, setState] = useState<{ data: SpendingData | null; error: string | null }>({ data: null, error: null });
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const from = previousMonth().from;
+      const receipts = check(await db().from('receipts').select('*').gte('purchased_on', from).order('purchased_on', { ascending: false })) as Receipt[];
+      const lines: ReceiptLine[] = [];
+      for (let i = 0; i < receipts.length; i += 50) {
+        lines.push(...(check(await db().from('receipt_lines').select('*').in('receipt_id', receipts.slice(i, i + 50).map((r) => r.id))) as ReceiptLine[]));
+      }
+      const history = check(
+        await db().from('price_history').select('item_id, price, per_unit, source, observed_on').order('observed_on', { ascending: false }).limit(1000),
+      ) as HistoryRow[];
+      if (live) setState({ data: { receipts, lines, history }, error: null });
+    })().catch((e) => live && setState({ data: null, error: e instanceof Error ? e.message : String(e) }));
+    return () => {
+      live = false;
+    };
+  }, [household.id]);
+  return state;
+}
+
+/** Lines from receipts dated inside the range. */
+export function linesIn(data: SpendingData, range: PeriodRange): { receipts: Receipt[]; lines: ReceiptLine[] } {
+  const receipts = data.receipts.filter((r) => r.purchased_on && r.purchased_on >= range.from && r.purchased_on <= range.to);
+  const ids = new Set(receipts.map((r) => r.id));
+  return { receipts, lines: data.lines.filter((l) => ids.has(l.receipt_id)) };
+}

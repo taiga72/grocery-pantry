@@ -69,5 +69,6 @@ npm run build   # typecheck + production build
 3. ✅ Pantry, Item details, Reminders
 4. ✅ Scanning: barcode (Open Food Facts, remembered once named), receipt + price tag (Gemini or Claude via `api/scan.ts`),
    Receipt review, Past trips, household spending
-5. Meals, Budget, Home overview
+5. ✅ Meals (week plan, ingredients vs pantry/list, swap), Budget (combined budget by category, week/month,
+   snack card + limit, price changes, recent trips), Home overview
 6. PWA install + Web Push notifications

@@ -1,12 +1,17 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { previousMonth, snackSpend, useSpendingData } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
+import { dayKey, mealOn, readinessLine } from '../data/meals';
 import { expiringSoon, notificationSettings, runningLow, type Expiring } from '../data/pantry';
 import { listEntries, listProgress, plannedMonthly } from '../data/selectors';
 import { greeting, initial, longDate, peso } from '../lib/format';
 
 export function Home() {
-  const { me, household, entries, items } = useReadyHousehold();
+  const { me, household, entries, items, meals } = useReadyHousehold();
+  const tonight = mealOn(meals, dayKey(new Date()));
+  const spending = useSpendingData();
+  const lastSnacks = spending.data ? snackSpend(spending.data.receipts, spending.data.lines, previousMonth()) : null;
   const week = listProgress(listEntries(entries, 'weekly'));
   const budget = plannedMonthly(entries, household);
   const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
@@ -38,8 +43,10 @@ export function Home() {
       <div className="scroll">
         <Link to="/meals" className="card primary">
           <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--md-on-primary-container-variant)' }}>Tonight</span>
-          <span style={{ fontSize: 22, lineHeight: 1.25 }}>No meal planned yet</span>
-          <span style={{ fontSize: 14, color: 'var(--md-on-primary-container-variant)' }}>Meal planning arrives in Phase 5</span>
+          <span style={{ fontSize: 22, lineHeight: 1.25 }}>{tonight ? tonight.title : 'Nothing planned yet'}</span>
+          <span style={{ fontSize: 14, color: 'var(--md-on-primary-container-variant)' }}>
+            {tonight ? (tonight.status === 'done' ? 'Cooked' : readinessLine(tonight, items, entries)) : 'Tap to plan tonight\'s meal'}
+          </span>
         </Link>
 
         <Link to="/list" className="card">
@@ -84,6 +91,9 @@ export function Home() {
           <span style={{ fontSize: 24 }}>
             {peso(budget.planned)} <span className="muted" style={{ fontSize: 14 }}>planned of {peso(budget.budget)}</span>
           </span>
+          {lastSnacks && lastSnacks.total > 0 && (
+            <span className="muted" style={{ fontSize: 14 }}>Snacks were {peso(lastSnacks.total)} last month</span>
+          )}
         </Link>
 
         <h2 className="section-title">Quick actions</h2>

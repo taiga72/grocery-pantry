@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import type { Category, Household, Item, ListEntry, Location, Member } from './types';
+import type { Category, Household, Item, ListEntry, Location, Meal, Member } from './types';
 
 type Status = 'loading' | 'signed-out' | 'no-household' | 'ready' | 'error';
 
@@ -16,6 +16,8 @@ interface HouseholdState {
   locations: Location[];
   items: Item[];
   entries: ListEntry[];
+  /** Meals from three weeks ago onwards. */
+  meals: Meal[];
   reload: () => Promise<void>;
   signOut: () => Promise<void>;
   /** Optimistic local updates; the server write happens in data/actions.ts. */
@@ -24,6 +26,7 @@ interface HouseholdState {
   setCategories: React.Dispatch<React.SetStateAction<Category[]>>;
   setLocations: React.Dispatch<React.SetStateAction<Location[]>>;
   setHousehold: React.Dispatch<React.SetStateAction<Household | null>>;
+  setMeals: React.Dispatch<React.SetStateAction<Meal[]>>;
 }
 
 const Ctx = createContext<HouseholdState | null>(null);
@@ -53,6 +56,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [locations, setLocations] = useState<Location[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [entries, setEntries] = useState<ListEntry[]>([]);
+  const [meals, setMeals] = useState<Meal[]>([]);
 
   // Auth session
   useEffect(() => {
@@ -86,15 +90,18 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         return;
       }
       const hid = membership.household_id;
-      const [h, mem, cats, locs, its, ents] = await Promise.all([
+      const since = new Date(Date.now() - 21 * 86400_000);
+      const sinceDay = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, '0')}-${String(since.getDate()).padStart(2, '0')}`;
+      const [h, mem, cats, locs, its, ents, mls] = await Promise.all([
         supabase.from('households').select('*').eq('id', hid).single(),
         supabase.from('household_members').select('household_id, user_id, display_name').eq('household_id', hid),
         supabase.from('categories').select('*').eq('household_id', hid).order('sort'),
         supabase.from('locations').select('*').eq('household_id', hid).order('sort'),
         supabase.from('items').select('*').eq('household_id', hid).order('name'),
         supabase.from('list_entries').select('*').eq('household_id', hid).order('sort'),
+        supabase.from('meals').select('*').eq('household_id', hid).gte('date', sinceDay).order('date'),
       ]);
-      for (const r of [h, mem, cats, locs, its, ents]) if (r.error) throw r.error;
+      for (const r of [h, mem, cats, locs, its, ents, mls]) if (r.error) throw r.error;
       setMe(membership);
       setHousehold(h.data as Household);
       setMembers((mem.data ?? []) as Member[]);
@@ -102,6 +109,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setLocations((locs.data ?? []) as Location[]);
       setItems((its.data ?? []) as Item[]);
       setEntries((ents.data ?? []) as ListEntry[]);
+      setMeals((mls.data ?? []) as Meal[]);
       setStatus('ready');
     } catch (e) {
       setError(e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e));
@@ -130,7 +138,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       timer = setTimeout(() => void reload(), 300);
     };
     const channel = client.channel(`household:${hid}`);
-    for (const table of ['list_entries', 'items', 'categories', 'locations']) {
+    for (const table of ['list_entries', 'items', 'categories', 'locations', 'meals']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `household_id=eq.${hid}` }, schedule);
     }
     channel.subscribe();
@@ -151,10 +159,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<HouseholdState>(
     () => ({
-      status, error, session, household, me, members, categories, locations, items, entries, reload, signOut,
-      setEntries, setItems, setCategories, setLocations, setHousehold,
+      status, error, session, household, me, members, categories, locations, items, entries, meals, reload, signOut,
+      setEntries, setItems, setCategories, setLocations, setHousehold, setMeals,
     }),
-    [status, error, session, household, me, members, categories, locations, items, entries, reload, signOut],
+    [status, error, session, household, me, members, categories, locations, items, entries, meals, reload, signOut],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
