@@ -1,5 +1,12 @@
 export type ListKind = 'weekly' | 'biweekly';
-export type CategoryColor = 'red' | 'green' | 'orange' | 'blue' | 'purple' | 'neutral';
+export type CategoryColor =
+  | 'red' | 'green' | 'orange' | 'blue' | 'purple' | 'neutral'
+  | 'pink' | 'teal' | 'yellow' | 'lime' | 'brown';
+
+/** Every colour a category can have, in the order new categories take them. */
+export const CATEGORY_COLORS: CategoryColor[] = ['red', 'green', 'orange', 'blue', 'purple', 'pink', 'teal', 'yellow', 'lime', 'brown', 'neutral'];
+/** The colours the database accepted before the more-colours SQL. */
+export const BASE_COLORS: CategoryColor[] = ['red', 'green', 'orange', 'blue', 'purple', 'neutral'];
 
 export const LIST_LABELS: Record<ListKind, string> = {
   weekly: 'Weekly',

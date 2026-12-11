@@ -28,7 +28,9 @@ body { background: var(--canvas); }
 .badge { top: 2px; right: 2px; }
 
 /* Cards */
-.card { border-radius: var(--radius-lg); padding: 18px 20px; background: #fff; position: relative; }
+.card { border-radius: var(--radius-lg); padding: 18px 20px; background: #fff; }
+/* Only cards with a corner arrow or an overlaid centre are positioned (a sheet opened inside a card must cover the whole screen). */
+.bento__tonight, a.card.dark, .ring-card { position: relative; }
 .card.warning { background: var(--butter); color: var(--ink); }
 .card.error { background: var(--lilac); color: var(--ink); }
 .card.primary { background: var(--accent); color: #fff; }
@@ -414,3 +416,17 @@ body { background: var(--canvas); }
 .ptile__ctl { flex: none; }
 .round-btn--cart { margin-left: 0; }
 .ptile--pick { min-height: 0; gap: 14px; }
+
+/* Category colours (Settings) */
+.avatar--pink { background: #FFD3E8; color: #6B1240; }
+.avatar--teal { background: #C4EEE6; color: #0B4A40; }
+.avatar--yellow { background: #FFF1A6; color: #5A4A00; }
+.avatar--lime { background: #D7F36B; color: #2C4200; }
+.avatar--brown { background: #EBD7C6; color: #4E2E14; }
+.avatar--neutral { background: #E6E6E2; color: #4A4A4F; }
+.cat-edit { display: flex; align-items: center; gap: 8px; }
+.cat-edit__color { border: none; cursor: pointer; font: 700 16px var(--md-font); }
+.color-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; justify-items: center; padding: 4px 0 8px; }
+.color-grid__dot { width: 56px; height: 56px; border-radius: 50%; border: none; cursor: pointer; font: 700 18px var(--md-font); }
+.color-grid__dot[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ink); }
+.btn.filled.danger { background: #D7322B; }

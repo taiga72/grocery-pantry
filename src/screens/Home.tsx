@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { previousMonth, snackSpend, useSpendingData } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
-import { dayKey, dayLabel, ingredientState, mealOn, readinessLine, weekDays } from '../data/meals';
+import { dayKey, ingredientState, mealOn, readinessLine } from '../data/meals';
 import { expiringSoon, notificationSettings, runningLow, type Expiring } from '../data/pantry';
 import { listEntries, listProgress, plannedMonthly } from '../data/selectors';
 import { greeting, initial, longDate, peso } from '../lib/format';
@@ -23,7 +23,6 @@ export function Home() {
   const low = runningLow(items);
   const reminderCount = expiring.length + low.length;
 
-  const today = dayKey(new Date());
   const tonightIngs = tonight?.ingredients.map((ing) => ({ name: ing.name, state: ingredientState(ing, items, entries).state })) ?? [];
 
   return (
@@ -45,21 +44,6 @@ export function Home() {
       </header>
       <div className="scroll">
         <InstallBanner />
-        <nav className="week-strip week-strip--home" aria-label="Meals this week">
-          {weekDays(today).map((d) => {
-            const m = mealOn(meals, d);
-            return (
-              <Link key={d} to={d === today ? '/meals' : `/meals?day=${d}`} className={`week-strip__day${d < today ? ' past' : ''}${d === today ? ' on' : ''}`}
-                aria-current={d === today ? 'date' : undefined}
-                aria-label={`${dayLabel(d, { weekday: 'long', day: 'numeric' })}: ${m ? m.title : 'nothing planned'}`}>
-                <span>{dayLabel(d, { weekday: 'short' })}</span>
-                <b>{dayLabel(d, { day: 'numeric' })}</b>
-                <i aria-hidden="true" className={m ? (m.status === 'done' ? 'dot done' : 'dot') : 'dot none'} />
-              </Link>
-            );
-          })}
-        </nav>
-
         <div className="bento">
           <Link to="/meals" className="card primary bento__tonight">
             <span className="open-arrow" aria-hidden="true"><Icon name="arrow" size={20} /></span>

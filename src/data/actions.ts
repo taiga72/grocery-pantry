@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { addQty, type Qty } from '../lib/qty';
 import { useReadyHousehold } from './HouseholdContext';
 import { isLow, listFor, pendingEntry, type NotificationSettings } from './pantry';
-import type { Category, CategoryColor, Household, Item, ListEntry, ListKind, Location } from './types';
+import { BASE_COLORS, CATEGORY_COLORS, type Category, type CategoryColor, type Household, type Item, type ListEntry, type ListKind, type Location } from './types';
 
 export interface NewEntryInput {
   list: ListKind;
@@ -18,7 +18,6 @@ export interface NewEntryInput {
   itemId?: string | null;
 }
 
-const COLORS: CategoryColor[] = ['red', 'green', 'orange', 'blue', 'purple', 'neutral'];
 
 function db() {
   if (!supabase) throw new Error('Not connected');
@@ -26,9 +25,21 @@ function db() {
 }
 
 /** Throws the PostgREST error so callers can show it and roll back. */
-function check<T>(r: { data: T; error: { message: string } | null }): T {
-  if (r.error) throw new Error(r.error.message);
+function check<T>(r: { data: T; error: { message: string; code?: string } | null }): T {
+  if (r.error) throw Object.assign(new Error(r.error.message), { code: r.error.code });
   return r.data;
+}
+
+/** The database still has the old colour list (category-colors SQL not run yet). */
+export function isColorCheckError(e: unknown): boolean {
+  return (e as { code?: string })?.code === '23514' || /categories_color_check/.test(String((e as Error)?.message));
+}
+
+/** The colour used by the fewest categories (first in palette order on a tie). */
+function nextColor(categories: Category[], palette: CategoryColor[]): CategoryColor {
+  const count = (c: CategoryColor) => categories.filter((x) => !x.archived && x.color === c).length;
+  const options = palette.filter((c) => c !== 'neutral');
+  return options.reduce((best, c) => (count(c) < count(best) ? c : best), options[0]);
 }
 
 export function useActions() {
@@ -293,14 +304,29 @@ export function useActions() {
     }
 
     async function addCategory(name: string): Promise<Category> {
-      const used = new Set(h.categories.map((c) => c.color));
-      const color = COLORS.find((c) => !used.has(c)) ?? 'neutral';
       const sort = Math.max(0, ...h.categories.map((c) => c.sort)) + 1;
-      const cat = check(
-        await db().from('categories').insert({ household_id: hid, name: name.trim(), short_name: name.trim(), color, sort }).select().single(),
-      ) as Category;
+      const insert = async (color: CategoryColor) =>
+        check(
+          await db().from('categories').insert({ household_id: hid, name: name.trim(), short_name: name.trim(), color, sort }).select().single(),
+        ) as Category;
+      let cat: Category;
+      try {
+        cat = await insert(nextColor(h.categories, CATEGORY_COLORS));
+      } catch (e) {
+        // Older databases only allow the first five colours.
+        if (!isColorCheckError(e)) throw e;
+        cat = await insert(nextColor(h.categories, BASE_COLORS));
+      }
       setCategories((cs) => [...cs, cat]);
       return cat;
+    }
+
+    /** Deletes a category. Its items, list entries and receipt lines keep existing without a category. */
+    async function deleteCategory(cat: Category) {
+      check(await db().from('categories').delete().eq('id', cat.id));
+      setCategories((cs) => cs.filter((c) => c.id !== cat.id));
+      setItems((is) => is.map((i) => (i.category_id === cat.id ? { ...i, category_id: null } : i)));
+      setEntries((es) => es.map((e) => (e.category_id === cat.id ? { ...e, category_id: null } : e)));
     }
 
     async function updateCategory(cat: Category, patch: Partial<Category>) {
@@ -447,7 +473,7 @@ export function useActions() {
     }
 
     return {
-      setChecked, addEntry, mergeInto, updateEntry, removeEntry, restoreEntry, finishTrip, addCategory, updateCategory,
+      setChecked, addEntry, mergeInto, updateEntry, removeEntry, restoreEntry, finishTrip, addCategory, updateCategory, deleteCategory,
       addItemToList, updateItem, updateItems, restoreItems, addPantryItem, updateNotifications, updateSettings, addLocation, updateLocation,
     };
   }, [h, hid, household, me.user_id, setEntries, setItems, setCategories, setLocations, setHousehold]);
