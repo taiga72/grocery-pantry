@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runHousehold, sendAll } from '../api/push';
+import { isSecretKey, runHousehold, sendAll } from '../api/push';
 
 type Row = Record<string, unknown>;
 /** Tiny stand-in for the Supabase client: enough for push.ts. */
@@ -74,5 +74,15 @@ describe('sendAll', () => {
     expect(r).toEqual({ sent: 1, removed: 1 });
     expect(tables.push_subscriptions.map((s) => s.id)).toEqual(['ok']);
     expect(JSON.parse(send.mock.calls[0][1])).toEqual({ title: 't', body: 'b', url: '/' });
+  });
+});
+
+describe('secret key check', () => {
+  const jwt = (role: string) => `x.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.y`;
+  it('accepts the secret or service_role key and rejects the public one', () => {
+    expect(isSecretKey('sb_secret_abc')).toBe(true);
+    expect(isSecretKey('sb_publishable_abc')).toBe(false);
+    expect(isSecretKey(jwt('service_role'))).toBe(true);
+    expect(isSecretKey(jwt('anon'))).toBe(false);
   });
 });

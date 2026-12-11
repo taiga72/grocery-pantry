@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountText, convertAmount, isCountUnit, quickAmounts } from './QtyPicker';
+import { amountText, convertAmount, isCountUnit, moreAmounts } from './QtyPicker';
 
 describe('amount picker helpers', () => {
   it('writes amounts the way people say them', () => {
@@ -17,9 +17,12 @@ describe('amount picker helpers', () => {
     expect(convertAmount(2, 'pcs', 'pack')).toBe(2);
     expect(convertAmount(null, 'kg', 'g')).toBeNull();
   });
-  it('offers sensible one-tap amounts', () => {
-    expect(quickAmounts('kg')).toEqual([0.25, 0.5, 1, 2, 5]);
-    expect(quickAmounts(null)).toEqual([1, 2, 3, 4, 6, 12]);
+  it('offers bigger amounts in the dropdown', () => {
+    expect(moreAmounts('kg').map((a) => a.qty)).toEqual([0.25, 0.5, 1, 2, 3, 5, 10, 25]);
+    expect(moreAmounts('kg')[1].label).toBe('½ kg');
+    expect(moreAmounts(null).find((a) => a.qty === 12)?.label).toBe('12 pcs (1 dozen)');
+    expect(moreAmounts('pcs').find((a) => a.qty === 30)?.label).toBe('30 pcs (1 tray)');
+    expect(moreAmounts('pack').map((a) => a.label)[0]).toBe('5 packs');
     expect(isCountUnit('pcs')).toBe(true);
     expect(isCountUnit('kg')).toBe(false);
   });

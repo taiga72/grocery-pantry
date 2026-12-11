@@ -11,16 +11,30 @@ export function isCountUnit(unit: string | null | undefined): boolean {
   return unit == null || COUNT.has(unit.toLowerCase());
 }
 
-/** Amounts offered as one-tap chips for a unit. */
-export function quickAmounts(unit: string | null): number[] {
+/**
+ * Bigger amounts for the "More amounts" dropdown; − / + already covers small steps.
+ * Counts get dozens and an egg tray (30); weights and volumes get common pack sizes.
+ */
+export function moreAmounts(unit: string | null): { qty: number; label: string }[] {
   const u = unit?.toLowerCase() ?? null;
-  if (u === 'kg') return [0.25, 0.5, 1, 2, 5];
-  if (u === 'g') return [100, 250, 500, 750];
-  if (u === 'l') return [0.5, 1, 1.5, 2];
-  if (u === 'ml') return [250, 500, 750, 1000];
-  if (u === 'dozen') return [0.5, 1, 2];
-  if (isCountUnit(u)) return [1, 2, 3, 4, 6, 12];
-  return [1, 2, 3, 4];
+  const plain = (ns: number[]) => ns.map((qty) => ({ qty, label: amountText(qty, unit) }));
+  if (u === 'kg') return plain([0.25, 0.5, 1, 2, 3, 5, 10, 25]);
+  if (u === 'g') return plain([100, 200, 250, 500, 750, 1000]);
+  if (u === 'l') return plain([0.5, 1, 1.5, 2, 4, 5]);
+  if (u === 'ml') return plain([250, 330, 500, 750, 1000]);
+  if (isCountUnit(u)) {
+    return [
+      { qty: 6, label: '6 pcs (half dozen)' },
+      { qty: 10, label: '10 pcs' },
+      { qty: 12, label: '12 pcs (1 dozen)' },
+      { qty: 18, label: '18 pcs' },
+      { qty: 24, label: '24 pcs (2 dozen)' },
+      { qty: 30, label: '30 pcs (1 tray)' },
+      { qty: 36, label: '36 pcs (3 dozen)' },
+      { qty: 48, label: '48 pcs (4 dozen)' },
+    ];
+  }
+  return plain([5, 6, 10, 12, 20, 24]);
 }
 
 /** "1 pc", "3 pcs", "½ kg", "250 g", "2 packs". */
@@ -50,7 +64,8 @@ function sameUnit(a: string | null, b: string | null) {
 }
 
 /**
- * Amount picker: − / + steps, unit chips and one-tap amounts, so nothing has to be typed.
+ * Amount picker: − / + for small steps, a unit dropdown, and a "More amounts" dropdown for
+ * bigger numbers like a dozen, so nothing has to be typed.
  * Tapping the number still lets you type something unusual like "2 tubs".
  */
 export function QtyPicker({
@@ -66,12 +81,12 @@ export function QtyPicker({
   label: string;
   value: Qty;
   onChange: (q: Qty) => void;
-  /** Hide the unit chips (e.g. "alert when below" follows the stock's unit). */
+  /** Hide the unit dropdown (e.g. "alert when below" follows the stock's unit). */
   lockUnit?: boolean;
   emptyText?: string;
-  /** Adds a chip that clears the amount, e.g. "Off". */
+  /** Adds an option that clears the amount, e.g. "Off". */
   clearLabel?: string;
-  /** Adds a chip for 0, e.g. "Out". */
+  /** Adds an option for 0, e.g. "Out". */
   zeroLabel?: string;
   badge?: ReactNode;
 }) {
@@ -90,6 +105,15 @@ export function QtyPicker({
     const next = u === 'pcs' && isCountUnit(unit) ? unit : u;
     set(convertAmount(value.qty, unit, next), next);
   }
+  function pickAmount(v: string) {
+    if (v === 'clear') return set(null);
+    if (v === 'zero') return set(0);
+    if (v === 'type') return startTyping();
+    if (v) set(Number(v));
+  }
+  function startTyping() {
+    setTyping(value.qty != null ? `${formatQty(value.qty)}${unit && !isCountUnit(unit) ? ` ${unit}` : ''}` : '');
+  }
   function finishTyping() {
     if (typing == null) return;
     const q = parseQty(typing);
@@ -101,7 +125,12 @@ export function QtyPicker({
 
   const units: string[] = [...UNIT_CHOICES];
   if (unit && !units.some((u) => sameUnit(u, unit))) units.unshift(unit);
-  const amounts = quickAmounts(unit);
+  const unitValue = units.find((u) => sameUnit(u, unit)) ?? 'pcs';
+  const amounts = moreAmounts(unit);
+  const amountValue =
+    value.qty == null ? (clearLabel ? 'clear' : '')
+    : value.qty === 0 && zeroLabel ? 'zero'
+    : amounts.some((a) => a.qty === value.qty) ? String(value.qty) : '';
 
   return (
     <div className="qty-card" role="group" aria-labelledby={id}>
@@ -113,7 +142,7 @@ export function QtyPicker({
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finishTyping(); } }}
               placeholder="e.g. 2 tubs or 300 g" aria-label={`${label}, type an amount`} />
           ) : (
-            <button type="button" className="qty-card__number" onClick={() => setTyping(value.qty != null ? `${formatQty(value.qty)}${unit && !isCountUnit(unit) ? ` ${unit}` : ''}` : '')}
+            <button type="button" className="qty-card__number" onClick={startTyping}
               aria-label={`${label}: ${value.qty != null ? amountText(value.qty, unit) : emptyText}. Tap to type`}>
               {value.qty != null ? amountText(value.qty, unit) : <span className="muted">{emptyText}</span>}
             </button>
@@ -124,24 +153,25 @@ export function QtyPicker({
           <button type="button" className="step-btn" aria-label={`Increase by ${formatQty(step)}`} onClick={() => bump(1)}><Icon name="plus" size={20} /></button>
         </span>
       </div>
-      {!lockUnit && (
-        <div className="chips qty-card__units" role="group" aria-label="Unit">
-          {units.map((u) => {
-            const on = sameUnit(u, unit);
-            return (
-              <button key={u} type="button" className="fchip small" aria-pressed={on} onClick={() => pickUnit(u)}>{u}</button>
-            );
-          })}
-        </div>
-      )}
-      <div className="chips" role="group" aria-label="Quick amounts">
-        {clearLabel && <button type="button" className="fchip small" aria-pressed={value.qty == null} onClick={() => set(null)}>{clearLabel}</button>}
-        {zeroLabel && <button type="button" className="fchip small" aria-pressed={value.qty === 0} onClick={() => set(0)}>{zeroLabel}</button>}
-        {amounts.map((n) => (
-          <button key={n} type="button" className="fchip small" aria-pressed={value.qty === n} onClick={() => set(n)}>
-            {isCountUnit(unit) ? formatQty(n) : amountText(n, unit)}
-          </button>
-        ))}
+      <div className="qty-card__selects">
+        {!lockUnit && (
+          <label className="qty-select qty-select--unit">
+            <span>Unit</span>
+            <select value={unitValue} onChange={(e) => pickUnit(e.target.value)} aria-label={`${label} unit`}>
+              {units.map((u) => <option key={u} value={u}>{u}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="qty-select">
+          <span>More amounts</span>
+          <select value={amountValue} onChange={(e) => pickAmount(e.target.value)} aria-label={`${label}, more amounts`}>
+            {!amountValue && <option value="">{value.qty != null ? amountText(value.qty, unit) : 'Choose…'}</option>}
+            {clearLabel && <option value="clear">{clearLabel}</option>}
+            {zeroLabel && <option value="zero">{zeroLabel}</option>}
+            {amounts.map((a) => <option key={a.qty} value={String(a.qty)}>{a.label}</option>)}
+            <option value="type">Type another amount…</option>
+          </select>
+        </label>
       </div>
     </div>
   );

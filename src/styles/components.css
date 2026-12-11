@@ -445,9 +445,22 @@
   width: 100%; padding: 2px 0; border-bottom: 1px solid var(--md-primary); min-height: 36px;
 }
 .qty-card input:focus { outline: none; }
-.qty-card .chips { gap: 6px; }
-.fchip.small { min-height: 32px; padding: 0 12px; }
-.fchip.small[aria-pressed='true'] { padding-left: 12px; }
+.qty-card__selects { display: flex; gap: 8px; }
+.qty-select { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.qty-select--unit { flex: 0 0 96px; }
+.qty-select > span {
+  position: absolute; left: 10px; top: -7px; padding: 0 4px; font-size: 12px; line-height: 14px;
+  color: var(--md-on-surface-variant); background: var(--md-surface-container-low); pointer-events: none;
+}
+.sheet .qty-select > span { background: var(--md-surface-container-high); }
+.qty-select select {
+  height: 44px; border-radius: 8px; border: 1px solid var(--md-outline); padding: 0 32px 0 13px;
+  font: 400 15px var(--md-font); color: var(--md-on-surface); width: 100%; min-width: 0;
+  appearance: none; -webkit-appearance: none; background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z' fill='%2349454F'/%3E%3C/svg%3E")
+    no-repeat right 8px center;
+}
+.qty-select select:focus { outline: none; border: 2px solid var(--md-primary); padding: 0 31px 0 12px; }
 .stepper { display: flex; align-items: center; gap: 12px; }
 .stepper output { min-width: 28px; text-align: center; font: 400 20px var(--md-font); }
 .sheet .qty-card { background: var(--md-surface-container-high); }

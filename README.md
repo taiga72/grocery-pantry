@@ -48,7 +48,7 @@ Mobile-first web app (iPhone Safari / Home Screen), Material 3 design from `desi
    under Redirect URLs.
 
 ### 2c. Phone notifications (Phase 6)
-1. Supabase → **SQL Editor** → paste all of `supabase/migrations/20261211020000_push.sql` → **Run**.
+1. Supabase → **SQL Editor** → paste all of `supabase/migrations/20261211020000_push.sql` → **Run**, then do the same with `supabase/migrations/20261211030000_push_server_access.sql` (lets the notification server read its keys; without it "Turn on" says "permission denied for table app_secrets").
    It makes two server-only tables and an hourly job that calls `https://grocery-pantry-rho.vercel.app/api/push`
    (change that URL in the file first if your app lives elsewhere). If the `pg_cron` or `pg_net` line fails, turn both
    on under Database → Extensions and run the file again.

@@ -31,7 +31,24 @@ function env() {
   const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !anon) throw new PushError(500, 'The server is missing its Supabase settings.');
   if (!secret) throw new PushError(503, 'Notifications are not set up yet: add SUPABASE_SECRET_KEY in Vercel and redeploy.');
+  if (!isSecretKey(secret)) {
+    throw new PushError(503, 'SUPABASE_SECRET_KEY in Vercel is the public key. Paste the secret key (sb_secret_…) instead and redeploy.');
+  }
   return { url, anon, secret };
+}
+
+/** True for a Supabase secret key (sb_secret_…) or a legacy service_role JWT, false for the publishable/anon key. */
+export function isSecretKey(key: string): boolean {
+  if (key.startsWith('sb_secret_')) return true;
+  if (key.startsWith('sb_publishable_')) return false;
+  const part = key.split('.')[1];
+  if (!part) return true; // unknown format: let Supabase decide
+  try {
+    const claims = JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+    return claims.role === 'service_role';
+  } catch {
+    return true;
+  }
 }
 
 function admin(): SupabaseClient {
@@ -41,7 +58,12 @@ function admin(): SupabaseClient {
 
 async function secretValue(db: SupabaseClient, key: string): Promise<string | null> {
   const { data, error } = await db.from('app_secrets').select('value').eq('key', key).maybeSingle();
-  if (error) throw new PushError(503, `Run the Phase 6 SQL in Supabase first (${error.message}).`);
+  if (error) {
+    const hint = /permission denied/i.test(error.message)
+      ? 'Run phase6-fix-server-access.sql in the Supabase SQL Editor'
+      : 'Run the Phase 6 SQL in Supabase first';
+    throw new PushError(503, `${hint} (${error.message}).`);
+  }
   return (data?.value as string | undefined) ?? null;
 }
 
