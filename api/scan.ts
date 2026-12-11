@@ -10,6 +10,7 @@
  * Body (JSON):
  *   { mode: 'receipt',   images: [{ media_type, data }], items?: string[] }
  *   { mode: 'price_tag', images: [{ media_type, data }], items?: string[] }
+ *   { mode: 'product',   images: [{ media_type, data }], items?: string[] }
  *   { mode: 'barcode',   code: string }
  *   { mode: 'meal_ideas', pantry: [{ name, qty?, expires? }], recent?: string[], wish?: string }
  */
@@ -63,6 +64,16 @@ export const PriceTagSchema = z.object({
   store: z.string().nullable(),
 });
 
+export const ProductSchema = z.object({
+  name: z.string().describe('Short, friendly product name a person would write on a shopping list, e.g. "Fresh milk", "Eggs", "Dishwashing liquid"; add the brand only when it matters, e.g. "Eden cheese"'),
+  matched_item: z.string().nullable().describe('Exact name from the household item list when the photo clearly shows that item, else null'),
+  count: z.number().nullable().describe('How many of this product are in the photo, counted the way a household counts stock: cartons, cans, bottles, packs, or single pieces (a full tray of eggs is 30, a dozen pack is 12); null if unclear'),
+  size: z.string().nullable().describe('Pack size as printed, e.g. "1 L", "500 g", "30 pcs"; null if not visible'),
+  storage: z.enum(['fridge', 'freezer', 'cupboard', 'counter', 'household']).describe('Where this product is usually kept at home'),
+  best_before: z.string().nullable().describe('Best-before or expiry date as YYYY-MM-DD, only if printed and readable; else null'),
+  barcode: z.string().nullable().describe('Barcode digits if printed under the barcode and readable, else null'),
+});
+
 export const MealIdeasSchema = z.object({
   ideas: z.array(
     z.object({
@@ -83,10 +94,11 @@ export const MealIdeasSchema = z.object({
 export type ParsedReceipt = z.infer<typeof ReceiptSchema>;
 export type MealIdeas = z.infer<typeof MealIdeasSchema>;
 export type ParsedPriceTag = z.infer<typeof PriceTagSchema>;
+export type ParsedProduct = z.infer<typeof ProductSchema>;
 
 // ---------------------------------------------------------------- prompts
 
-const SYSTEM = `You read grocery receipts and shelf price tags for a two-person household in Cebu, Philippines.
+const SYSTEM = `You read grocery receipts, shelf price tags and product photos for a two-person household in Cebu, Philippines.
 Prices are in Philippine pesos (₱, often printed as P or PHP). They usually shop at The Marketplace and S&R.
 
 Receipt conventions:
@@ -170,11 +182,11 @@ export interface ClaudeLike {
 
 export async function readImages<T>(
   client: ClaudeLike,
-  mode: 'receipt' | 'price_tag',
+  mode: ImageMode,
   images: ImageInput[],
   items: string[] | undefined,
 ): Promise<T> {
-  const schema = mode === 'receipt' ? ReceiptSchema : PriceTagSchema;
+  const schema = schemaFor(mode);
   const ask = askText(mode, images.length);
   const response = await client.beta.messages.parse({
     model: MODEL,
@@ -199,7 +211,14 @@ export async function readImages<T>(
   return response.parsed_output as T;
 }
 
-function askText(mode: 'receipt' | 'price_tag', photos: number) {
+type ImageMode = 'receipt' | 'price_tag' | 'product';
+
+function schemaFor(mode: ImageMode) {
+  return mode === 'receipt' ? ReceiptSchema : mode === 'price_tag' ? PriceTagSchema : ProductSchema;
+}
+
+function askText(mode: ImageMode, photos: number) {
+  if (mode === 'product') return 'Name the grocery or household product in this photo so it can be added to a home pantry. If several different products are shown, describe the main one.';
   return mode === 'receipt'
     ? `Read this receipt${photos > 1 ? ` (${photos} photos of the same receipt, top to bottom; don't count overlapping lines twice)` : ''}. Return every product line in printed order.`
     : 'Read this shelf price tag.';
@@ -219,12 +238,12 @@ export function geminiSchema(schema: z.ZodType): Record<string, unknown> {
 
 export async function readImagesGemini<T>(
   ai: GeminiLike,
-  mode: 'receipt' | 'price_tag',
+  mode: ImageMode,
   images: ImageInput[],
   items: string[] | undefined,
   model = GEMINI_MODEL,
 ): Promise<T> {
-  const schema = mode === 'receipt' ? ReceiptSchema : PriceTagSchema;
+  const schema = schemaFor(mode);
   const response = await ai.models.generateContent({
     model,
     contents: [
@@ -350,7 +369,7 @@ export async function POST(request: Request): Promise<Response> {
     if (mode === 'barcode') {
       return json(await lookupBarcode(String(body.code ?? '').trim()));
     }
-    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'meal_ideas') throw new ScanError(400, 'Unknown scan mode.');
+    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'product' && mode !== 'meal_ideas') throw new ScanError(400, 'Unknown scan mode.');
     const geminiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
     if (!geminiKey && !process.env.ANTHROPIC_API_KEY) {
       throw new ScanError(503, 'Receipt reading is not set up yet: add GEMINI_API_KEY in Vercel and redeploy.');

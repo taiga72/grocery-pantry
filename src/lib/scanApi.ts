@@ -33,6 +33,15 @@ export interface ParsedPriceTag {
   matched_item: string | null;
   store: string | null;
 }
+export interface ParsedProduct {
+  name: string;
+  matched_item: string | null;
+  count: number | null;
+  size: string | null;
+  storage: 'fridge' | 'freezer' | 'cupboard' | 'counter' | 'household';
+  best_before: string | null;
+  barcode: string | null;
+}
 export type BarcodeLookup = { found: false } | { found: true; name: string; brand: string | null; quantity: string | null };
 
 async function post<T>(body: unknown): Promise<T> {
@@ -69,6 +78,10 @@ export async function readReceipt(images: PreparedImage[], items: string[]): Pro
 
 export async function readPriceTag(image: PreparedImage, items: string[]): Promise<ParsedPriceTag> {
   return (await post<{ result: ParsedPriceTag }>({ mode: 'price_tag', images: strip([image]), items })).result;
+}
+
+export async function readProduct(image: PreparedImage, items: string[]): Promise<ParsedProduct> {
+  return (await post<{ result: ParsedProduct }>({ mode: 'product', images: strip([image]), items })).result;
 }
 
 export function lookupBarcode(code: string): Promise<BarcodeLookup> {

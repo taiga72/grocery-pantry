@@ -519,3 +519,7 @@ body { background: var(--canvas); }
 }
 .cat-detail__plan { margin: 0; font-size: 12px; line-height: 1.4; opacity: .85; padding: 0 4px; }
 .cat-detail__plan a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.photo-add { position: relative; justify-content: center; gap: 8px; cursor: pointer; }
+.sheet .photo-add { background: var(--canvas); }
+.photo-add.is-busy { opacity: .7; cursor: progress; }
+.photo-add:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
