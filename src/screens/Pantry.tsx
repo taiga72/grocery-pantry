@@ -13,6 +13,7 @@ import { AddPantryItemSheet } from './pantry/AddPantryItemSheet';
 import { EditLocationsSheet } from './pantry/EditLocationsSheet';
 import { AssignCategorySheet } from './pantry/AssignCategorySheet';
 import { BatchSheet } from './pantry/BatchSheet';
+import { AislesCard } from './settings/AislesCard';
 
 export function Pantry() {
   const { locations, items, entries, household, categories } = useReadyHousehold();
@@ -163,6 +164,8 @@ export function Pantry() {
       </div>
       <div className="scroll with-fab" role="tabpanel" aria-label={active?.name} style={{ paddingTop: 16, gap: 16 }}>
         {isHousehold && <HouseholdSpendingCard budget={household.monthly_budget} planned={Number(household.settings?.household_monthly_estimate ?? 0)} />}
+
+        {!selecting && <AislesCard />}
 
         {uncategorized.length > 0 && !selecting && (
           <button type="button" className="needs-cat" onClick={() => setAssigning(true)}>

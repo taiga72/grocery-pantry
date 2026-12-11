@@ -134,7 +134,7 @@ export function ReceiptReview() {
   return (
     <div className="screen">
       <SubScreenBar title="Review receipt" />
-      <div className="scroll" style={{ paddingBottom: 'calc(110px + var(--safe-bottom))', gap: 12 }}>
+      <div className="scroll with-actions" style={{ gap: 12 }}>
         <section className="receipt-head" aria-label="Receipt">
           {meta && <span className="meta">{meta}</span>}
           <span className="amount">{pesoExact(total)}</span>

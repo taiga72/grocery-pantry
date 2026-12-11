@@ -132,7 +132,7 @@ export function locationFor(storage: Storage, locations: Location[]): Location |
 export function smartDefaults(name: string, categories: Category[], locations: Location[]): { category: Category | null; location: Location | null } {
   const c = classify(name);
   if (!c) return { category: null, location: null };
-  const category = categories.find((x) => !x.archived && x.name === c.aisle.name) ?? null;
+  const category = categories.find((x) => !x.archived && x.kind === 'food' && nameKey(x.name) === nameKey(c.aisle.name)) ?? null;
   return { category, location: locationFor(c.storage, locations) ?? null };
 }
 
@@ -140,13 +140,15 @@ export function smartDefaults(name: string, categories: Category[], locations: L
 // Switching a household's food categories to the aisles
 
 export interface AislePlan {
+  /** Categories that already are an aisle (maybe spelled differently: "Meat and Seafood"). */
+  keeps: { category: Category; aisle: Aisle }[];
   /** Existing category kept under a new name (keeps its id and history). */
   renames: { category: Category; aisle: Aisle }[];
   /** Aisles with no category yet. */
   creates: Aisle[];
-  /** Old categories merged into an aisle and then deleted. */
+  /** Old or duplicate categories merged into an aisle and then deleted. */
   merges: { category: Category; aisle: Aisle }[];
-  /** Item moves (by aisle name; null = leave as is). */
+  /** Item moves. */
   itemMoves: { item: Item; aisle: Aisle }[];
   /** Counts per aisle after the switch (items in the catalog/pantry). */
   counts: Record<string, number>;
@@ -154,37 +156,55 @@ export interface AislePlan {
   unsure: Item[];
 }
 
-/** True when every aisle already exists (the switch has been done). */
+/** Comparable form of a category name: case, "and"/"&" and punctuation don't matter. */
+export function nameKey(name: string): string {
+  return name.toLowerCase().replace(/\band\b/g, '&').replace(/[^a-z0-9&]+/g, '');
+}
+
+/** The aisle a category is, or turns into (by its name, spelled loosely, or an old name like Protein). */
+export function aisleOfCategory(c: Pick<Category, 'name'>): Aisle | undefined {
+  return AISLES.find((a) => nameKey(a.name) === nameKey(c.name)) ?? aisleForOldName(c.name);
+}
+
+/** True when there is nothing left to switch or merge. */
 export function hasAisles(categories: Category[]): boolean {
-  return AISLES.every((a) => categories.some((c) => !c.archived && c.name === a.name));
+  const p = planAisles(categories, []);
+  return !p.renames.length && !p.merges.length && !p.creates.length && p.keeps.every((k) => k.category.name === k.aisle.name && !k.category.archived);
 }
 
 /** What switching to the aisles would do, without changing anything. */
 export function planAisles(categories: Category[], items: Item[]): AislePlan {
-  const food = categories.filter((c) => c.kind === 'food').sort((a, b) => a.sort - b.sort);
+  const food = categories.filter((c) => c.kind === 'food').sort((a, b) => Number(a.archived) - Number(b.archived) || a.sort - b.sort);
+  const keeps: AislePlan['keeps'] = [];
   const renames: AislePlan['renames'] = [];
   const merges: AislePlan['merges'] = [];
-  const taken = new Set<string>();
-  // An aisle that already exists by name keeps that category.
-  for (const a of AISLES) {
-    const exact = food.find((c) => c.name === a.name);
-    if (exact) taken.add(a.name);
-  }
+  const owner = new Map<string, Category>(); // aisle name -> the category that will be it
+  // 1. Categories that already are an aisle keep it (the first one; later duplicates merge in).
   for (const c of food) {
-    if (AISLES.some((a) => a.name === c.name)) continue;
-    const a = aisleForOldName(c.name);
-    if (!a) continue; // a category of Kim's own that is not an aisle: left alone
-    if (taken.has(a.name)) merges.push({ category: c, aisle: a });
+    const a = AISLES.find((x) => nameKey(x.name) === nameKey(c.name));
+    if (!a) continue;
+    if (owner.has(a.name)) merges.push({ category: c, aisle: a });
     else {
-      renames.push({ category: c, aisle: a });
-      taken.add(a.name);
+      owner.set(a.name, c);
+      keeps.push({ category: c, aisle: a });
     }
   }
-  const creates = AISLES.filter((a) => !taken.has(a.name));
+  // 2. Old groups (Protein, Vegetables…) become the aisle, or merge into it when it already exists.
+  for (const c of food) {
+    if (AISLES.some((x) => nameKey(x.name) === nameKey(c.name))) continue;
+    const a = aisleForOldName(c.name);
+    if (!a) continue; // a category of the person's own that is not an aisle: left alone
+    if (owner.has(a.name)) merges.push({ category: c, aisle: a });
+    else {
+      owner.set(a.name, c);
+      renames.push({ category: c, aisle: a });
+    }
+  }
+  const creates = AISLES.filter((a) => !owner.has(a.name));
 
   const catAisle = new Map<string, Aisle>();
   for (const c of food) {
-    const a = AISLES.find((x) => x.name === c.name) ?? aisleForOldName(c.name);
+    const a = aisleOfCategory(c);
     if (a) catAisle.set(c.id, a);
   }
   const householdIds = new Set(categories.filter((c) => c.kind === 'household').map((c) => c.id));
@@ -201,11 +221,10 @@ export function planAisles(categories: Category[], items: Item[]): AislePlan {
       continue;
     }
     counts[target.name] += 1;
-    const current = i.category_id ? catAisle.get(i.category_id) : undefined;
-    const currentIsTarget = current?.name === target.name && !merges.some((m) => m.category.id === i.category_id);
-    if (!currentIsTarget) itemMoves.push({ item: i, aisle: target });
+    const ownerId = owner.get(target.name)?.id;
+    if (!ownerId || i.category_id !== ownerId) itemMoves.push({ item: i, aisle: target });
   }
-  return { renames, creates, merges, itemMoves, counts, unsure };
+  return { keeps, renames, creates, merges, itemMoves, counts, unsure };
 }
 
 /** The aisle for a list entry or receipt line after the switch (by its item, its name, then its old category). */

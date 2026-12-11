@@ -131,7 +131,7 @@ function ItemForm({ item }: { item: Item }) {
         <button className="icon-btn" style={{ marginLeft: 'auto' }} aria-label="Rename" onClick={() => setRenaming(true)}><Icon name="edit" size={20} /></button>
       </header>
 
-      <div className="scroll" style={{ gap: 22, paddingBottom: 'calc(110px + var(--safe-bottom))' }}>
+      <div className="scroll with-actions" style={{ gap: 22 }}>
         <div className="item-title">
           <span className="muted">{[locations.find((l) => l.id === locationId)?.name, categories.find((c) => c.id === categoryId)?.name].filter(Boolean).join(' · ') || 'Pantry item'}</span>
           {renaming ? (
@@ -165,7 +165,7 @@ function ItemForm({ item }: { item: Item }) {
           <div className="chips" role="group" aria-labelledby="det-cat">
             {categories.filter((c) => !c.archived || c.id === categoryId).map((c) => (
               <button key={c.id} type="button" className="fchip" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(categoryId === c.id ? null : c.id)}>
-                {categoryId === c.id && <Icon name="check" size={18} strokeWidth={2.4} />}{c.kind === 'household' ? c.name : `Food · ${c.name}`}
+                {categoryId === c.id && <Icon name="check" size={18} strokeWidth={2.4} />}{c.name}
               </button>
             ))}
           </div>

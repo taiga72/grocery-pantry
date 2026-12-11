@@ -122,8 +122,12 @@ body { background: var(--canvas); }
   bottom: calc(var(--nav-height) + var(--safe-bottom) + 6px); border-radius: 999px;
   background: var(--accent); color: #fff; min-height: 54px; font-weight: 700;
 }
-.scroll { padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 28px); }
-.scroll.with-fab { padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 90px); }
+/* Bottom space as a spacer element: iPhone Safari ignores padding-bottom on a scrolling flex column,
+   which let the floating menu and Add button cover the last row. */
+.scroll { padding-bottom: 0 !important; }
+.scroll::after { content: ''; display: block; flex: none; height: calc(var(--nav-height) + var(--safe-bottom) + 28px); margin-top: -12px; }
+.scroll.with-fab::after { height: calc(var(--nav-height) + var(--safe-bottom) + 112px); }
+.scroll.with-actions::after { height: calc(110px + var(--safe-bottom)); }
 .snackbar-region { bottom: calc(var(--nav-height) + var(--safe-bottom) + 72px); }
 .snackbar { border-radius: 18px; min-height: 52px; font-weight: 500; }
 .snackbar button { color: #FFB59C; font-weight: 700; }
@@ -441,3 +445,36 @@ body { background: var(--canvas); }
 .aisle-preview__grid { display: flex; flex-wrap: wrap; gap: 6px; }
 .aisle-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
 .aisle-chip b { font-weight: 800; }
+
+/* Pick a category: one item at a time */
+.assign-step { display: flex; flex-direction: column; gap: 6px; }
+.assign-step__top { display: flex; align-items: center; gap: 12px; }
+.assign-step__count { font-size: 13px; font-weight: 700; color: var(--md-on-surface-variant); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.assign-step__bar { flex: 1; height: 6px; border-radius: 999px; background: #ECECE8; overflow: hidden; }
+.assign-step__bar span { display: block; height: 100%; background: var(--ink); border-radius: inherit; transition: width .2s ease; }
+.assign-step__name { font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; margin: 12px 0 0; overflow-wrap: anywhere; }
+.assign-step__where { margin: 0; font-size: 14px; color: var(--md-on-surface-variant); }
+.assign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; max-height: 48vh; overflow-y: auto; padding-bottom: 2px; }
+.assign-pill { border: 0; border-radius: 999px; min-height: 46px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
+.assign-pill:active { transform: scale(.97); }
+.assign-pill[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.assign-pill:disabled { opacity: .6; }
+.assign-pill:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.assign-step__nav { display: flex; justify-content: space-between; margin-top: 10px; }
+.assign-step__nav .btn { gap: 4px; }
+.assign-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding-top: 8px; }
+.assign-done__icon { width: 56px; height: 56px; border-radius: 50%; background: var(--lime, #D7F36B); display: grid; place-items: center; color: var(--ink); }
+.assign-done h3 { font-size: 22px; font-weight: 800; margin: 6px 0 0; }
+.assign-done .sheet__actions { align-self: stretch; }
+
+/* Meals: this week from today, earlier days folded */
+.meal-row--on { background: #F6F6F3; }
+.meal-row--on .meal-row__day { color: var(--ink); }
+.meal-earlier { margin-top: 12px; }
+.meal-earlier > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; cursor: pointer; font-weight: 700; font-size: 15px; color: var(--md-on-surface-variant); }
+.meal-earlier > summary::-webkit-details-marker { display: none; }
+.meal-earlier > summary small { font-weight: 500; font-size: 13px; }
+.meal-earlier > summary svg { margin-left: auto; transform: rotate(-90deg); transition: transform .15s ease; }
+.meal-earlier[open] > summary svg { transform: rotate(90deg); }
+.meal-earlier > summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 12px; }
+.icon-flip { display: inline-flex; transform: scaleX(-1); }

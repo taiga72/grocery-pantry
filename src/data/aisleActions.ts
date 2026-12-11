@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { supabase } from '../lib/supabase';
-import { AISLES, aisleForOldName, aisleForRow, classify, planAisles, type Aisle } from './aisles';
+import { AISLES, aisleForRow, aisleOfCategory, classify, planAisles, type Aisle } from './aisles';
 import { isColorCheckError } from './actions';
 import { useReadyHousehold } from './HouseholdContext';
 import type { Category } from './types';
@@ -42,18 +42,16 @@ export function useSwitchToAisles() {
     };
     const sortOf = (a: Aisle) => AISLES.indexOf(a) + 1;
 
-    // 1. Categories: keep exact ones, rename old ones, add the missing aisles.
+    // 1. Categories: keep the aisles that exist (fixing the spelling), rename old groups, add the missing aisles.
     const aisleCat = new Map<string, string>(); // aisle name -> category id
-    for (const a of AISLES) {
-      const exact = categories.find((c) => c.kind === 'food' && c.name === a.name);
-      if (!exact) continue;
-      aisleCat.set(a.name, exact.id);
-      await withColor(async () => check(await db().from('categories').update({ archived: false, sort: sortOf(a), short_name: a.short }).eq('id', exact.id)));
-    }
-    for (const { category, aisle } of plan.renames) {
-      await withColor(async () =>
-        check(await db().from('categories').update({ name: aisle.name, short_name: aisle.short, color: color(aisle), sort: sortOf(aisle), archived: false }).eq('id', category.id)),
-      );
+    for (const { category, aisle } of [...plan.keeps, ...plan.renames]) {
+      const patch: Partial<Category> = { name: aisle.name, short_name: aisle.short, sort: sortOf(aisle), archived: false };
+      // Renamed groups take the aisle's colour; categories that already were the aisle keep theirs.
+      if (plan.renames.some((r) => r.category.id === category.id)) patch.color = color(aisle);
+      await withColor(async () => {
+        if (patch.color) patch.color = color(aisle);
+        return check(await db().from('categories').update(patch).eq('id', category.id));
+      });
       aisleCat.set(aisle.name, category.id);
     }
     for (const a of plan.creates) {
@@ -63,14 +61,14 @@ export function useSwitchToAisles() {
       aisleCat.set(a.name, c.id);
     }
     // Household and the person's own categories go after the aisles.
-    const rest = categories.filter((c) => c.kind === 'household' || (!aisleForOldName(c.name) && !AISLES.some((a) => a.name === c.name)));
+    const rest = categories.filter((c) => c.kind === 'household' || !aisleOfCategory(c));
     await Promise.all(rest.map(async (c, i) => check(await db().from('categories').update({ sort: AISLES.length + 1 + i }).eq('id', c.id))));
 
     const idOf = (a: Aisle) => aisleCat.get(a.name)!;
     const oldCatAisle = new Map<string, Aisle>();
     for (const c of categories) {
       if (c.kind !== 'food') continue;
-      const a = AISLES.find((x) => x.name === c.name) ?? aisleForOldName(c.name);
+      const a = aisleOfCategory(c);
       if (a) oldCatAisle.set(c.id, a);
     }
     const movable = (categoryId: string | null) => categoryId == null || oldCatAisle.has(categoryId);

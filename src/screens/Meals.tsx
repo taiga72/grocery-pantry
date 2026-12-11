@@ -24,15 +24,11 @@ export function Meals() {
   const [busy, setBusy] = useState(false);
 
   const meal = mealOn(meals, selected);
-  const rest = useMemo(
-    () =>
-      days
-        .filter((d) => d !== selected)
-        .map((d) => ({ day: d, meal: mealOn(meals, d) }))
-        // Upcoming days first, then the ones already past (as in the mockup).
-        .sort((a, b) => Number(a.day < today) - Number(b.day < today) || (a.day < today ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day))),
-    [days, selected, meals, today],
-  );
+  // This week in calendar order from today; days already gone fold into "Earlier this week".
+  const { upcoming, earlier } = useMemo(() => {
+    const rows = [...days].sort().map((d) => ({ day: d, meal: mealOn(meals, d) }));
+    return { upcoming: rows.filter((r) => r.day >= today), earlier: rows.filter((r) => r.day < today) };
+  }, [days, meals, today]);
 
   const select = (day: string) => {
     setShowSteps(false);
@@ -50,6 +46,17 @@ export function Meals() {
       setBusy(false);
     }
   }
+
+  const mealRow = ({ day, meal: m }: { day: string; meal: Meal | undefined }) => (
+    <button key={day} className={`meal-row${m?.status === 'done' || day < today ? ' meal-row--past' : ''}${day === selected ? ' meal-row--on' : ''}`}
+      aria-current={day === selected ? 'date' : undefined} onClick={() => select(day)}>
+      <span className="meal-row__day">{day === today ? 'Today' : dayLabel(day, { weekday: 'short', day: 'numeric' })}</span>
+      <span className="meal-row__text">
+        <span>{m ? m.title : 'Nothing planned'}</span>
+        {m && <small>{m.status === 'done' ? 'Cooked' : m.status === 'skipped' ? 'Skipped' : readinessLine(m, items, entries)}</small>}
+      </span>
+    </button>
+  );
 
   const heading = selected === today ? 'Tonight' : selected === addDays(today, 1) ? 'Tomorrow' : dayLabel(selected, { weekday: 'long' });
 
@@ -139,17 +146,27 @@ export function Meals() {
           onPlan={(preset) => setEditing({ day: selected, meal, preset })} />
 
         <h2 className="section-title">This week</h2>
-        <div className="white-card">
-          {rest.map(({ day, meal: m }) => (
-            <button key={day} className={`meal-row${m?.status === 'done' || day < today ? ' meal-row--past' : ''}`} onClick={() => select(day)}>
-              <span className="meal-row__day">{dayLabel(day, { weekday: 'short', day: 'numeric' })}</span>
-              <span className="meal-row__text">
-                <span>{m ? m.title : 'Nothing planned'}</span>
-                {m && <small>{m.status === 'done' ? 'Cooked' : m.status === 'skipped' ? 'Skipped' : readinessLine(m, items, entries)}</small>}
-              </span>
-            </button>
-          ))}
-        </div>
+        {upcoming.length > 0 && (
+          <div className="white-card">
+            {upcoming.map(mealRow)}
+          </div>
+        )}
+        {earlier.length > 0 && (upcoming.length > 0 ? (
+          <details className="meal-earlier" open={selected < today}>
+            <summary>
+              <span>Earlier this week</span>
+              <small>{earlier.length} {earlier.length === 1 ? 'day' : 'days'}</small>
+              <Icon name="back" size={18} />
+            </summary>
+            <div className="white-card">
+              {earlier.map(mealRow)}
+            </div>
+          </details>
+        ) : (
+          <div className="white-card">
+            {earlier.map(mealRow)}
+          </div>
+        ))}
       </div>
 
       {editing && <MealSheet day={editing.day} meal={editing.meal} preset={editing.preset} onClose={() => setEditing(null)} />}

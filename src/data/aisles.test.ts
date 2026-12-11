@@ -64,6 +64,15 @@ describe('planAisles', () => {
     expect(plan.counts['Pantry Staples']).toBe(1); // Mystery stays with its renamed group
     expect(plan.unsure).toEqual([]);
   });
+  it('merges duplicates and fixes spelling once the aisles exist', () => {
+    const cats = [...AISLES.filter((a) => a.name !== 'Meat & Seafood').map((a, i) => cat(a.name, 'food', i + 1)), cat('Meat and seafood', 'food', 20), cat('Protein', 'food', 21), cat('Veg', 'food', 22)];
+    const p = planAisles(cats, [item('Eggs', 'Protein'), item('Pork liempo', 'Protein')]);
+    expect(p.creates).toEqual([]);
+    expect(p.keeps.find((k) => k.category.name === 'Meat and seafood')?.aisle.name).toBe('Meat & Seafood');
+    expect(p.merges.map((m) => [m.category.name, m.aisle.name])).toEqual([['Protein', 'Meat & Seafood'], ['Veg', 'Produce']]);
+    expect(Object.fromEntries(p.itemMoves.map((m) => [m.item.name, m.aisle.name]))).toEqual({ Eggs: 'Dairy & Eggs', 'Pork liempo': 'Meat & Seafood' });
+    expect(hasAisles(cats)).toBe(false);
+  });
   it('knows when the switch is done', () => {
     expect(hasAisles(categories)).toBe(false);
     expect(hasAisles(AISLES.map((a) => cat(a.name)))).toBe(true);

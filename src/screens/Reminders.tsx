@@ -53,7 +53,7 @@ export function Reminders() {
   return (
     <div className="screen">
       <SubScreenBar title="Reminders" />
-      <div className="scroll" style={{ paddingTop: 0, gap: 16, paddingBottom: 'calc(var(--nav-height) + var(--safe-bottom) + 32px)' }}>
+      <div className="scroll" style={{ paddingTop: 0, gap: 16 }}>
         <section className="notify-preview" aria-label="Today's summary">
           <span aria-hidden="true" className="notify-preview__icon"><Icon name="bell" size={20} /></span>
           <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
