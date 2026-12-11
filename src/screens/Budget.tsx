@@ -20,7 +20,7 @@ import {
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { todayIso } from '../data/pantry';
 import type { Category, CategoryColor } from '../data/types';
-import { peso, shortDate } from '../lib/format';
+import { peso, pesoExact, shortDate } from '../lib/format';
 
 export function Budget() {
   const { household, entries, categories, items } = useReadyHousehold();
@@ -36,7 +36,9 @@ export function Budget() {
   const now = useMemo(() => (data ? linesIn(data, range) : { receipts: [], lines: [] }), [data, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const spent = Math.round(now.receipts.reduce((s, r) => s + Number(r.total ?? 0), 0));
   const trips = new Set(now.receipts.map((r) => r.trip_id ?? r.id)).size;
-  const rows = categoryRows(period, range, entries, categories, household, now.lines, items);
+  const receiptDates = useMemo(() => new Map(now.receipts.map((r) => [r.id, r.purchased_on])), [now.receipts]);
+  const rows = categoryRows(period, range, entries, categories, household, now.lines, items, receiptDates);
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const moves = data ? priceMoves(data.history, items) : [];
 
   // Snacks: this period, or last month while this one has none yet.
@@ -88,25 +90,10 @@ export function Budget() {
 
         <div className="stack-cards" aria-label="By category">
           {rows.length === 0 && <p className="placeholder">Add items to your lists to see the plan by category.</p>}
-          {rows.map((r, i) => {
-            const pct = plan.budget > 0 ? Math.round((r.planned / plan.budget) * 100) : 0;
-            const [bg, fg] = rowColors(r.key, i, categories);
-            return (
-              <div key={r.key} className="stack-card" style={{ background: bg, color: fg, zIndex: i }}>
-                <span className="stack-card__top">
-                  <span>{r.name}</span>
-                  <b>{peso(r.planned || r.spent)}</b>
-                </span>
-                <span className="stack-card__sub">
-                  {[
-                    r.planned ? `${pct}% of budget` : 'Not on your lists',
-                    r.spent ? `${peso(Math.round(r.spent))} spent` : null,
-                    r.key === 'household' && r.names.length ? r.names.slice(0, 3).join(', ').toLowerCase() : null,
-                  ].filter(Boolean).join(' · ')}
-                </span>
-              </div>
-            );
-          })}
+          {rows.map((r, i) => (
+            <CategoryCard key={r.key} row={r} index={i} budget={plan.budget} categories={categories}
+              open={openKey === r.key} onToggle={() => setOpenKey((k) => (k === r.key ? null : r.key))} periodLabel={period === 'week' ? 'this week' : `in ${month.label}`} />
+          ))}
         </div>
 
         {snacks && (snacks.total > 0 || limit) && (
@@ -207,12 +194,76 @@ function dedupeTrips<T extends { trip_id: string | null; id: string }>(rs: T[]):
   });
 }
 
+function CategoryCard({ row: r, index: i, budget, categories, open, onToggle, periodLabel }: {
+  row: CategoryRow; index: number; budget: number; categories: Category[]; open: boolean; onToggle: () => void; periodLabel: string;
+}) {
+  const pct = budget > 0 ? Math.round((r.planned / budget) * 100) : 0;
+  const [bg, fg] = rowColors(r.key, i, categories);
+  const panelId = `cat-panel-${r.key}`;
+  const qtyText = (b: CategoryRow['bought'][number]) =>
+    b.weight_kg ? `${Number(b.weight_kg).toLocaleString('en-US', { maximumFractionDigits: 3 })} kg` : b.qty && b.qty > 1 ? `×${b.qty}` : null;
+  const timesText = (t: number) => (t === 1 ? null : Number.isInteger(t) ? `×${t}` : `×${t.toLocaleString('en-US', { maximumFractionDigits: 1 })}`);
+  let n = 0; // stagger index for the rows that slide in
+  return (
+    <div className={`stack-card${open ? ' stack-card--open' : ''}`} style={{ background: bg, color: fg, zIndex: i }}>
+      <button type="button" className="stack-card__head" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
+        <span className="stack-card__top">
+          <span>{r.name}</span>
+          <b>{peso(r.planned || r.spent)}</b>
+        </span>
+        <span className="stack-card__sub">
+          {[
+            r.planned ? `${pct}% of budget` : 'Not on your lists',
+            r.spent ? `${peso(Math.round(r.spent))} spent` : null,
+            !open && r.key === 'household' && r.names.length ? r.names.slice(0, 3).join(', ').toLowerCase() : null,
+          ].filter(Boolean).join(' · ')}
+          <span className="stack-card__chev" aria-hidden="true" />
+        </span>
+      </button>
+      <div className="stack-card__panel" id={panelId} role="region" aria-label={`${r.name} details`} inert={!open}>
+        <div className="stack-card__inner">
+          <section className="cat-detail">
+            <h3>Bought {periodLabel}<span>{r.spent ? peso(Math.round(r.spent)) : ''}</span></h3>
+            {r.bought.length === 0 ? (
+              <p className="cat-detail__empty">Nothing from receipts yet. Scan one after your next trip.</p>
+            ) : (
+              <ul>
+                {r.bought.map((b, k) => (
+                  <li key={k} style={{ '--d': n++ } as React.CSSProperties}>
+                    <span className="cat-detail__name">{b.name}</span>
+                    <small>{[b.on ? shortDate(b.on) : null, qtyText(b)].filter(Boolean).join(' · ')}</small>
+                    <b>{Number.isInteger(b.amount) ? peso(b.amount) : pesoExact(b.amount)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {r.plannedItems.length > 0 && (
+            <section className="cat-detail">
+              <h3>Planned on your lists<span>{peso(r.planned)}</span></h3>
+              <ul>
+                {r.plannedItems.map((p, k) => (
+                  <li key={k} style={{ '--d': n++ } as React.CSSProperties}>
+                    <span className="cat-detail__name">{p.name}</span>
+                    <small>{timesText(p.times) ? `${peso(p.each)} ${timesText(p.times)} trips` : null}</small>
+                    <b>{peso(p.amount)}</b>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SnackCard({ snacks, limit, over, onLimit }: { snacks: SnackSpend; limit: number | null; over: number; onLimit: () => void }) {
   const overLimit = limit != null && snacks.total > limit;
   const alarm = overLimit || (limit == null && over > 0);
   let line: string | null = null;
   if (limit != null) line = overLimit ? `${peso(snacks.total - limit)} over your ${peso(limit)} limit.` : `${peso(limit - snacks.total)} left of your ${peso(limit)} limit.`;
-  else if (over > 0) line = snacks.total / 2 >= over ? "Halving these would bring you back under budget." : `Cutting these would cover ${Math.round((snacks.total / over) * 100)}% of the ${peso(over)} you're over.`;
+  else if (over > 0) line = snacks.total / 2 >= over ? "Halving these would bring you back under budget." : snacks.total >= over ? 'Cutting these would bring you back under budget.' : `Cutting these would cover ${Math.round((snacks.total / over) * 100)}% of the ${peso(over)} you're over.`;
   return (
     <section className={`card snack-card${alarm ? ' snack-card--alarm' : ''}`} aria-label="Snacks and processed meat">
       <span style={{ fontSize: 14, fontWeight: 500 }}>Snacks and processed meat, {snacks.label}</span>

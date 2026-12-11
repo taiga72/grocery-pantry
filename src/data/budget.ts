@@ -57,6 +57,25 @@ export interface CategoryRow {
   spent: number;
   /** Household row: what the spending was on. */
   names: string[];
+  /** Receipt lines in this category, newest first. */
+  bought: BoughtLine[];
+  /** List items (and the household estimate) behind the planned amount, biggest first. */
+  plannedItems: PlannedItem[];
+}
+
+export interface BoughtLine {
+  name: string;
+  amount: number;
+  on: string | null;
+  qty: number | null;
+  weight_kg: number | null;
+}
+
+export interface PlannedItem {
+  name: string;
+  each: number;
+  times: number;
+  amount: number;
 }
 
 function householdIds(categories: Category[]) {
@@ -72,12 +91,13 @@ export function categoryRows(
   household: Household,
   lines: ReceiptLine[],
   items: Item[],
+  receiptDates: Map<string, string | null> = new Map(),
 ): CategoryRow[] {
   const hh = householdIds(categories);
   const rows = new Map<string, CategoryRow>();
   const row = (key: string, name: string) => {
     let r = rows.get(key);
-    if (!r) rows.set(key, (r = { key, name, planned: 0, spent: 0, names: [] }));
+    if (!r) rows.set(key, (r = { key, name, planned: 0, spent: 0, names: [], bought: [], plannedItems: [] }));
     return r;
   };
   const keyFor = (categoryId: string | null, tag: string | null = null): [string, string] => {
@@ -97,11 +117,18 @@ export function categoryRows(
   for (const list of Object.keys(r) as ListKind[]) {
     for (const e of listEntries(entries, list)) {
       const [k, n] = keyFor(e.category_id);
-      row(k, n).planned += (e.est_price ?? 0) * r[list];
+      const each = e.est_price ?? 0;
+      const target = row(k, n);
+      target.planned += each * r[list];
+      if (each > 0 && r[list] > 0) target.plannedItems.push({ name: e.name, each, times: r[list], amount: Math.round(each * r[list]) });
     }
   }
   const supplies = Number(household.settings?.household_monthly_estimate ?? 0);
-  if (supplies) row('household', 'Household').planned += supplies * range.monthShare;
+  if (supplies) {
+    const hhRow = row('household', 'Household');
+    hhRow.planned += supplies * range.monthShare;
+    hhRow.plannedItems.push({ name: 'Supplies estimate', each: Math.round(supplies * range.monthShare), times: 1, amount: Math.round(supplies * range.monthShare) });
+  }
 
   const byName = new Map<string, number>();
   for (const l of lines) {
@@ -109,7 +136,9 @@ export function categoryRows(
     const [k, n] = keyFor(categoryId, l.tag);
     const amount = Number(l.line_total ?? 0);
     if (l.tag === 'Discount') continue; // discounts lower the total but belong to no category
-    row(k, n).spent += amount;
+    const target = row(k, n);
+    target.spent += amount;
+    target.bought.push({ name: l.name || l.raw_text || 'Item', amount, on: receiptDates.get(l.receipt_id) ?? null, qty: l.qty, weight_kg: l.weight_kg });
     if (k === 'household' && l.name) byName.set(l.name, (byName.get(l.name) ?? 0) + amount);
   }
   const hhRow = rows.get('household');
@@ -123,7 +152,13 @@ export function categoryRows(
   };
   return [...rows.values()]
     .filter((x) => Math.round(x.planned) > 0 || Math.round(x.spent) > 0)
-    .map((x) => ({ ...x, planned: Math.round(x.planned), spent: Math.round(x.spent * 100) / 100 }))
+    .map((x) => ({
+      ...x,
+      planned: Math.round(x.planned),
+      spent: Math.round(x.spent * 100) / 100,
+      bought: [...x.bought].sort((a, b) => (b.on ?? '').localeCompare(a.on ?? '') || b.amount - a.amount),
+      plannedItems: [...x.plannedItems].sort((a, b) => b.amount - a.amount),
+    }))
     .sort((a, b) => order(a.key) - order(b.key));
 }
 
