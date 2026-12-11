@@ -1,46 +1,59 @@
-/* Material 3 tokens taken from design-reference/ mockups. */
+/* Kusina design tokens. Names follow Material roles so every screen picks them up; the look is Kusina's own:
+   light gray canvas, white round cards, ink black for selection, Kusina orange for the main action. */
 :root {
-  --md-primary: #4F5B92;
-  --md-primary-hover: #3A4577;
+  --ink: #141416;
+  --accent: #E8643C;         /* Kusina orange: main actions, tonight, scan */
+  --accent-hover: #D2532D;
+  --accent-soft: #FFE4DA;
+  --butter: #FFD37A;         /* expiring */
+  --lilac: #CDBDFF;          /* low stock */
+  --lime: #D7F36B;           /* progress, ideas */
+  --canvas: #F3F3F1;
+
+  --md-primary: #141416;
+  --md-primary-hover: #000000;
   --md-on-primary: #FFFFFF;
-  --md-primary-container: #DDE1FF;
-  --md-on-primary-container: #0A154B;
-  --md-on-primary-container-variant: #2E3670;
+  --md-primary-container: #FFE4DA;
+  --md-on-primary-container: #5A1D0C;
+  --md-on-primary-container-variant: #7A2E18;
 
-  --md-surface: #FBF8FF;
+  --md-surface: #F3F3F1;
   --md-surface-container-lowest: #FFFFFF;
-  --md-surface-container-low: #F5F2FA;
-  --md-surface-container: #EFECF4;
-  --md-on-surface: #1B1B21;
-  --md-on-surface-variant: #45464F;
-  --md-on-surface-disabled: #77777F;
-  --md-outline: #767680;
-  --md-outline-variant: #C6C5D0;
+  --md-surface-container-low: #FFFFFF;
+  --md-surface-container: #EAEAE7;
+  --md-surface-container-high: #FFFFFF;
+  --md-on-surface: #141416;
+  --md-on-surface-variant: #6E6E73;
+  --md-on-surface-disabled: #A3A3A8;
+  --md-outline: #D2D2CD;
+  --md-outline-variant: #E6E6E2;
 
-  --md-error: #BA1A1A;
-  --md-error-container: #FFDAD6;
-  --md-on-error-container: #410002;
-  --md-warning-container: #FFDDB3;
-  --md-on-warning-container: #2A1800;
-  --md-success-container: #D3F0C8;
-  --md-on-success-container: #173A0C;
+  --md-error: #D7322B;
+  --md-error-container: #FFE1DE;
+  --md-on-error-container: #5C0F0B;
+  --md-warning-container: #FFE9B8;
+  --md-on-warning-container: #3D2A00;
+  --md-success-container: #E6F7B5;
+  --md-on-success-container: #253300;
+  --md-secondary-container: #FFFFFF;
+  --md-on-secondary-container: #141416;
 
-  --md-inverse-surface: #303036;
-  --md-inverse-on-surface: #F2EFF7;
-  --md-inverse-primary: #B9C3FF;
+  --md-inverse-surface: #141416;
+  --md-inverse-on-surface: #F3F3F1;
+  --md-inverse-primary: #FFB59C;
 
-  --md-font: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --md-font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 16px;
-  --radius-lg: 20px;
+  --radius-xs: 12px;
+  --radius-sm: 14px;
+  --radius-md: 24px;
+  --radius-lg: 28px;
   --radius-full: 999px;
 
-  --shadow-fab: 0 3px 8px rgba(0, 0, 0, 0.18);
-  --shadow-snackbar: 0 3px 8px rgba(0, 0, 0, 0.25);
+  --shadow-fab: 0 8px 20px rgba(232, 100, 60, 0.35);
+  --shadow-snackbar: 0 8px 24px rgba(20, 20, 22, 0.25);
 
-  --nav-height: 80px;
+  --nav-height: 96px;
   --app-max-width: 480px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);

@@ -63,7 +63,7 @@ export function Reminders() {
           </span>
         </section>
 
-        <h2 className="section-title" style={{ color: '#8A4A00', margin: '4px 0 0 8px' }}>Expiring soon</h2>
+        <h2 className="section-title" style={{ margin: '4px 0 0 8px' }}><span className="title-dot title-dot--butter" aria-hidden="true" />Expiring soon</h2>
         {expiring.length ? (
           <section className="white-card">
             {expiring.map(({ item, days }) => (
@@ -81,7 +81,7 @@ export function Reminders() {
         )}
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '4px 0 0 8px' }}>
-          <h2 className="section-title" style={{ color: '#B3261E', margin: 0 }}>Running low</h2>
+          <h2 className="section-title" style={{ margin: 0 }}><span className="title-dot title-dot--lilac" aria-hidden="true" />Running low</h2>
           {notOnList.length > 0 && <button className="btn text" onClick={() => void addAll()}>Add all to list</button>}
         </div>
         {low.length ? (

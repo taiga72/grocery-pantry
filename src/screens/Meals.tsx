@@ -84,7 +84,7 @@ export function Meals() {
         </div>
 
         {meal ? (
-          <section className="card primary meal-card" aria-label={`${heading}'s meal`}>
+          <section className="card dark meal-card" aria-label={`${heading}'s meal`}>
             <span className="meal-card__eyebrow">{heading} · {dayLabel(selected, { weekday: 'short', day: 'numeric' })}{meal.status === 'done' ? ' · Cooked' : ''}</span>
             <h2 className="meal-card__title">{meal.title}</h2>
             {(meal.servings || meal.notes) && (
@@ -123,7 +123,7 @@ export function Meals() {
               ) : (
                 <button className="btn filled" disabled={busy} onClick={() => void run(async () => { const used = await mealActions.setStatus(meal, 'done'); return used.length ? `${meal.title}: cooked. Used ${usedText(used)}.` : `${meal.title}: cooked.`; })}>Mark cooked</button>
               )}
-              <button className="btn outlined" disabled={busy} onClick={() => setSwapping(meal)}>Swap meal</button>
+              <button className="btn tonal" disabled={busy} onClick={() => setSwapping(meal)}>Swap</button>
               <button className="icon-btn" aria-label="Edit meal" onClick={() => setEditing({ day: selected, meal })}><Icon name="edit" size={22} /></button>
             </div>
           </section>

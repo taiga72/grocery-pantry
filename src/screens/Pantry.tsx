@@ -7,7 +7,7 @@ import { useReadyHousehold } from '../data/HouseholdContext';
 import { useMonthSpending } from '../data/history';
 import { expiringSoon, inPantry, isLow, needsCategory, notificationSettings, pendingEntry, stockStep } from '../data/pantry';
 import { LIST_LABELS, type Item } from '../data/types';
-import { peso } from '../lib/format';
+import { formatQty, peso } from '../lib/format';
 import { stockText } from './pantry/stockText';
 import { AddPantryItemSheet } from './pantry/AddPantryItemSheet';
 import { EditLocationsSheet } from './pantry/EditLocationsSheet';
@@ -108,6 +108,20 @@ export function Pantry() {
     }
   }
 
+  /** Adds one step to a counted item (the + on a tile). */
+  async function addOne(i: Item) {
+    const from = i.stock_qty ?? 0;
+    const qty = Math.round((from + stockStep(i.stock_unit)) * 1000) / 1000;
+    try {
+      await actions.updateItem(i, { stock_qty: qty });
+      snack(`${i.name}: ${stockText({ ...i, stock_qty: qty })}`, {
+        action: { label: 'Undo', onClick: () => void actions.updateItem({ ...i, stock_qty: qty }, { stock_qty: i.stock_qty }) },
+      });
+    } catch {
+      snack(`Couldn't update ${i.name}. Check your connection.`);
+    }
+  }
+
   async function addToList(i: Item) {
     const waiting = pendingEntry(entries, i.id);
     if (waiting) {
@@ -143,7 +157,7 @@ export function Pantry() {
       <div ref={tabsRef} className="tabs" role="tablist" aria-label="Locations">
         {visible.map((l) => (
           <button key={l.id} role="tab" aria-selected={l.id === active?.id} onClick={() => { setParams({ tab: l.name }, { replace: true }); if (selecting) setPicked(new Set()); }}>
-            {l.name}
+            {l.name}<span className="count">{items.filter((i) => inPantry(i) && i.location_id === l.id).length}</span>
           </button>
         ))}
       </div>
@@ -169,7 +183,7 @@ export function Pantry() {
             </span>
             {useSoon.map(({ item, days }) => (
               <Link key={item.id} to={`/pantry/item/${item.id}`} style={{ fontSize: 16, color: 'inherit' }}>
-                {item.name} <span style={{ color: '#6B4A1F' }}>· {days < 0 ? 'past its date' : days === 0 ? 'use today' : `use within ${days} day${days === 1 ? '' : 's'}`}</span>
+                {item.name} <span className="use-soon__when">· {days < 0 ? 'past its date' : days === 0 ? 'use today' : `use within ${days} day${days === 1 ? '' : 's'}`}</span>
               </Link>
             ))}
           </section>
@@ -178,38 +192,55 @@ export function Pantry() {
         {[...sections.entries()].map(([section, list]) => (
           <section key={section || 'all'} className="group" aria-label={section || active?.name}>
             {section && <div className="group__head"><h2>{section}</h2>{!isHousehold && <span>{list.length}</span>}</div>}
-            <div className="group__body">
+            <div className="ptiles">
               {list.map((i) => {
                 const low = isLow(i);
                 const waiting = !!pendingEntry(entries, i.id);
+                const counted = i.stock_qty != null && !i.stock_note;
+                const amount = counted ? (
+                  <span className="ptile__amt">{formatQty(i.stock_qty!)}<small> {i.stock_unit ?? 'left'}</small></span>
+                ) : (
+                  <span className="ptile__note">{stockText(i)}</span>
+                );
                 if (selecting) {
                   const on = picked.has(i.id);
                   return (
-                    <button key={i.id} type="button" className="prow prow--pick" aria-pressed={on} onClick={() => togglePick(i.id)}>
-                      <span className="pick-box" aria-hidden="true">{on && <Icon name="check" size={16} strokeWidth={2.6} />}</span>
-                      <span className="prow__text">
-                        <span className="prow__title">{i.name}{low && <span className="chip low">Low</span>}</span>
-                        <span className="row__sub">{stockText(i)}</span>
+                    <button key={i.id} type="button" className={`ptile ptile--pick${low ? ' ptile--low' : ''}`} aria-pressed={on} onClick={() => togglePick(i.id)}>
+                      <span className="ptile__top">
+                        <span className="ptile__name">{i.name}</span>
+                        <span className="pick-box" aria-hidden="true">{on && <Icon name="check" size={16} strokeWidth={2.6} />}</span>
                       </span>
+                      {amount}
                     </button>
                   );
                 }
                 return (
-                  <div key={i.id} className="prow">
-                    <Link to={`/pantry/item/${i.id}`} className="prow__text">
-                      <span className="prow__title">{i.name}{low && <span className="chip low">Low</span>}</span>
-                      <span className="row__sub">{[i.section && !isHousehold ? i.section : null, stockText(i)].filter(Boolean).join(' · ')}</span>
+                  <div key={i.id} className={`ptile${low ? ' ptile--low' : ''}`}>
+                    <Link to={`/pantry/item/${i.id}`} className="ptile__link" aria-label={`${i.name}, ${stockText(i)}${low ? ', running low' : ''}`}>
+                      <span className="ptile__top">
+                        <span className="ptile__name">{i.name}</span>
+                        {low && <span className="ptile__low">Low</span>}
+                      </span>
+                      {isHousehold || !i.section ? null : <span className="ptile__sub">{i.section}</span>}
+                      {amount}
                     </Link>
-                    {i.stock_qty != null && i.stock_qty > 0 && !i.stock_note && (
-                      <button type="button" className="icon-btn use-btn" aria-label={`Use one ${i.name}`} onClick={() => void useOne(i)}>
-                        <Icon name="minus" />
+                    <span className="ptile__ctl">
+                      {counted && (
+                        <>
+                          <button type="button" className="round-btn" aria-label={`Use one ${i.name}`} disabled={(i.stock_qty ?? 0) <= 0} onClick={() => void useOne(i)}>
+                            <Icon name="minus" size={18} />
+                          </button>
+                          <button type="button" className="round-btn" aria-label={`Add one ${i.name}`} onClick={() => void addOne(i)}>
+                            <Icon name="plus" size={18} />
+                          </button>
+                        </>
+                      )}
+                      <button type="button" className={`round-btn round-btn--cart${low && !waiting ? ' hot' : ''}${waiting ? ' on' : ''}`}
+                        aria-label={waiting ? `${i.name} is on the list` : `Add ${i.name} to list`} aria-pressed={waiting}
+                        onClick={() => void addToList(i)}>
+                        <Icon name={waiting ? 'cartCheck' : 'cart'} size={18} />
                       </button>
-                    )}
-                    <button type="button" className={`icon-btn cart-btn${low && !waiting ? ' cart-btn--low' : ''}`}
-                      aria-label={waiting ? `${i.name} is on the list` : `Add ${i.name} to list`} aria-pressed={waiting}
-                      onClick={() => void addToList(i)}>
-                      <Icon name={waiting ? 'cartCheck' : 'cart'} />
-                    </button>
+                    </span>
                   </div>
                 );
               })}

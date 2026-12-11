@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { previousMonth, snackSpend, useSpendingData } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
-import { dayKey, mealOn, readinessLine } from '../data/meals';
+import { dayKey, dayLabel, ingredientState, mealOn, readinessLine, weekDays } from '../data/meals';
 import { expiringSoon, notificationSettings, runningLow, type Expiring } from '../data/pantry';
 import { listEntries, listProgress, plannedMonthly } from '../data/selectors';
 import { greeting, initial, longDate, peso } from '../lib/format';
@@ -23,88 +23,109 @@ export function Home() {
   const low = runningLow(items);
   const reminderCount = expiring.length + low.length;
 
+  const today = dayKey(new Date());
+  const tonightIngs = tonight?.ingredients.map((ing) => ({ name: ing.name, state: ingredientState(ing, items, entries).state })) ?? [];
+
   return (
     <div className="screen">
       <header className="top-bar">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span className="eyebrow">{longDate()}</span>
-          <h1>{greeting()}, {me.display_name}</h1>
+          <h1>{greeting()},<br />{me.display_name}</h1>
         </div>
-        <div style={{ display: 'flex' }}>
+        <div style={{ display: 'flex', gap: 8, alignSelf: 'flex-start' }}>
           <Link to="/reminders" className="icon-btn" aria-label={reminderCount ? `Reminders, ${reminderCount} active` : 'Reminders'}>
-            <Icon name="bell" size={24} />
+            <Icon name="bell" size={22} />
             {reminderCount > 0 && <span aria-hidden="true" className="badge">{reminderCount}</span>}
           </Link>
-          <Link to="/settings" className="icon-btn" aria-label="Settings and household">
-            <span aria-hidden="true" className="avatar avatar--blue" style={{ width: 32, height: 32, fontSize: 14, background: 'var(--md-primary)', color: '#fff' }}>
-              {initial(me.display_name)}
-            </span>
+          <Link to="/settings" className="icon-btn avatar-btn" aria-label="Settings and household">
+            <span aria-hidden="true">{initial(me.display_name)}</span>
           </Link>
         </div>
       </header>
       <div className="scroll">
         <InstallBanner />
-        <Link to="/meals" className="card primary">
-          <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--md-on-primary-container-variant)' }}>Tonight</span>
-          <span style={{ fontSize: 22, lineHeight: 1.25 }}>{tonight ? tonight.title : 'Nothing planned yet'}</span>
-          <span style={{ fontSize: 14, color: 'var(--md-on-primary-container-variant)' }}>
-            {tonight ? (tonight.status === 'done' ? 'Cooked' : readinessLine(tonight, items, entries)) : 'Tap to plan tonight\'s meal'}
-          </span>
-        </Link>
+        <nav className="week-strip week-strip--home" aria-label="Meals this week">
+          {weekDays(today).map((d) => {
+            const m = mealOn(meals, d);
+            return (
+              <Link key={d} to={d === today ? '/meals' : `/meals?day=${d}`} className={`week-strip__day${d < today ? ' past' : ''}${d === today ? ' on' : ''}`}
+                aria-current={d === today ? 'date' : undefined}
+                aria-label={`${dayLabel(d, { weekday: 'long', day: 'numeric' })}: ${m ? m.title : 'nothing planned'}`}>
+                <span>{dayLabel(d, { weekday: 'short' })}</span>
+                <b>{dayLabel(d, { day: 'numeric' })}</b>
+                <i aria-hidden="true" className={m ? (m.status === 'done' ? 'dot done' : 'dot') : 'dot none'} />
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="bento">
+          <Link to="/meals" className="card primary bento__tonight">
+            <span className="open-arrow" aria-hidden="true"><Icon name="arrow" size={20} /></span>
+            <span className="bento__label">Tonight</span>
+            <span className="bento__title">{tonight ? tonight.title : 'Nothing planned yet'}</span>
+            {tonightIngs.length > 0 && (
+              <span className="bento__ings">
+                {tonightIngs.slice(0, 4).map((ing, i) => (
+                  <span key={i} className={ing.state === 'missing' ? 'missing' : undefined}>
+                    {ing.state === 'pantry' ? '✓ ' : ''}{ing.name}
+                  </span>
+                ))}
+                {tonightIngs.length > 4 && <span>+{tonightIngs.length - 4}</span>}
+              </span>
+            )}
+            <span className="bento__foot">
+              {tonight ? (tonight.status === 'done' ? 'Cooked' : readinessLine(tonight, items, entries)) : 'Tap to plan tonight\'s meal'}
+            </span>
+          </Link>
+          <div className="bento__stack">
+            <Link to="/reminders" className="card warning bento__tile">
+              <span className="bento__label">Expiring soon</span>
+              <span className="big-num">{expiring.length}</span>
+              <span className="bento__foot">{expiringLine(expiring)}</span>
+            </Link>
+            <Link to="/reminders" className="card error bento__tile">
+              <span className="bento__label">Running low</span>
+              <span className="big-num">{low.length}</span>
+              <span className="bento__foot">{low.length ? names(low.map((i) => i.name)) : 'All stocked'}</span>
+            </Link>
+          </div>
+        </div>
 
         <Link to="/list" className="card">
-          <span style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span className="muted" style={{ fontSize: 14 }}>This week's grocery run</span>
-            <span className="muted" style={{ fontSize: 14 }}>{week.checked} of {week.total}</span>
-          </span>
-          <span style={{ fontSize: 24 }}>
-            {peso(week.inCart)} <span className="muted" style={{ fontSize: 14 }}>of {peso(week.estimate)}</span>
+          <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span className="muted" style={{ fontSize: 13 }}>This week's grocery run</span>
+              <span className="money">{peso(week.inCart)} <small>of {peso(week.estimate)}</small></span>
+            </span>
+            <span className="pill-tag">{week.checked} of {week.total}</span>
           </span>
           <span role="progressbar" aria-label="Grocery run progress" aria-valuenow={week.percent} aria-valuemin={0} aria-valuemax={100} className="progress">
             <span style={{ width: `${week.percent}%` }} />
           </span>
         </Link>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-          <Link to="/reminders" className="card warning">
-            <span style={{ fontSize: 14, fontWeight: 500 }}>Expiring soon</span>
-            <span style={{ fontSize: 32, lineHeight: 1 }}>{expiring.length}</span>
-            <span style={{ fontSize: 13 }}>{expiringLine(expiring)}</span>
-          </Link>
-          <Link to="/reminders" className="card error">
-            <span style={{ fontSize: 14, fontWeight: 500 }}>Running low</span>
-            <span style={{ fontSize: 32, lineHeight: 1 }}>{low.length}</span>
-            <span style={{ fontSize: 13 }}>{low.length ? names(low.map((i) => i.name)) : 'All stocked'}</span>
-          </Link>
-        </div>
-
-        <Link to="/budget" className="card">
-          <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="muted" style={{ fontSize: 14 }}>{monthName} budget · food + household</span>
-            {budget.over > 0 ? (
-              <span style={{ fontSize: 13, fontWeight: 500, padding: '3px 8px', borderRadius: 8, background: 'var(--md-error-container)', color: 'var(--md-on-error-container)' }}>
-                {peso(budget.over)} over
-              </span>
-            ) : (
-              <span style={{ fontSize: 13, fontWeight: 500, padding: '3px 8px', borderRadius: 8, background: 'var(--md-success-container)', color: 'var(--md-on-success-container)' }}>
-                {peso(-budget.over)} left
-              </span>
+        <Link to="/budget" className="card dark">
+          <span className="open-arrow" aria-hidden="true"><Icon name="arrow" size={20} /></span>
+          <span className="muted" style={{ fontSize: 13 }}>{monthName} budget · food + household</span>
+          <span className="money">{peso(budget.planned)} <small>planned of {peso(budget.budget)}</small></span>
+          <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span className={`pill-tag ${budget.over > 0 ? 'pill-tag--over' : 'pill-tag--ok'}`}>
+              {budget.over > 0 ? `${peso(budget.over)} over` : `${peso(-budget.over)} left`}
+            </span>
+            {lastSnacks && lastSnacks.total > 0 && (
+              <span className="muted" style={{ fontSize: 13 }}>Snacks were {peso(lastSnacks.total)} last month</span>
             )}
           </span>
-          <span style={{ fontSize: 24 }}>
-            {peso(budget.planned)} <span className="muted" style={{ fontSize: 14 }}>planned of {peso(budget.budget)}</span>
-          </span>
-          {lastSnacks && lastSnacks.total > 0 && (
-            <span className="muted" style={{ fontSize: 14 }}>Snacks were {peso(lastSnacks.total)} last month</span>
-          )}
         </Link>
 
         <h2 className="section-title">Quick actions</h2>
         <div className="quick-actions">
-          <Link to="/scan?mode=receipt" className="quick-action"><span className="tile"><Icon name="scan" size={24} /></span>Scan receipt</Link>
+          <Link to="/scan?mode=receipt" className="quick-action"><span className="tile"><Icon name="receipt" size={24} /></span>Scan receipt</Link>
           <Link to="/list?add=" className="quick-action"><span className="tile"><Icon name="plus" size={24} /></span>Add item</Link>
+          <Link to="/meals" className="quick-action"><span className="tile"><Icon name="meals" size={24} /></span>Meals</Link>
           <Link to="/pantry?tab=Household" className="quick-action"><span className="tile"><Icon name="household" size={24} /></span>Household</Link>
-          <Link to="/reminders" className="quick-action"><span className="tile"><Icon name="bell" size={24} /></span>Reminders</Link>
         </div>
       </div>
     </div>

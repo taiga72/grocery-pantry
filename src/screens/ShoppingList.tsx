@@ -7,7 +7,7 @@ import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { groupByCategory, listEntries, listProgress } from '../data/selectors';
 import { LIST_LABELS, type Category, type Item, type ListEntry, type ListKind } from '../data/types';
-import { formatQty, initial, peso, qtyLabel } from '../lib/format';
+import { formatQty, peso, qtyLabel } from '../lib/format';
 import { bestMatches } from '../lib/match';
 import { AddItemSheet } from './list/AddItemSheet';
 import { EditEntrySheet } from './list/EditEntrySheet';
@@ -16,7 +16,7 @@ import { FinishTripSheet } from './list/FinishTripSheet';
 const LIST_KEY = 'gp.list';
 
 export function ShoppingList() {
-  const { entries, categories, items, locations, me } = useReadyHousehold();
+  const { entries, categories, items, locations } = useReadyHousehold();
   const actions = useActions();
   const snack = useSnackbar();
   const navigate = useNavigate();
@@ -51,52 +51,57 @@ export function ShoppingList() {
   }
 
   const q = query.trim();
+  const [searching, setSearching] = useState(false);
+  const R = 31, C = 2 * Math.PI * R;
   return (
     <div className="screen">
-      <header style={{ padding: '12px 16px 8px', display: 'flex', flexDirection: 'column', gap: 12, flex: 'none' }}>
-        <div role="search" style={{ height: 56, borderRadius: 28, background: 'var(--md-surface-container)', display: 'flex', alignItems: 'center', gap: 12, padding: '0 8px 0 16px', color: 'var(--md-on-surface-variant)' }}>
-          <Icon name="search" />
-          <input type="search" placeholder="Search list and pantry" aria-label="Search list and pantry" value={query}
-            onChange={(e) => setQuery(e.target.value)} enterKeyHint="search"
-            style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', font: '400 16px var(--md-font)', color: 'var(--md-on-surface)', outline: 'none' }} />
-          {q ? (
-            <button className="icon-btn" aria-label="Clear search" onClick={() => setQuery('')} style={{ width: 44, height: 44, color: 'var(--md-on-surface-variant)' }}><Icon name="close" /></button>
-          ) : (
-            <Link to="/scan" aria-label="Scan" className="icon-btn" style={{ width: 44, height: 44, color: 'var(--md-on-surface-variant)' }}><Icon name="scan" /></Link>
-          )}
-          <Link to="/settings" aria-label="Settings and household" style={{ display: 'flex' }}>
-            <span aria-hidden="true" className="avatar" style={{ width: 32, height: 32, fontSize: 14, background: 'var(--md-primary)', color: '#fff' }}>{initial(me.display_name)}</span>
-          </Link>
-        </div>
+      <header className="small-bar" style={{ paddingLeft: 16 }}>
+        <h1>Shopping list</h1>
+        <button className="icon-btn" style={{ marginLeft: 'auto' }} aria-label={searching ? 'Close search' : 'Search list and pantry'} aria-expanded={searching}
+          onClick={() => { setSearching((v) => !v); setQuery(''); }}>
+          <Icon name={searching ? 'close' : 'search'} />
+        </button>
+      </header>
+      <div className="list-head">
+        {searching && (
+          <div role="search" className="search-pill">
+            <Icon name="search" size={20} />
+            <input type="search" placeholder="Search list and pantry" aria-label="Search list and pantry" value={query} autoFocus
+              onChange={(e) => setQuery(e.target.value)} enterKeyHint="search" />
+            {q && <button className="icon-btn" aria-label="Clear search" onClick={() => setQuery('')}><Icon name="close" size={20} /></button>}
+          </div>
+        )}
         {!q && (
           <>
-            <div className="segmented" role="group" aria-label="List">
+            <div className="seg seg--wide" role="group" aria-label="List">
               {(Object.keys(LIST_LABELS) as ListKind[]).map((k) => (
                 <button key={k} type="button" aria-pressed={list === k} onClick={() => setList(k)}>
-                  {list === k && <Icon name="check" size={18} strokeWidth={2.4} />}
-                  {LIST_LABELS[k]}
+                  {LIST_LABELS[k]}<span className="count">{listEntries(entries, k).length}</span>
                 </button>
               ))}
             </div>
-            <section className="summary" aria-label="Cart summary">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span className="muted" style={{ fontSize: 14 }}>In the cart · {progress.checked} of {progress.total}</span>
-                  <span className="big">{peso(progress.inCart)} <small>of {peso(progress.estimate)}</small></span>
-                </span>
-                {progress.checked > 0 ? (
-                  <button className="btn tonal" style={{ padding: '0 16px' }} onClick={() => setFinishing(true)}><Icon name="check" size={18} />Finish trip</button>
-                ) : (
-                  <Link to="/scan?mode=receipt" className="btn tonal" style={{ padding: '0 16px' }}><Icon name="scan" size={18} />Scan receipt</Link>
+            <section className="card dark cart-card" aria-label="Cart summary">
+              <span className="cart-card__text">
+                <span className="muted" style={{ fontSize: 13 }}>In your cart</span>
+                <span className="money">{peso(progress.inCart)} <small>of {peso(progress.estimate)}</small></span>
+                <span className="muted" style={{ fontSize: 13 }}>{progress.checked} of {progress.total} items</span>
+                {progress.checked === 0 && (
+                  <Link to="/scan?mode=receipt" className="pill-tag cart-card__scan"><Icon name="receipt" size={16} />Scan a receipt instead</Link>
                 )}
-              </div>
-              <div role="progressbar" aria-label="Cart progress" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100} className="progress">
-                <span style={{ width: `${progress.percent}%` }} />
-              </div>
+              </span>
+              <svg role="progressbar" aria-label="Cart progress" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}
+                width="78" height="78" viewBox="0 0 78 78" className="cart-card__ring">
+                <circle cx="39" cy="39" r={R} fill="none" stroke="#3A3A3E" strokeWidth="9" />
+                {progress.percent > 0 && (
+                  <circle cx="39" cy="39" r={R} fill="none" stroke="var(--lime)" strokeWidth="9" strokeLinecap="round"
+                    strokeDasharray={`${(C * progress.percent) / 100} 999`} transform="rotate(-90 39 39)" />
+                )}
+                <text x="39" y="44" textAnchor="middle" fill="#fff" fontSize="15" fontWeight="700" fontFamily="inherit">{progress.percent}%</text>
+              </svg>
             </section>
           </>
         )}
-      </header>
+      </div>
 
       <div className="scroll with-fab" style={{ paddingTop: 4, gap: 16 }}>
         {q ? (
@@ -126,7 +131,16 @@ export function ShoppingList() {
         )}
       </div>
 
-      <button className="fab" onClick={() => openAdd(q)}><Icon name="plus" size={24} /><span>Add item</span></button>
+      {progress.checked > 0 && !q ? (
+        <div className="list-actions">
+          <button className="btn filled list-actions__finish" onClick={() => setFinishing(true)}>
+            <Icon name="check" size={20} />Finish trip · {progress.checked} item{progress.checked === 1 ? '' : 's'}
+          </button>
+          <button className="list-actions__add" aria-label="Add item" onClick={() => openAdd(q)}><Icon name="plus" size={24} /></button>
+        </div>
+      ) : (
+        <button className="fab" onClick={() => openAdd(q)}><Icon name="plus" size={24} /><span>Add item</span></button>
+      )}
 
       {adding && <AddItemSheet list={list} initialName={addName} onClose={() => { closeAdd(); setQuery(''); }} />}
       {editing && <EditEntrySheet entry={editing} onClose={() => setEditing(null)} />}
@@ -139,22 +153,23 @@ function EntryRow({ entry, color, onToggle, onEdit, listLabel }: {
   entry: ListEntry; color?: Category['color']; onToggle: () => void; onEdit: () => void; listLabel?: string;
 }) {
   const press = useLongPress(onEdit);
-  const sub = [listLabel, qtyLabel(entry), peso(entry.est_price)].filter(Boolean).join(' · ');
+  const sub = [listLabel, qtyLabel(entry)].filter(Boolean).join(' · ');
   const id = `entry-${entry.id}`;
   return (
-    <div className="row row--check" {...press.handlers}
+    <div className={`row row--check${entry.checked_at ? ' row--done' : ''}`} {...press.handlers}
       onClick={() => { if (!press.fired()) onToggle(); }}
       onContextMenu={(ev) => { ev.preventDefault(); onEdit(); }}>
+      <input className="cb" type="checkbox" checked={!!entry.checked_at} aria-labelledby={id}
+        onClick={(ev) => ev.stopPropagation()} onChange={onToggle} />
       <LetterAvatar name={entry.name} color={color} />
       <span className="row__text" id={id}>
         <span className={`row__title${entry.checked_at ? ' done' : ''}`}>{entry.name}</span>
         {sub && <span className="row__sub">{sub}</span>}
       </span>
+      {entry.est_price != null && <span className="row__price">{peso(entry.est_price)}</span>}
       <button type="button" className="icon-btn row__edit vh-until-focus" aria-label={`Edit ${entry.name}`} onClick={(ev) => { ev.stopPropagation(); onEdit(); }}>
         <Icon name="more" size={20} />
       </button>
-      <input className="cb" type="checkbox" checked={!!entry.checked_at} aria-labelledby={id}
-        onClick={(ev) => ev.stopPropagation()} onChange={onToggle} />
     </div>
   );
 }

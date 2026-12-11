@@ -1,7 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet';
-import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import {
@@ -13,10 +12,12 @@ import {
   priceMoves,
   snackSpend,
   useSpendingData,
+  type CategoryRow,
   type Period,
   type SnackSpend,
 } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
+import { todayIso } from '../data/pantry';
 import { peso, shortDate } from '../lib/format';
 
 export function Budget() {
@@ -46,32 +47,33 @@ export function Budget() {
   const limitMonthly = Number(household.settings?.snack_limit ?? 0) || null;
   const limit = limitMonthly ? Math.round(limitMonthly * range.monthShare) : null;
 
-  const plannedPct = plan.budget > 0 ? Math.min(100, (Math.min(plan.planned, plan.budget) / Math.max(plan.planned, plan.budget)) * 100) : 0;
   const recent = now.receipts.length ? now.receipts : (data?.receipts ?? []);
+
+  const daysLeft = Math.max(0, Math.round((new Date(`${range.to}T12:00:00`).getTime() - new Date(`${todayIso()}T12:00:00`).getTime()) / 86_400_000));
 
   return (
     <div className="screen">
-      <header className="small-bar" style={{ paddingLeft: 16 }}><h1>Budget</h1></header>
-      <div className="scroll" style={{ gap: 16 }}>
-        <div className="segmented" role="group" aria-label="Period">
-          <button aria-pressed={period === 'week'} onClick={() => setPeriod('week')}>{period === 'week' && <Icon name="check" size={18} />}Week</button>
-          <button aria-pressed={period === 'month'} onClick={() => setPeriod('month')}>{period === 'month' && <Icon name="check" size={18} />}{month.label}</button>
+      <header className="small-bar" style={{ paddingLeft: 16 }}>
+        <h1>Budget</h1>
+        <div className="seg" role="group" aria-label="Period">
+          <button aria-pressed={period === 'week'} onClick={() => setPeriod('week')}>Week</button>
+          <button aria-pressed={period === 'month'} onClick={() => setPeriod('month')}>Month</button>
         </div>
-
-        <section className="card budget-head" aria-label="Plan">
-          <span className="muted" style={{ fontSize: 14 }}>Planned {period === 'week' ? 'this week' : 'this month'} · food + household</span>
-          <span className="budget-head__amount">{peso(plan.planned)}</span>
-          <span className="budget-bar" role="img" aria-label={`${peso(plan.planned)} planned of ${peso(plan.budget)}`}>
-            <span style={{ width: `${plannedPct}%` }} />
-            {plan.over > 0 && <span className="over" style={{ width: `${100 - plannedPct}%` }} />}
+      </header>
+      <div className="scroll" style={{ gap: 16 }}>
+        <section className="card ring-card" aria-label="Plan">
+          <BudgetRing rows={rows.filter((r) => r.planned > 0)} total={Math.max(plan.budget, plan.planned)} />
+          <div className="ring-card__center">
+            <span className="muted">Planned {period === 'week' ? 'this week' : `in ${month.label}`}</span>
+            <b>{peso(plan.planned)}</b>
+            <span className="muted">of {peso(plan.budget)}</span>
+          </div>
+          <span className={`pill-tag ${plan.over > 0 ? 'pill-tag--over' : 'pill-tag--ok'}`}>
+            {plan.over > 0 ? `${peso(plan.over)} over budget` : `${peso(-plan.over)} left to plan`}
           </span>
-          <span className="budget-head__foot">
-            <span className="muted">Budget {peso(plan.budget)}</span>
-            <span className={`pill ${plan.over > 0 ? 'pill--over' : 'pill--ok'}`}>{plan.over > 0 ? `${peso(plan.over)} over` : `${peso(-plan.over)} left`}</span>
-          </span>
-          <span className="budget-head__spent">
+          <span className="ring-card__foot">
             {data ? (
-              <>Spent so far <b>{peso(spent)}</b> · {trips ? `${trips} trip${trips === 1 ? '' : 's'}` : 'no trips yet'}</>
+              <>Spent so far <b>{peso(spent)}</b> · {trips ? `${trips} trip${trips === 1 ? '' : 's'}` : 'no trips yet'} · {daysLeft} day{daysLeft === 1 ? '' : 's'} to go</>
             ) : spending.error ? (
               <span className="error-text">{spending.error}</span>
             ) : (
@@ -80,29 +82,21 @@ export function Budget() {
           </span>
         </section>
 
-        {snacks && (snacks.total > 0 || limit) && (
-          <SnackCard snacks={snacks} limit={limit} over={plan.over} onLimit={() => setLimitOpen(true)} />
-        )}
-
-        <h2 className="section-title">By category</h2>
-        <div className="white-card">
+        <div className="stack-cards" aria-label="By category">
           {rows.length === 0 && <p className="placeholder">Add items to your lists to see the plan by category.</p>}
-          {rows.map((r) => {
+          {rows.map((r, i) => {
             const pct = plan.budget > 0 ? Math.round((r.planned / plan.budget) * 100) : 0;
-            const used = r.planned > 0 ? Math.min(100, (r.spent / r.planned) * 100) : r.spent > 0 ? 100 : 0;
+            const [bg, fg] = RING_COLORS[i % RING_COLORS.length];
             return (
-              <div key={r.key} className="cat-row">
-                <span className="cat-row__top">
+              <div key={r.key} className="stack-card" style={{ background: bg, color: fg, zIndex: i }}>
+                <span className="stack-card__top">
                   <span>{r.name}</span>
                   <b>{peso(r.planned || r.spent)}</b>
                 </span>
-                <span className="budget-bar thin" aria-hidden="true">
-                  <span className={r.spent > r.planned ? 'over' : ''} style={{ width: `${used}%` }} />
-                </span>
-                <span className="cat-row__sub">
+                <span className="stack-card__sub">
                   {[
                     r.planned ? `${pct}% of budget` : 'Not on your lists',
-                    r.spent ? `${peso(r.spent)} spent` : null,
+                    r.spent ? `${peso(Math.round(r.spent))} spent` : null,
                     r.key === 'household' && r.names.length ? r.names.slice(0, 3).join(', ').toLowerCase() : null,
                   ].filter(Boolean).join(' · ')}
                 </span>
@@ -110,6 +104,10 @@ export function Budget() {
             );
           })}
         </div>
+
+        {snacks && (snacks.total > 0 || limit) && (
+          <SnackCard snacks={snacks} limit={limit} over={plan.over} onLimit={() => setLimitOpen(true)} />
+        )}
 
         <h2 className="section-title">Price changes from your receipts</h2>
         <div className="white-card">
@@ -154,6 +152,32 @@ export function Budget() {
   );
 }
 
+/** Background and text colour for each category, in order (also the ring's arc colours). */
+const RING_COLORS: [string, string][] = [
+  ['var(--accent)', '#fff'], ['var(--lime)', 'var(--ink)'], ['var(--butter)', 'var(--ink)'],
+  ['var(--lilac)', 'var(--ink)'], ['var(--ink)', '#fff'], ['#fff', 'var(--ink)'],
+];
+
+/** Three-quarter ring: one arc per category, sized by its share of the budget (or of the plan when over). */
+function BudgetRing({ rows, total }: { rows: CategoryRow[]; total: number }) {
+  const R = 92, C = 2 * Math.PI * R, sweep = C * 0.75, gap = 6;
+  let off = 0;
+  return (
+    <svg className="ring-card__svg" width="240" height="240" viewBox="0 0 240 240" aria-hidden="true">
+      <circle r={R} cx="120" cy="120" fill="none" stroke="#EFEFEC" strokeWidth="22" strokeLinecap="round" strokeDasharray={`${sweep} ${C}`} />
+      {total > 0 && rows.map((r, i) => {
+        const len = (sweep * r.planned) / total;
+        const el = (
+          <circle key={r.key} r={R} cx="120" cy="120" fill="none" stroke={RING_COLORS[i % RING_COLORS.length][0] === '#fff' ? '#D8D8D3' : RING_COLORS[i % RING_COLORS.length][0]}
+            strokeWidth="22" strokeLinecap="round" strokeDasharray={`${Math.max(len - gap, 0.5)} ${C}`} strokeDashoffset={-off} />
+        );
+        off += len;
+        return el;
+      })}
+    </svg>
+  );
+}
+
 function dedupeTrips<T extends { trip_id: string | null; id: string }>(rs: T[]): T[] {
   const seen = new Set<string>();
   return rs.filter((r) => {
@@ -173,9 +197,9 @@ function SnackCard({ snacks, limit, over, onLimit }: { snacks: SnackSpend; limit
   return (
     <section className={`card snack-card${alarm ? ' snack-card--alarm' : ''}`} aria-label="Snacks and processed meat">
       <span style={{ fontSize: 14, fontWeight: 500 }}>Snacks and processed meat, {snacks.label}</span>
-      <span style={{ fontSize: 24 }}>{snacks.total ? `${peso(snacks.total)} across ${snacks.trips} trip${snacks.trips === 1 ? '' : 's'}` : 'None yet'}</span>
+      <span className="money">{snacks.total ? `${peso(snacks.total)} across ${snacks.trips} trip${snacks.trips === 1 ? '' : 's'}` : 'None yet'}</span>
       {line && <span style={{ fontSize: 14 }}>{line}</span>}
-      <button className={`btn ${alarm ? 'filled danger' : 'tonal'}`} style={{ alignSelf: 'flex-start', marginTop: 4 }} onClick={onLimit}>
+      <button className={`btn ${alarm ? 'dark' : 'tonal'}`} style={{ alignSelf: 'flex-start', marginTop: 4 }} onClick={onLimit}>
         {limit != null ? 'Change snack limit' : 'Set a snack limit'}
       </button>
     </section>

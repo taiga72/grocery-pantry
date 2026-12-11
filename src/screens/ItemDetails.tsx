@@ -123,30 +123,32 @@ function ItemForm({ item }: { item: Item }) {
   const low = isLow({ ...item, stock_qty: stockQty, min_qty: minQty, track_stock: true });
   const waiting = pendingEntry(entries, item.id);
   const lastBought = item.last_bought_at ? new Date(item.last_bought_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
-  const priceLine = [
-    item.last_price != null ? `${peso(item.last_price)}` : item.est_price != null ? `${peso(item.est_price)} est.` : null,
-    item.repeat_list ? (item.repeat_list === 'weekly' ? 'every week' : 'every 2 weeks') : null,
-    lastBought ? `last bought ${lastBought}` : null,
-  ].filter(Boolean).join(' · ');
 
   return (
     <div className="screen">
-      <header className="small-bar">
+      <header className="small-bar item-bar">
         <button className="icon-btn" aria-label="Back" onClick={() => navigate(-1)}><Icon name="back" /></button>
-        {renaming ? (
-          <label className="ofield on-surface" style={{ marginRight: 8 }}><span className="vh">Item name</span>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setRenaming(false)}
-              onKeyDown={(e) => { if (e.key === 'Enter') setRenaming(false); }} style={{ height: 48 }} />
-          </label>
-        ) : (
-          <>
-            <h1>{name}</h1>
-            <button className="icon-btn" aria-label="Rename" onClick={() => setRenaming(true)}><Icon name="edit" size={20} /></button>
-          </>
-        )}
+        <button className="icon-btn" style={{ marginLeft: 'auto' }} aria-label="Rename" onClick={() => setRenaming(true)}><Icon name="edit" size={20} /></button>
       </header>
 
       <div className="scroll" style={{ gap: 22, paddingBottom: 'calc(110px + var(--safe-bottom))' }}>
+        <div className="item-title">
+          <span className="muted">{[locations.find((l) => l.id === locationId)?.name, categories.find((c) => c.id === categoryId)?.name].filter(Boolean).join(' · ') || 'Pantry item'}</span>
+          {renaming ? (
+            <label className="ofield on-surface"><span className="vh">Item name</span>
+              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setRenaming(false)}
+                onKeyDown={(e) => { if (e.key === 'Enter') setRenaming(false); }} style={{ height: 52, fontSize: 20, fontWeight: 700 }} />
+            </label>
+          ) : (
+            <h1>{name}</h1>
+          )}
+          {(low || waiting) && (
+            <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {low && <span className="pill-tag item-title__low">Running low</span>}
+              {waiting && <span className="pill-tag">On the {LIST_LABELS[waiting.list]} list</span>}
+            </span>
+          )}
+        </div>
         <div className="chips" role="group" aria-label="Location">
           {locations.filter((l) => !l.archived || l.id === locationId).map((l) => (
             <button key={l.id} type="button" className="fchip" aria-pressed={locationId === l.id} onClick={() => setLocationId(l.id)}>
@@ -156,7 +158,7 @@ function ItemForm({ item }: { item: Item }) {
         </div>
 
         <QtyPicker label="In stock" value={{ qty: stockQty, unit: stockUnit }} onChange={changeStock} zeroLabel="Out"
-          badge={low ? <span className="chip low" style={{ marginLeft: 4 }}>Low</span> : null} />
+          />
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="chip-label" id="det-cat">Category</span>
@@ -195,11 +197,17 @@ function ItemForm({ item }: { item: Item }) {
           )}
         </section>
 
-        <section className="card" style={{ borderRadius: 16, gap: 4 }}>
-          <span className="muted" style={{ fontSize: 14 }}>Last bought</span>
-          <span style={{ fontSize: 16 }}>{priceLine || 'Not bought through the app yet'}</span>
-          {waiting && <span className="muted" style={{ fontSize: 14 }}>On the {LIST_LABELS[waiting.list]} list now</span>}
-        </section>
+        <div className="mini-cards">
+          <section className="card mini-card">
+            <span className="muted">Last paid</span>
+            <b>{item.last_price != null ? peso(item.last_price) : item.est_price != null ? `${peso(item.est_price)} est.` : '–'}</b>
+          </section>
+          <section className="card mini-card">
+            <span className="muted">Last bought</span>
+            <b>{lastBought ?? '–'}</b>
+            {item.repeat_list && <span className="muted">{item.repeat_list === 'weekly' ? 'Every week' : 'Every 2 weeks'}</span>}
+          </section>
+        </div>
 
         {(item.track_stock || item.stock_qty != null) && (
           <button type="button" className="btn text" style={{ alignSelf: 'flex-start', color: 'var(--md-error)', paddingLeft: 0 }} onClick={() => void removeFromPantry()} disabled={busy}>
@@ -209,7 +217,7 @@ function ItemForm({ item }: { item: Item }) {
       </div>
 
       <div className="bottom-actions">
-        <button type="button" className="btn outlined" style={{ minHeight: 48, color: 'var(--md-on-surface)' }} onClick={() => void usedItUp()} disabled={busy}>Used it up</button>
+        <button type="button" className="btn outlined" style={{ minHeight: 48 }} onClick={() => void usedItUp()} disabled={busy}>Used it up</button>
         <button type="button" className="btn filled" style={{ flex: 1, minHeight: 48 }} onClick={() => void save()} disabled={busy}>Save</button>
       </div>
     </div>
