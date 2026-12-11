@@ -12,7 +12,8 @@ Mobile-first web app (iPhone Safari / Home Screen), Material 3 design from `desi
 
 ### 1. Supabase
 1. Create a free project at [supabase.com](https://supabase.com) (region: Singapore is closest to Cebu).
-2. **SQL Editor → New query**: paste all of `supabase/migrations/20261211000000_init.sql` and run it.
+2. **SQL Editor → New query**: paste and run each file in `supabase/migrations/`, oldest first
+   (`20261211000000_init.sql`, then `20261211010000_api_grants.sql`, then any newer ones).
 3. **Authentication → Sign In / Providers → Email**: keep Email enabled and turn **off** "Confirm email",
    then Save. The app signs in with email + password and never sends email: on new free projects Supabase's
    built-in sender only reaches members of your Supabase organization and its templates can't be edited.
