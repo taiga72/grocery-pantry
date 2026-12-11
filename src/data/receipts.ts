@@ -2,7 +2,7 @@
 import { smartDefaults } from './aisles';
 import { barcodeFromLine } from '../lib/barcode';
 import { bestMatches, normalize } from '../lib/match';
-import { addQty, type Qty } from '../lib/qty';
+import { addQty, amountIn, type Qty } from '../lib/qty';
 import type { ParsedReceipt, ParsedReceiptLine } from '../lib/scanApi';
 import type { Category, Item, ListEntry, Location, Trip } from './types';
 
@@ -247,14 +247,9 @@ export function referencePrice(item: Item, per: Per, history: PricePoint[]): num
     .sort((a, b) => (b.observed_on ?? '').localeCompare(a.observed_on ?? ''))[0];
   if (last) return Number(last.price);
   if (item.est_price == null) return null;
-  const unit = item.unit?.toLowerCase() ?? null;
-  const qty = item.default_qty ?? 1;
-  if (per === 'kg') {
-    if (unit === 'kg') return item.est_price / qty;
-    if (unit === 'g') return item.est_price / (qty / 1000);
-    return null;
-  }
-  return COUNT_UNITS.has(unit) && item.default_qty != null ? item.est_price / qty : null;
+  if (per === 'pc' && item.default_qty == null) return null; // no usual amount: nothing to compare a piece price with
+  const amount = amountIn({ qty: item.default_qty, unit: item.unit }, per);
+  return amount ? item.est_price / amount : null;
 }
 
 export function priceChange(line: ReviewLine, items: Item[], history: PricePoint[]): PriceChange | null {
@@ -271,14 +266,13 @@ export function priceChange(line: ReviewLine, items: Item[], history: PricePoint
 
 /** New planning estimate for an item after a price change, in its own unit; null if units don't line up. */
 export function newEstimate(item: Item, change: { perUnit: number; per: Per }): number | null {
-  const unit = item.unit?.toLowerCase() ?? null;
-  const qty = item.default_qty ?? 1;
-  if (change.per === 'kg') {
-    if (unit === 'kg') return Math.round(change.perUnit * qty);
-    if (unit === 'g') return Math.round((change.perUnit * qty) / 1000);
-    return null;
-  }
-  return COUNT_UNITS.has(unit) ? Math.round(change.perUnit * qty) : null;
+  return estimateFor({ qty: item.default_qty, unit: item.unit }, change);
+}
+
+/** Planning price for an amount (an item's usual amount or a list entry's) at a per-kg / per-piece price. */
+export function estimateFor(q: Qty, change: { perUnit: number; per: Per }): number | null {
+  const amount = amountIn(q, change.per);
+  return amount ? Math.round(change.perUnit * amount) : null;
 }
 
 /** The amount a receipt line adds to an item's pantry stock. */

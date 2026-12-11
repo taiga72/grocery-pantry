@@ -31,6 +31,10 @@ export function parseQty(text: string): Qty {
 }
 
 /** Convert b into a's unit when possible (g ↔ kg, ml ↔ L, same unit, both unitless). */
+export function convertQty(b: Qty, toUnit: string | null): number | null {
+  return convert(b, toUnit);
+}
+
 function convert(b: Qty, toUnit: string | null): number | null {
   if (b.qty == null) return null;
   const from = b.unit?.toLowerCase() ?? null;
@@ -60,4 +64,25 @@ export function addQty(base: Qty, extra: Qty): Qty | null {
 export function qtyText(q: Qty): string {
   if (q.qty == null) return q.unit ?? '';
   return q.unit ? `${formatQty(q.qty)} ${q.unit}` : formatQty(q.qty);
+}
+
+/** Price for amount `to`, given `price` for amount `from` ("₱325 for 2½ dozen" → ₱130 for 1 dozen). Null when units don't line up. */
+export function scalePrice(price: number, from: Qty, to: Qty): number | null {
+  const base = from.qty ?? 1;
+  if (!(base > 0) || to.qty == null) return null;
+  const amount = convert(to, from.unit);
+  if (amount == null) return null;
+  return Math.round((price / base) * amount);
+}
+
+const MEASURES = new Set(['g', 'kg', 'ml', 'l']);
+
+/** How many pieces or kilos an amount is, for per-piece / per-kg prices. Units like "bundles" or "blocks" count as pieces; dozens and measures don't. */
+export function amountIn(q: Qty, per: 'pc' | 'kg'): number | null {
+  const n = q.qty ?? 1;
+  const unit = q.unit?.toLowerCase() ?? null;
+  if (per === 'kg') return convert({ qty: n, unit }, 'kg');
+  // A receipt "pc" of eggs is a pack or a tray, not one egg, so dozens don't convert.
+  if (unit === 'dozen' || (unit && MEASURES.has(unit))) return null;
+  return n;
 }

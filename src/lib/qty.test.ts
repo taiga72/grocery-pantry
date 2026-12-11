@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addQty, parseQty, qtyText } from './qty';
+import { addQty, amountIn, parseQty, qtyText, scalePrice } from './qty';
 
 describe('parseQty', () => {
   it('reads common shapes', () => {
@@ -32,5 +32,20 @@ describe('qtyText', () => {
   it('formats', () => {
     expect(qtyText({ qty: 2.5, unit: 'dozen' })).toBe('2½ dozen');
     expect(qtyText({ qty: 1, unit: null })).toBe('1');
+  });
+});
+
+describe('scalePrice', () => {
+  it('scales a usual price to another amount', () => {
+    expect(scalePrice(320, { qty: 1, unit: 'kg' }, { qty: 500, unit: 'g' })).toBe(160);
+    expect(scalePrice(325, { qty: 2.5, unit: 'dozen' }, { qty: 1, unit: 'dozen' })).toBe(130);
+    expect(scalePrice(60, { qty: 2, unit: 'bundles' }, { qty: 3, unit: 'bundle' })).toBe(90);
+    expect(scalePrice(80, { qty: 1, unit: 'head' }, { qty: 500, unit: 'g' })).toBeNull();
+  });
+  it('counts pieces and kilos for receipt prices', () => {
+    expect(amountIn({ qty: 2, unit: 'blocks' }, 'pc')).toBe(2);
+    expect(amountIn({ qty: 250, unit: 'g' }, 'kg')).toBe(0.25);
+    expect(amountIn({ qty: 2.5, unit: 'dozen' }, 'pc')).toBeNull();
+    expect(amountIn({ qty: 1, unit: 'kg' }, 'pc')).toBeNull();
   });
 });

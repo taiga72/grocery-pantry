@@ -9,6 +9,7 @@ import {
   itemIdOf,
   linePerUnit,
   matchSavedLine,
+  estimateFor,
   newEstimate,
   placeForNew,
   priceChange,
@@ -172,6 +173,7 @@ export function useScanActions() {
         !!attach?.completed_at && !!item.last_bought_at && new Date(item.last_bought_at).getTime() >= new Date(attach.completed_at).getTime() - 10 * 60_000;
       const patches = new Map<string, Partial<Item>>();
       const prices: Promise<void>[] = [];
+      const repriced = new Map<string, { perUnit: number; per: Per }>();
       kept.forEach((l, i) => {
         const id = itemIdOf(l.action);
         if (!id || l.kind !== 'item') return;
@@ -181,9 +183,11 @@ export function useScanActions() {
         const patch: Partial<Item> = { ...patches.get(id), last_price: l.line_total };
         const per = linePerUnit(l);
         const change = priceChange(l, items, history);
-        if (change) {
-          const est = newEstimate(item, change);
-          if (est != null) patch.est_price = est;
+        // The plan follows the latest price paid (a past receipt leaves newer plans alone).
+        if (per && !past) {
+          const est = newEstimate(item, { perUnit: per.price, per: per.per });
+          if (est != null && est !== Number(item.est_price)) patch.est_price = est;
+          repriced.set(id, { perUnit: per.price, per: per.per });
         }
         if (per) prices.push(recordPrice(id, per.price, per.per, 'receipt', store, lineId(i), draft.purchased_on || null));
         // First real price for an item: keep the old plan as a starting point, so Budget can show "planned ₱90/kg → ₱190/kg".
@@ -213,6 +217,22 @@ export function useScanActions() {
       await Promise.all([...patches].map(async ([id, p]) => check(await db().from('items').update(p).eq('id', id))));
       items = items.map((x) => (patches.has(x.id) ? { ...x, ...patches.get(x.id) } : x));
       setItems(items);
+
+      // 3b. Waiting list entries for those items get the new price, scaled to their own amount.
+      const byEst = new Map<number, string[]>();
+      for (const e of h.entries) {
+        const change = !e.checked_at && e.item_id ? repriced.get(e.item_id) : undefined;
+        if (!change) continue;
+        const item = items.find((x) => x.id === e.item_id);
+        const est = estimateFor(e.qty != null ? { qty: e.qty, unit: e.unit } : { qty: item?.default_qty ?? null, unit: item?.unit ?? null }, change);
+        if (est == null || est === e.est_price) continue;
+        byEst.set(est, [...(byEst.get(est) ?? []), e.id]);
+      }
+      for (const [est, ids] of byEst) check(await db().from('list_entries').update({ est_price: est }).in('id', ids));
+      if (byEst.size) {
+        const newEst = new Map([...byEst].flatMap(([est, ids]) => ids.map((id) => [id, est] as const)));
+        setEntries((es) => es.map((e) => (newEst.has(e.id) ? { ...e, est_price: newEst.get(e.id)! } : e)));
+      }
 
       // 4. Barcodes printed on the receipt, so scanning the product later finds it.
       await rememberReceiptBarcodes(kept, items).catch(() => undefined);

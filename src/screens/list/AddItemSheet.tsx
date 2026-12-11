@@ -9,7 +9,7 @@ import { useReadyHousehold } from '../../data/HouseholdContext';
 import { LIST_LABELS, type ListEntry, type ListKind } from '../../data/types';
 import { qtyLabel } from '../../lib/format';
 import { bestMatches } from '../../lib/match';
-import { parseQty, qtyText, addQty } from '../../lib/qty';
+import { parseQty, qtyText, addQty, scalePrice } from '../../lib/qty';
 
 const LIST_PHRASE: Record<ListKind, string> = { weekly: "this week's list", biweekly: 'the Every 2 weeks list' };
 
@@ -48,6 +48,12 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
     if (name.trim().length < 3) return null;
     return bestMatches(name, items.filter((i) => !i.archived), (i) => i.name, 0.99)[0] ?? null;
   }, [name, items]);
+  // Its usual price, scaled when a different amount is typed ("1 kg" at ₱320 → "500 g" at ₱160).
+  const suggestedPrice = (() => {
+    if (!known || known.est_price == null) return null;
+    if (!qtyInput.trim()) return known.est_price;
+    return scalePrice(Number(known.est_price), { qty: known.default_qty ?? 1, unit: known.unit }, qty);
+  })();
   const repeat = repeatChoice ?? known?.repeat_list === list;
   const remindLow = remindChoice ?? !!known?.notify_low;
   const guess = useMemo(() => (name.trim().length < 3 ? null : smartDefaults(name, categories, locations)), [name, categories, locations]);
@@ -94,7 +100,7 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
         name: tidy(name),
         categoryId: effectiveCategory,
         qty: qtyInput.trim() ? qty : { qty: known?.default_qty ?? null, unit: known?.unit ?? null },
-        estPrice: price ?? (qtyInput.trim() ? null : known?.est_price ?? null),
+        estPrice: price ?? suggestedPrice,
         repeat,
         remindLow,
         itemId: known?.id ?? null,
@@ -153,7 +159,7 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
           <label className="ofield">
             <span>Est. price (₱)</span>
             <input value={priceInput} onChange={(e) => setPriceInput(e.target.value)} inputMode="decimal" autoComplete="off"
-              placeholder={known?.est_price != null ? String(known.est_price) : ''} aria-invalid={!priceValid} />
+              placeholder={suggestedPrice != null ? String(suggestedPrice) : ''} aria-invalid={!priceValid} />
           </label>
         </div>
 
