@@ -38,9 +38,14 @@ export function Pantry() {
   // Household sections in the mockup's order (Cleaning, then Bathroom), others alphabetically after.
   const SECTION_ORDER = ['Cleaning', 'Bathroom', 'Kitchen', 'Laundry'];
   const rank = (s: string | null) => { const r = SECTION_ORDER.indexOf(s ?? ''); return r < 0 ? SECTION_ORDER.length : r; };
-  const ordered = isHousehold ? [...here].sort((a, b) => rank(a.section) - rank(b.section) || (a.section ?? '').localeCompare(b.section ?? '')) : here;
+  // Food tabs group by category (in the category order from Settings); the Household tab keeps its sections.
+  const cat = (i: Item) => categories.find((c) => c.id === i.category_id && !c.archived) ?? null;
+  const catRank = (i: Item) => cat(i)?.sort ?? Number.MAX_SAFE_INTEGER;
+  const ordered = isHousehold
+    ? [...here].sort((a, b) => rank(a.section) - rank(b.section) || (a.section ?? '').localeCompare(b.section ?? ''))
+    : [...here].sort((a, b) => catRank(a) - catRank(b) || a.name.localeCompare(b.name));
   for (const i of ordered) {
-    const key = isHousehold ? (i.section ?? 'Other') : '';
+    const key = isHousehold ? (i.section ?? 'Other') : (cat(i)?.name ?? 'No category');
     sections.set(key, [...(sections.get(key) ?? []), i]);
   }
 
@@ -80,7 +85,7 @@ export function Pantry() {
             <Icon name="tag" size={18} />
             <span>
               {uncategorized.length === 1 ? `${uncategorized[0].name} needs a category` : `${uncategorized.length} items need a category`}
-              <small>{uncategorized.slice(0, 3).map((i) => i.name).join(', ')}{uncategorized.length > 3 ? '…' : ''}</small>
+              {uncategorized.length > 1 && <small>{uncategorized.slice(0, 3).map((i) => i.name).join(', ')}{uncategorized.length > 3 ? '…' : ''}</small>}
             </span>
             <b>Assign</b>
           </button>
@@ -102,7 +107,7 @@ export function Pantry() {
 
         {[...sections.entries()].map(([section, list]) => (
           <section key={section || 'all'} className="group" aria-label={section || active?.name}>
-            {section && <div className="group__head"><h2>{section}</h2></div>}
+            {section && <div className="group__head"><h2>{section}</h2>{!isHousehold && <span>{list.length}</span>}</div>}
             <div className="group__body">
               {list.map((i) => {
                 const low = isLow(i);
