@@ -1,0 +1,95 @@
+/* Navigation bar (M3), 80px + safe area */
+.bottom-nav {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: calc(var(--nav-height) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--md-surface-container);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
+  z-index: 10;
+}
+.bottom-nav__tab {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  min-height: 56px; justify-content: center;
+  font-size: 12px; font-weight: 500; color: var(--md-on-surface-variant);
+}
+.bottom-nav__tab:hover { color: var(--md-on-surface); }
+.bottom-nav__indicator {
+  width: 64px; height: 32px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  transition: background-color 150ms ease;
+}
+.bottom-nav__tab.active { color: var(--md-on-surface); font-weight: 600; }
+.bottom-nav__tab.active .bottom-nav__indicator { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+
+/* Letter avatars, coloured by category */
+.avatar {
+  width: 40px; height: 40px; border-radius: 20px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 500;
+}
+.avatar--red { background: #FFDAD6; color: #5C1A14; }
+.avatar--green { background: #D3F0C8; color: #173A0C; }
+.avatar--orange { background: #FFDDB3; color: #2A1800; }
+.avatar--blue { background: #DDE1FF; color: #0A154B; }
+.avatar--purple { background: #F2DAFF; color: #2C0C3C; }
+.avatar--neutral { background: #E4E1EC; color: #1B1B21; }
+
+/* List rows inside white rounded groups */
+.group { display: flex; flex-direction: column; gap: 4px; }
+.group__head { display: flex; justify-content: space-between; padding: 0 8px; }
+.group__head h2 { font-size: 14px; font-weight: 500; color: var(--md-primary); }
+.group__head span { font-size: 14px; color: var(--md-on-surface-variant); }
+.group__body { background: var(--md-surface-container-lowest); border-radius: var(--radius-md); overflow: hidden; }
+.row {
+  display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 8px 16px;
+}
+.row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row__title { font-size: 16px; color: var(--md-on-surface); }
+.row__sub { font-size: 14px; color: var(--md-on-surface-variant); }
+
+/* Segmented buttons */
+.segmented {
+  display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column;
+  border: 1px solid var(--md-outline); border-radius: 20px; overflow: hidden; min-height: 40px;
+}
+.segmented button {
+  border: none; background: transparent; color: var(--md-on-surface);
+  font: 500 14px var(--md-font); display: flex; align-items: center; justify-content: center; gap: 6px;
+  cursor: pointer; min-height: 44px;
+}
+.segmented button + button { border-left: 1px solid var(--md-outline); }
+.segmented button[aria-pressed='true'] { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+
+/* Summary card (list) */
+.summary {
+  background: var(--md-surface-container-low); border-radius: var(--radius-md);
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+}
+.summary .big { font-size: 24px; font-weight: 500; }
+.summary .big small { font-size: 14px; font-weight: 400; color: var(--md-on-surface-variant); }
+
+/* Tabs (pantry locations) */
+.tabs { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--md-outline-variant); flex: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button {
+  flex: 1 0 auto; min-height: 48px; padding: 0 16px; border: none; background: transparent; cursor: pointer;
+  font: 500 14px var(--md-font); color: var(--md-on-surface-variant); position: relative;
+}
+.tabs button[aria-selected='true'] { color: var(--md-primary); }
+.tabs button[aria-selected='true']::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px;
+  border-radius: 3px 3px 0 0; background: var(--md-primary);
+}
+
+/* Chip */
+.chip {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 8px;
+  font-size: 12px; font-weight: 500; background: var(--md-surface-container); color: var(--md-on-surface-variant);
+}
+.chip.low { background: var(--md-error-container); color: var(--md-on-error-container); }
+
+/* Phase note */
+.phase-note {
+  font-size: 13px; color: var(--md-on-surface-variant); background: var(--md-surface-container-low);
+  border-radius: var(--radius-sm); padding: 10px 12px; line-height: 1.4;
+}

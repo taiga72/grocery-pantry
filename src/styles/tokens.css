@@ -1,0 +1,47 @@
+/* Material 3 tokens taken from design-reference/ mockups. */
+:root {
+  --md-primary: #4F5B92;
+  --md-primary-hover: #3A4577;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #DDE1FF;
+  --md-on-primary-container: #0A154B;
+  --md-on-primary-container-variant: #2E3670;
+
+  --md-surface: #FBF8FF;
+  --md-surface-container-lowest: #FFFFFF;
+  --md-surface-container-low: #F5F2FA;
+  --md-surface-container: #EFECF4;
+  --md-on-surface: #1B1B21;
+  --md-on-surface-variant: #45464F;
+  --md-on-surface-disabled: #77777F;
+  --md-outline: #767680;
+  --md-outline-variant: #C6C5D0;
+
+  --md-error: #BA1A1A;
+  --md-error-container: #FFDAD6;
+  --md-on-error-container: #410002;
+  --md-warning-container: #FFDDB3;
+  --md-on-warning-container: #2A1800;
+  --md-success-container: #D3F0C8;
+  --md-on-success-container: #173A0C;
+
+  --md-inverse-surface: #303036;
+  --md-inverse-on-surface: #F2EFF7;
+  --md-inverse-primary: #B9C3FF;
+
+  --md-font: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+
+  --shadow-fab: 0 3px 8px rgba(0, 0, 0, 0.18);
+  --shadow-snackbar: 0 3px 8px rgba(0, 0, 0, 0.25);
+
+  --nav-height: 80px;
+  --app-max-width: 480px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}

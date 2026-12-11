@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reminders – Material</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4F5B92;text-decoration:none}a:hover{color:#3A4577}
+.cb{appearance:none;-webkit-appearance:none;margin:0;width:18px;height:18px;border:2px solid #45464F;border-radius:2px;flex:none;cursor:pointer}
+.cb:checked{background:#4F5B92;border-color:#4F5B92}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FBF8FF; font-family: Roboto, system-ui, sans-serif; color: #1B1B21; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <header style="height: 64px; display: flex; align-items: center; gap: 4px; padding: 0 4px; flex: none"><a href="MPantry.dc.html" aria-label="Back" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1B1B21" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><h1 style="margin: 0; font-size: 22px; font-weight: 400">Reminders</h1></header>
+  <div class="scroll" style="flex: 1; overflow-y: auto; padding: 0 16px 40px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: none">
+    <section aria-label="Notification preview" style="background: #fff; border-radius: 20px; padding: 14px 16px; display: flex; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.12)">
+      <span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 18px; background: #4F5B92; display: flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 16v-5a6 6 0 10-12 0v5l-2 2h16zM10 21h4"/></svg></span>
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #45464F">Grocery + Pantry · 9:00 AM</span><span style="font-size: 15px; font-weight: 500">Cooked rice expires today</span><span style="font-size: 14px; color: #45464F">Oat milk and pechay expire this weekend. Tortillas and toilet paper are running low.</span></span>
+    </section>
+    <h2 style="margin: 4px 0 0 8px; font-size: 14px; font-weight: 500; color: #8A4A00">Expiring soon</h2>
+    <section style="background: #fff; border-radius: 16px; overflow: hidden">
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 12px 6px 16px; border-bottom: 1px solid #EFECF4">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; flex-wrap: wrap">Cooked rice</span><span style="font-size: 14px; color: #45464F">Fridge · cooked Wed</span></span><span style="font-size: 14px; font-weight: 500; color: #B3261E; flex: none">Today</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 12px 6px 16px; border-bottom: 1px solid #EFECF4">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; flex-wrap: wrap">Oat milk, opened</span><span style="font-size: 14px; color: #45464F">Fridge · opened Wed</span></span><span style="font-size: 14px; font-weight: 500; color: #8A4A00; flex: none">Sat 12</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 12px 6px 16px; border-bottom: 1px solid #EFECF4">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; flex-wrap: wrap">Pechay</span><span style="font-size: 14px; color: #45464F">Fridge crisper</span></span><span style="font-size: 14px; font-weight: 500; color: #8A4A00; flex: none">Sun 13</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 12px 6px 16px; border-bottom: 1px solid #EFECF4">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; flex-wrap: wrap">Plain Greek yogurt</span><span style="font-size: 14px; color: #45464F">Fridge · unopened</span></span><span style="font-size: 14px; color: #45464F; flex: none">Mon 14</span>
+      </div>
+    </section>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 0 0 8px"><h2 style="margin: 0; font-size: 14px; font-weight: 500; color: #B3261E">Running low</h2><a href="MList.dc.html" style="height: 40px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; font-weight: 500">Add all to list</a></div>
+    <section style="background: #fff; border-radius: 16px; overflow: hidden">
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 12px 6px 16px; border-bottom: 1px solid #EFECF4">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; flex-wrap: wrap">Tortillas<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 8px; background: #DDE1FF; color: #0A154B">Food</span></span><span style="font-size: 14px; color: #45464F">Food · 2 left, alert below 3</span></span><a href="MList.dc.html" style="height: 36px; padding: 0 14px; border-radius: 18px; background: #DDE1FF; color: #0A154B; display: flex; align-items: center; font-size: 13px; font-weight: 500; flex: none">Add</a>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 12px 6px 16px; border-bottom: 1px solid #EFECF4">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; flex-wrap: wrap">Toilet paper<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 8px; background: #D3F0C8; color: #173A0C">Household</span></span><span style="font-size: 14px; color: #45464F">Household · 2 rolls left</span></span><a href="MList.dc.html" style="height: 36px; padding: 0 14px; border-radius: 18px; background: #DDE1FF; color: #0A154B; display: flex; align-items: center; font-size: 13px; font-weight: 500; flex: none">Add</a>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 12px 6px 16px; border-bottom: 1px solid #EFECF4">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; flex-wrap: wrap">Dishwashing liquid<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 8px; background: #D3F0C8; color: #173A0C">Household</span></span><span style="font-size: 14px; color: #45464F">Household · about ¼ bottle</span></span><a href="MList.dc.html" style="height: 36px; padding: 0 14px; border-radius: 18px; background: #DDE1FF; color: #0A154B; display: flex; align-items: center; font-size: 13px; font-weight: 500; flex: none">Add</a>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 12px 6px 16px; border-bottom: 1px solid #EFECF4">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; flex-wrap: wrap">Jasmine rice<span style="font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 8px; background: #DDE1FF; color: #0A154B">Food</span></span><span style="font-size: 14px; color: #45464F">Food · about 1 kg left</span></span><a href="MList.dc.html" style="height: 36px; padding: 0 14px; border-radius: 18px; background: #DDE1FF; color: #0A154B; display: flex; align-items: center; font-size: 13px; font-weight: 500; flex: none">Add</a>
+      </div>
+    </section>
+    <h2 style="margin: 4px 0 0 8px; font-size: 14px; font-weight: 500; color: #4F5B92">Notify me</h2>
+    <section style="background: #fff; border-radius: 16px; padding: 0 16px">
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 56px; cursor: pointer">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">Expiry alerts</span><span style="font-size: 14px; color: #45464F">2 days before the date, and on the day</span></span>
+        <span style="position: relative; width: 52px; height: 32px; border-radius: 16px; background: #4F5B92; border: 2px solid #4F5B92; box-sizing: border-box; flex: none"><input class="vh" type="checkbox" role="switch" checked="{{on}}" onChange="{{noop}}"><span aria-hidden="true" style="position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; margin-top: 0px; border-radius: 12px; background: #fff"></span></span>
+      </label>
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 56px; cursor: pointer">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">Low stock alerts</span><span style="font-size: 14px; color: #45464F">When an item drops below its minimum</span></span>
+        <span style="position: relative; width: 52px; height: 32px; border-radius: 16px; background: #4F5B92; border: 2px solid #4F5B92; box-sizing: border-box; flex: none"><input class="vh" type="checkbox" role="switch" checked="{{on}}" onChange="{{noop}}"><span aria-hidden="true" style="position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; margin-top: 0px; border-radius: 12px; background: #fff"></span></span>
+      </label>
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 56px; cursor: pointer">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">Daily summary</span><span style="font-size: 14px; color: #45464F">Every morning at 9:00 AM</span></span>
+        <span style="position: relative; width: 52px; height: 32px; border-radius: 16px; background: #4F5B92; border: 2px solid #4F5B92; box-sizing: border-box; flex: none"><input class="vh" type="checkbox" role="switch" checked="{{on}}" onChange="{{noop}}"><span aria-hidden="true" style="position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; margin-top: 0px; border-radius: 12px; background: #fff"></span></span>
+      </label>
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 56px; cursor: pointer">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">Shopping day nudge</span><span style="font-size: 14px; color: #45464F">Saturday morning, with your list</span></span>
+        <span style="position: relative; width: 52px; height: 32px; border-radius: 16px; background: #E3E1E9; border: 2px solid #767680; box-sizing: border-box; flex: none"><input class="vh" type="checkbox" role="switch" checked="{{off}}" onChange="{{noop}}"><span aria-hidden="true" style="position: absolute; top: 4px; left: 6px; width: 16px; height: 16px; margin-top: 4px; border-radius: 12px; background: #767680"></span></span>
+      </label>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { on: true, off: false, noop: () => {} };
+  }
+}
+</script>
+</body>
+</html>

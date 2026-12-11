@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Receipt review – Material</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4F5B92;text-decoration:none}a:hover{color:#3A4577}
+.cb{appearance:none;-webkit-appearance:none;margin:0;width:18px;height:18px;border:2px solid #45464F;border-radius:2px;flex:none;cursor:pointer}
+.cb:checked{background:#4F5B92;border-color:#4F5B92}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FBF8FF; font-family: Roboto, system-ui, sans-serif; color: #1B1B21; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <header style="height: 64px; display: flex; align-items: center; gap: 4px; padding: 0 4px">
+    <a href="MScan.dc.html" aria-label="Back" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1B1B21" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin: 0; font-size: 22px; font-weight: 400">Review receipt</h1>
+  </header>
+  <div class="scroll" style="flex: 1; overflow-y: auto; padding: 0 16px 110px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: none">
+    <section style="background: #F5F2FA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 14px; color: #45464F">The Marketplace · Robinsons Galleria Cebu · Nov 27</span>
+      <span style="font-size: 28px; font-weight: 500">₱2,027.93</span>
+      <span style="font-size: 14px; color: #45464F">17 items read · tap a line to fix it</span>
+    </section>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <span style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C6C5D0; display: flex; align-items: center; font-size: 14px; color: #45464F">2 checked off</span>
+      <span style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C6C5D0; display: flex; align-items: center; font-size: 14px; color: #45464F">1 price change</span>
+      <span style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C6C5D0; display: flex; align-items: center; font-size: 14px; color: #45464F">Snacks ₱402</span>
+    </div>
+    <section style="background: #fff; border-radius: 16px; overflow: hidden">
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #EFECF4; color: #1B1B21">
+        <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-size: 16px">Bananas, lakatan</span><span style="font-size: 16px; font-weight: 500">₱222.68</span></span>
+        <span style="font-family: 'Roboto Mono', monospace; font-size: 12px; color: #45464F">fs banana lacatan 1.172 x P190.00</span>
+        <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; background: #D3F0C8; color: #173A0C">On list · Bananas</span><span style="font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; background: #FFDDB3; color: #2A1800">Price up: ₱190/kg</span></span>
+      </a>
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #EFECF4; color: #1B1B21">
+        <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-size: 16px">Eggs, premium</span><span style="font-size: 16px; font-weight: 500">₱266.00</span></span>
+        <span style="font-family: 'Roboto Mono', monospace; font-size: 12px; color: #45464F">bf fresh egg premium 2 x P133.00</span>
+        <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; background: #D3F0C8; color: #173A0C">On list · Eggs</span></span>
+      </a>
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #EFECF4; color: #1B1B21">
+        <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-size: 16px">Grated parmesan</span><span style="font-size: 16px; font-weight: 500">₱149.75</span></span>
+        <span style="font-family: 'Roboto Mono', monospace; font-size: 12px; color: #45464F">CARMEL SUN GRATED PA</span>
+        <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; background: #DDE1FF; color: #0A154B">Pantry · Fridge</span></span>
+      </a>
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #EFECF4; color: #1B1B21">
+        <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-size: 16px">Ground cinnamon</span><span style="font-size: 16px; font-weight: 500">₱83.75</span></span>
+        <span style="font-family: 'Roboto Mono', monospace; font-size: 12px; color: #45464F">mc cinnamon ground 4</span>
+        <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; background: #DDE1FF; color: #0A154B">Pantry · Spices</span></span>
+      </a>
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #EFECF4; color: #1B1B21">
+        <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-size: 16px">Potato Kingdom</span><span style="font-size: 16px; font-weight: 500">₱127.00</span></span>
+        <span style="font-family: 'Roboto Mono', monospace; font-size: 12px; color: #45464F">POTATO KINGDOM CLASS</span>
+        <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; background: #FFDAD6; color: #5C1A14">Snack</span></span>
+      </a>
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #EFECF4; color: #1B1B21">
+        <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-size: 16px">Yan Yan choco strawberry</span><span style="font-size: 16px; font-weight: 500">₱109.00</span></span>
+        <span style="font-family: 'Roboto Mono', monospace; font-size: 12px; color: #45464F">YAN YAN CHOCO STRWBR 2 x P54.50</span>
+        <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; background: #FFDAD6; color: #5C1A14">Snack</span></span>
+      </a>
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #EFECF4; color: #1B1B21">
+        <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-size: 16px">Virginia honey-cured</span><span style="font-size: 16px; font-weight: 500">₱166.00</span></span>
+        <span style="font-family: 'Roboto Mono', monospace; font-size: 12px; color: #45464F">VIRGINIA HONEYCURED</span>
+        <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 8px; background: #FFDAD6; color: #5C1A14">Processed meat</span></span>
+      </a>
+    </section>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 16px 28px; background: #EFECF4; display: flex; gap: 8px">
+    <a href="MScan.dc.html" style="height: 48px; padding: 0 20px; border-radius: 24px; border: 1px solid #767680; display: flex; align-items: center; font-size: 14px; font-weight: 500">Retake</a>
+    <a href="MList.dc.html" style="flex: 1; height: 48px; border-radius: 24px; background: #4F5B92; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500">Save to list and pantry</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { on: true, off: false, noop: () => {} };
+  }
+}
+</script>
+</body>
+</html>

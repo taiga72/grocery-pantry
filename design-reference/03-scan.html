@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scan – Material</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4F5B92;text-decoration:none}a:hover{color:#3A4577}
+.cb{appearance:none;-webkit-appearance:none;margin:0;width:18px;height:18px;border:2px solid #45464F;border-radius:2px;flex:none;cursor:pointer}
+.cb:checked{background:#4F5B92;border-color:#4F5B92}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #121214; font-family: Roboto, system-ui, sans-serif; color: #E4E1EC; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="display: flex; justify-content: space-between; padding: 16px 8px">
+    <a href="MList.dc.html" aria-label="Close" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E4E1EC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    <button aria-label="Flash" style="width: 48px; height: 48px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E4E1EC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>
+  </div>
+  <div style="position: relative; margin: 8px 40px 0; height: 470px">
+    <span aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-left: 4px solid #B9C3FF; border-top: 4px solid #B9C3FF; border-top-left-radius: 12px"></span>
+    <span aria-hidden="true" style="position: absolute; right: 0; top: 0; width: 36px; height: 36px; border-right: 4px solid #B9C3FF; border-top: 4px solid #B9C3FF; border-top-right-radius: 12px"></span>
+    <span aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 36px; height: 36px; border-left: 4px solid #B9C3FF; border-bottom: 4px solid #B9C3FF; border-bottom-left-radius: 12px"></span>
+    <span aria-hidden="true" style="position: absolute; right: 0; bottom: 0; width: 36px; height: 36px; border-right: 4px solid #B9C3FF; border-bottom: 4px solid #B9C3FF; border-bottom-right-radius: 12px"></span>
+    <div aria-hidden="true" style="position: absolute; left: 40px; right: 40px; top: 28px; bottom: 28px; background: #F7F6F2; transform: rotate(-2deg); padding: 20px 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5)">
+      <div style="height: 10px; width: 60%; align-self: center; background: #55555C; border-radius: 3px"></div><div style="height: 6px; width: 90%; background: #C9C9CF; border-radius: 3px"></div><div style="height: 6px; width: 70%; background: #C9C9CF; border-radius: 3px"></div><div style="height: 6px; width: 85%; background: #C9C9CF; border-radius: 3px"></div><div style="height: 6px; width: 60%; background: #C9C9CF; border-radius: 3px"></div><div style="height: 6px; width: 80%; background: #C9C9CF; border-radius: 3px"></div><div style="height: 6px; width: 75%; background: #C9C9CF; border-radius: 3px"></div><div style="height: 6px; width: 65%; background: #C9C9CF; border-radius: 3px"></div><div style="height: 6px; width: 88%; background: #C9C9CF; border-radius: 3px"></div><div style="height: 6px; width: 55%; background: #C9C9CF; border-radius: 3px"></div>
+      <div style="height: 10px; width: 45%; align-self: flex-end; background: #55555C; border-radius: 3px; margin-top: 8px"></div>
+    </div>
+  </div>
+  <p style="margin: 20px 0 0; text-align: center; font-size: 14px; color: #C7C5D0">Fit the whole receipt inside the frame</p>
+  <div role="group" aria-label="Scan mode" style="display: flex; justify-content: center; gap: 4px; margin-top: 20px"><button aria-pressed="true" style="height: 36px; padding: 0 16px; border-radius: 18px; border: none; background: #DDE1FF; color: #0A154B; font: 500 14px Roboto, sans-serif; cursor: pointer">Receipt</button><button aria-pressed="false" style="height: 36px; padding: 0 16px; border-radius: 18px; border: none; background: transparent; color: #E4E1EC; font: 500 14px Roboto, sans-serif; cursor: pointer">Barcode</button><button aria-pressed="false" style="height: 36px; padding: 0 16px; border-radius: 18px; border: none; background: transparent; color: #E4E1EC; font: 500 14px Roboto, sans-serif; cursor: pointer">Price tag</button></div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 48px; display: flex; justify-content: center">
+    <a href="MReview.dc.html" aria-label="Take photo" style="width: 76px; height: 76px; border-radius: 38px; border: 4px solid #E4E1EC; display: flex; align-items: center; justify-content: center; box-sizing: border-box"><span style="width: 60px; height: 60px; border-radius: 30px; background: #fff"></span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { on: true, off: false, noop: () => {} };
+  }
+}
+</script>
+</body>
+</html>

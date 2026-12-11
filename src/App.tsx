@@ -1,0 +1,56 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { BottomNav } from './components/BottomNav';
+import { useHousehold } from './data/HouseholdContext';
+import { supabase } from './lib/supabase';
+import { Budget } from './screens/Budget';
+import { Home } from './screens/Home';
+import { HouseholdSetup } from './screens/HouseholdSetup';
+import { Meals } from './screens/Meals';
+import { Pantry } from './screens/Pantry';
+import { Reminders } from './screens/Reminders';
+import { Scan } from './screens/Scan';
+import { Settings } from './screens/Settings';
+import { SetupNeeded } from './screens/SetupNeeded';
+import { ShoppingList } from './screens/ShoppingList';
+import { SignIn } from './screens/SignIn';
+
+export function App() {
+  return <div className="app">{supabase ? <Gate /> : <SetupNeeded />}</div>;
+}
+
+function Gate() {
+  const { status, error, reload } = useHousehold();
+  switch (status) {
+    case 'loading':
+      return <main className="center-page" aria-busy="true"><p>Loading…</p></main>;
+    case 'signed-out':
+      return <SignIn />;
+    case 'no-household':
+      return <HouseholdSetup />;
+    case 'error':
+      return (
+        <main className="center-page">
+          <h1>Couldn't load your lists</h1>
+          <p role="alert">{error}</p>
+          <button className="btn filled block" onClick={() => void reload()}>Try again</button>
+        </main>
+      );
+    case 'ready':
+      return (
+        <>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/list" element={<ShoppingList />} />
+            <Route path="/pantry" element={<Pantry />} />
+            <Route path="/meals" element={<Meals />} />
+            <Route path="/budget" element={<Budget />} />
+            <Route path="/scan" element={<Scan />} />
+            <Route path="/reminders" element={<Reminders />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <BottomNav />
+        </>
+      );
+  }
+}

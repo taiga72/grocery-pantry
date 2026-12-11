@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shopping list – Material</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4F5B92;text-decoration:none}a:hover{color:#3A4577}
+.cb{appearance:none;-webkit-appearance:none;margin:0;width:18px;height:18px;border:2px solid #45464F;border-radius:2px;flex:none;cursor:pointer}
+.cb:checked{background:#4F5B92;border-color:#4F5B92}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FBF8FF; font-family: Roboto, system-ui, sans-serif; color: #1B1B21; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <header style="padding: 12px 16px 8px; display: flex; flex-direction: column; gap: 12px">
+    <label style="height: 56px; border-radius: 28px; background: #EFECF4; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#45464F" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input type="search" placeholder="Search list and pantry" aria-label="Search list and pantry" style="flex: 1; min-width: 0; border: none; background: transparent; font: 400 16px Roboto, sans-serif; color: #1B1B21; outline: none">
+      <a href="MScan.dc.html" aria-label="Scan" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#45464F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"></path></svg></a>
+      <span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 16px; background: #4F5B92; color: #fff; font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: none">K</span>
+    </label>
+    <div role="group" aria-label="List" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #767680; border-radius: 20px; overflow: hidden; height: 40px">
+      <button aria-pressed="true" style="border: none; background: #DDE1FF; color: #0A154B; font: 500 14px Roboto, sans-serif; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0A154B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>Weekly</button>
+      <button aria-pressed="false" style="border: none; border-left: 1px solid #767680; background: transparent; color: #1B1B21; font: 500 14px Roboto, sans-serif; cursor: pointer">Every 2 weeks</button>
+    </div>
+    <section style="background: #F5F2FA; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; color: #45464F">In the cart · 3 of 17</span><span style="font-size: 24px; font-weight: 500">₱725 <span style="font-size: 14px; font-weight: 400; color: #45464F">of ₱2,095</span></span></span>
+        <a href="MScan.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; background: #DDE1FF; color: #0A154B; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0A154B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 12h8"></path></svg>Scan receipt</a>
+      </div>
+      <div role="progressbar" aria-valuenow="35" aria-valuemin="0" aria-valuemax="100" aria-label="Cart progress" style="height: 4px; border-radius: 2px; background: #DDE1FF; display: flex"><span style="width: 35%; height: 4px; border-radius: 2px; background: #4F5B92"></span></div>
+    </section>
+  </header>
+  <div class="scroll" style="flex: 1; overflow-y: auto; padding: 4px 16px 170px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: none">
+    <section style="display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; justify-content: space-between; padding: 0 8px"><h2 style="margin: 0; font-size: 14px; font-weight: 500; color: #4F5B92">Protein</h2><span style="font-size: 14px; color: #45464F">₱1,125</span></div>
+      <div style="background: #fff; border-radius: 16px; overflow: hidden">
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 16px; cursor: pointer">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #FFDAD6; color: #5C1A14; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: none">C</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; color: #77777F; text-decoration: line-through">Chicken breast fillet</span><span style="font-size: 14px; color: #45464F">1 kg · ₱320</span></span>
+        <input class="cb" type="checkbox" checked="{{on}}" onChange="{{noop}}">
+      </label>
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 16px; cursor: pointer">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #FFDAD6; color: #5C1A14; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: none">C</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; color: #1B1B21; text-decoration: none">Chicken thighs</span><span style="font-size: 14px; color: #45464F">1 kg · ₱240</span></span>
+        <input class="cb" type="checkbox" checked="{{off}}" onChange="{{noop}}">
+      </label>
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 16px; cursor: pointer">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #FFDAD6; color: #5C1A14; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: none">F</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; color: #1B1B21; text-decoration: none">Fish or ground pork</span><span style="font-size: 14px; color: #45464F">Alternate weeks · ₱180</span></span>
+        <input class="cb" type="checkbox" checked="{{off}}" onChange="{{noop}}">
+      </label>
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 16px; cursor: pointer">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #FFDAD6; color: #5C1A14; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: none">E</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; color: #77777F; text-decoration: line-through">Eggs</span><span style="font-size: 14px; color: #45464F">2½ dozen · ₱325</span></span>
+        <input class="cb" type="checkbox" checked="{{on}}" onChange="{{noop}}">
+      </label>
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 16px; cursor: pointer">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #FFDAD6; color: #5C1A14; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: none">T</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; color: #1B1B21; text-decoration: none">Tofu</span><span style="font-size: 14px; color: #45464F">2 blocks · ₱60</span></span>
+        <input class="cb" type="checkbox" checked="{{off}}" onChange="{{noop}}">
+      </label>
+      </div>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; justify-content: space-between; padding: 0 8px"><h2 style="margin: 0; font-size: 14px; font-weight: 500; color: #4F5B92">Vegetables</h2><span style="font-size: 14px; color: #45464F">₱680</span></div>
+      <div style="background: #fff; border-radius: 16px; overflow: hidden">
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 16px; cursor: pointer">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #D3F0C8; color: #173A0C; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: none">C</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; color: #77777F; text-decoration: line-through">Cabbage</span><span style="font-size: 14px; color: #45464F">1 head · ₱80</span></span>
+        <input class="cb" type="checkbox" checked="{{on}}" onChange="{{noop}}">
+      </label>
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 16px; cursor: pointer">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #D3F0C8; color: #173A0C; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: none">B</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; color: #1B1B21; text-decoration: none">Broccoli</span><span style="font-size: 14px; color: #45464F">500 g · ₱100</span></span>
+        <input class="cb" type="checkbox" checked="{{off}}" onChange="{{noop}}">
+      </label>
+      <label style="display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 16px; cursor: pointer">
+        <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #D3F0C8; color: #173A0C; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: none">P</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; color: #1B1B21; text-decoration: none">Pechay or bok choy</span><span style="font-size: 14px; color: #45464F">2 bundles · ₱60</span></span>
+        <input class="cb" type="checkbox" checked="{{off}}" onChange="{{noop}}">
+      </label>
+      </div>
+    </section>
+  </div>
+  <div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 160px; min-height: 48px; border-radius: 4px; background: #303036; color: #F2EFF7; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; box-shadow: 0 3px 8px rgba(0,0,0,0.25)">
+    <span style="font-size: 14px">Eggs checked off</span>
+    <button style="height: 40px; padding: 0 12px; border: none; background: transparent; color: #B9C3FF; font: 500 14px Roboto, sans-serif; cursor: pointer">Undo</button>
+  </div>
+  <a href="MAdd.dc.html" style="position: absolute; right: 16px; bottom: 96px; height: 56px; padding: 0 20px 0 16px; border-radius: 16px; background: #DDE1FF; color: #0A154B; font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 12px; box-shadow: 0 3px 8px rgba(0,0,0,0.18)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0A154B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg><span>Add item</span></a>
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: #EFECF4; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+    <a href="MHome.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: #45464F"><span style="width: 56px; height: 32px; border-radius: 16px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#45464F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg></span>Home</a>
+    <a href="MList.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #1B1B21"><span style="width: 64px; height: 32px; border-radius: 16px; background: #DDE1FF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0A154B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg></span>List</a>
+    <a href="MPantry.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: #45464F"><span style="width: 64px; height: 32px; border-radius: 16px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#45464F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"></path></svg></span>Pantry</a>
+    <a href="MMeals.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: #45464F"><span style="width: 64px; height: 32px; border-radius: 16px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#45464F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11"></path></svg></span>Meals</a>
+    <a href="MBudget.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: #45464F"><span style="width: 64px; height: 32px; border-radius: 16px; background: transparent; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#45464F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg></span>Budget</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { on: true, off: false, noop: () => {} };
+  }
+}
+</script>
+</body>
+</html>
