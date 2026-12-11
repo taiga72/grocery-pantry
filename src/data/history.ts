@@ -86,6 +86,24 @@ export function useTrip(id: string) {
 }
 
 /**
+ * Deletes a trip with its receipts (scanned and list snapshot) and the prices they recorded.
+ * Pantry stock, list check-offs and remembered barcodes are left as they are.
+ */
+export async function deleteTrip(tripId: string) {
+  const receipts = check(await db().from('receipts').select('id').eq('trip_id', tripId)) as { id: string }[];
+  const receiptIds = receipts.map((r) => r.id);
+  if (receiptIds.length) {
+    const lines = await linesFor(receiptIds);
+    const lineIds = lines.map((l) => l.id);
+    for (let i = 0; i < lineIds.length; i += 50) {
+      check(await db().from('price_history').delete().in('receipt_line_id', lineIds.slice(i, i + 50)));
+    }
+    check(await db().from('receipts').delete().in('id', receiptIds));
+  }
+  check(await db().from('trips').delete().eq('id', tripId));
+}
+
+/**
  * Fixes a trip's date when a receipt was read with the wrong one. The receipt and its prices move;
  * a trip made from the receipt alone (no list) moves too. A list trip keeps the day it was finished.
  */

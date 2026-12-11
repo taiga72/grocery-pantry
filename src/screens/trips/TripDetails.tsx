@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BottomSheet } from '../../components/BottomSheet';
 import { useSnackbar } from '../../components/Snackbar';
 import { SubScreenBar } from '../../components/SubScreenBar';
 import { useReadyHousehold } from '../../data/HouseholdContext';
-import { changeTripDate, useTrip } from '../../data/history';
+import { changeTripDate, deleteTrip, useTrip } from '../../data/history';
 import { localDay } from '../../data/receipts';
 import type { ReceiptLine } from '../../data/types';
 import { peso, pesoExact, shortDate } from '../../lib/format';
@@ -16,6 +17,8 @@ export function TripDetails() {
   const snack = useSnackbar();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const navigate = useNavigate();
 
   if (state.status !== 'ready' || !state.data) {
     return (
@@ -57,6 +60,20 @@ export function TripDetails() {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteTrip(t.trip.id);
+      navigate('/trips', { replace: true });
+      snack('Trip deleted.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+      setConfirming(false);
     }
   }
 
@@ -102,7 +119,19 @@ export function TripDetails() {
             </div>
           </section>
         ))}
+        <button type="button" className="btn text danger" style={{ alignSelf: 'center', marginTop: 8 }} onClick={() => setConfirming(true)}>Delete trip</button>
       </div>
+      {confirming && (
+        <BottomSheet title="Delete this trip?" onClose={() => setConfirming(false)}>
+          <p className="sheet-note">
+            This removes the trip{t.fromReceipt ? ', its receipt and the prices it recorded' : ''}. Your pantry stock and list stay as they are.
+          </p>
+          <div className="sheet__actions">
+            <button type="button" className="btn text" onClick={() => setConfirming(false)} disabled={busy}>Cancel</button>
+            <button type="button" className="btn filled danger" onClick={() => void remove()} disabled={busy}>{busy ? 'Deleting…' : 'Delete'}</button>
+          </div>
+        </BottomSheet>
+      )}
     </div>
   );
 }
