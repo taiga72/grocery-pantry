@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet';
+import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import {
@@ -25,6 +26,7 @@ export function Budget() {
   const { household, entries, categories, items } = useReadyHousehold();
   const [period, setPeriod] = useState<Period>('month');
   const [limitOpen, setLimitOpen] = useState(false);
+  const [budgetOpen, setBudgetOpen] = useState(false);
   const spending = useSpendingData();
   const range = periodRange(period);
   const month = periodRange('month');
@@ -60,6 +62,7 @@ export function Budget() {
           <button aria-pressed={period === 'week'} onClick={() => setPeriod('week')}>Week</button>
           <button aria-pressed={period === 'month'} onClick={() => setPeriod('month')}>Month</button>
         </div>
+        <button type="button" className="icon-btn" aria-label="Set budget" onClick={() => setBudgetOpen(true)}><Icon name="edit" /></button>
       </header>
       <div className="scroll" style={{ gap: 16 }}>
         <section className="card ring-card" aria-label="Plan">
@@ -67,7 +70,7 @@ export function Budget() {
           <div className="ring-card__center">
             <span className="muted">Planned {period === 'week' ? 'this week' : `in ${month.label}`}</span>
             <b>{peso(plan.planned)}</b>
-            <span className="muted">of {peso(plan.budget)}</span>
+            <button type="button" className="ring-card__budget" onClick={() => setBudgetOpen(true)}>of {peso(plan.budget)} <Icon name="edit" size={14} /></button>
           </div>
           <span className={`pill-tag ${plan.over > 0 ? 'pill-tag--over' : 'pill-tag--ok'}`}>
             {plan.over > 0 ? `${peso(plan.over)} over budget` : `${peso(-plan.over)} left to plan`}
@@ -148,6 +151,7 @@ export function Budget() {
           )}
         </div>
       </div>
+      {budgetOpen && <BudgetSheet onClose={() => setBudgetOpen(false)} />}
       {limitOpen && <SnackLimitSheet current={limitMonthly} onClose={() => setLimitOpen(false)} />}
     </div>
   );
@@ -218,6 +222,55 @@ function SnackCard({ snacks, limit, over, onLimit }: { snacks: SnackSpend; limit
         {limit != null ? 'Change snack limit' : 'Set a snack limit'}
       </button>
     </section>
+  );
+}
+
+function BudgetSheet({ onClose }: { onClose: () => void }) {
+  const { household } = useReadyHousehold();
+  const actions = useActions();
+  const snack = useSnackbar();
+  const [value, setValue] = useState(String(Math.round(Number(household.monthly_budget)) || ''));
+  const supplies0 = Number(household.settings?.household_monthly_estimate ?? 0);
+  const [supplies, setSupplies] = useState(supplies0 ? String(Math.round(supplies0)) : '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return setError('Enter your monthly budget in pesos.');
+    const s = supplies === '' ? 0 : Number(supplies);
+    setBusy(true);
+    try {
+      await actions.updateBudget(Math.round(n), s !== supplies0 ? { household_monthly_estimate: Math.round(s) } : {});
+      onClose();
+      snack(`Budget set to ${peso(Math.round(n))} a month.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <BottomSheet title="Monthly budget" onClose={onClose}>
+      <form onSubmit={(e) => void save(e)} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <p className="sheet-note">Everything you plan to spend in a month, food and household together. The Week view uses a week's share of it.</p>
+        <label className="ofield">
+          <span>Per month (₱)</span>
+          <input data-autofocus inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ''))} placeholder="e.g. 10000" />
+        </label>
+        <label className="ofield">
+          <span>Household supplies estimate (₱ a month)</span>
+          <input inputMode="numeric" value={supplies} onChange={(e) => setSupplies(e.target.value.replace(/[^\d]/g, ''))} placeholder="e.g. 600" />
+        </label>
+        <p className="sheet-note" style={{ marginTop: -6 }}>Counted in the plan for soap, detergent and other supplies that aren't on your lists.</p>
+        {error && <p className="error-text" role="alert">{error}</p>}
+        <div className="sheet__actions">
+          <button type="button" className="btn text" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn filled" disabled={busy}>Save</button>
+        </div>
+      </form>
+    </BottomSheet>
   );
 }
 

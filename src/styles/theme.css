@@ -478,3 +478,8 @@ body { background: var(--canvas); }
 .meal-earlier[open] > summary svg { transform: rotate(90deg); }
 .meal-earlier > summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 12px; }
 .icon-flip { display: inline-flex; transform: scaleX(-1); }
+
+/* Budget: tap "of ₱10,000" to change it */
+.ring-card__budget { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 8px; margin: -4px -8px; border-radius: 999px; font: inherit; color: var(--md-on-surface-variant); cursor: pointer; }
+.ring-card__budget:hover { background: rgba(20,20,22,.05); }
+.ring-card__budget:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }

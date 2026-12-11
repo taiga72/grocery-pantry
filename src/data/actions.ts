@@ -466,6 +466,18 @@ export function useActions() {
       }
     }
 
+    async function updateBudget(monthly: number, settingsPatch: Record<string, unknown> = {}) {
+      const before = household;
+      const next = { ...household, monthly_budget: monthly, settings: { ...household.settings, ...settingsPatch } } as Household;
+      setHousehold((cur) => (cur ? next : cur));
+      try {
+        check(await db().from('households').update({ monthly_budget: monthly, settings: next.settings }).eq('id', hid));
+      } catch (e) {
+        setHousehold((cur) => (cur ? before : cur));
+        throw e;
+      }
+    }
+
     async function addLocation(name: string): Promise<Location> {
       const sort = Math.max(0, ...h.locations.map((l) => l.sort)) + 1;
       const loc = check(await db().from('locations').insert({ household_id: hid, name: name.trim(), sort }).select().single()) as Location;
@@ -485,7 +497,7 @@ export function useActions() {
 
     return {
       setChecked, addEntry, mergeInto, updateEntry, removeEntry, restoreEntry, finishTrip, addCategory, updateCategory, deleteCategory,
-      addItemToList, updateItem, updateItems, restoreItems, addPantryItem, updateNotifications, updateSettings, addLocation, updateLocation,
+      addItemToList, updateItem, updateItems, restoreItems, addPantryItem, updateNotifications, updateSettings, updateBudget, addLocation, updateLocation,
     };
   }, [h, hid, household, me.user_id, setEntries, setItems, setCategories, setLocations, setHousehold]);
 }
