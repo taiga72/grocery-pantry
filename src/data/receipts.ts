@@ -57,6 +57,8 @@ export interface ReceiptDraft {
   lines: ReviewLine[];
   /** Attach to a trip that was already finished by hand (its stock was already added). */
   attachTrip: Trip | null;
+  /** Past receipts only: also add the items to pantry stock (off unless switched on). */
+  pastToPantry?: boolean;
 }
 
 const COUNT_UNITS = new Set([null, '', 'pc', 'pcs', 'piece', 'pieces', 'pack', 'packs', 'bottle', 'bottles', 'can', 'cans']);

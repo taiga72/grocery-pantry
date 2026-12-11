@@ -87,8 +87,9 @@ export function useScanActions() {
       let items: Item[] = [...h.items];
       const lines = draft.lines.map((l) => ({ ...l }));
       const store = draft.store?.trim() || null;
-      // An old receipt: a past trip on its own date. The list and pantry stock are left as they are.
+      // An old receipt: a past trip on its own date. The list is left as it is; stock is added only if switched on.
       const past = !draft.attachTrip && isPastReceipt(draft.purchased_on);
+      const pastStock = past && draft.pastToPantry === true;
       if (past) {
         for (const l of lines) if (l.action.kind === 'list') l.action = { kind: 'item', itemId: l.action.itemId };
       }
@@ -177,7 +178,16 @@ export function useScanActions() {
           if (est != null) patch.est_price = est;
         }
         if (per) prices.push(recordPrice(id, per.price, per.per, 'receipt', store, lineId(i), draft.purchased_on || null));
-        if (past) return; // history only: newer prices and today's stock stay as they are
+        if (past) {
+          // Newer prices stay as they are; stock goes in only if asked.
+          if (pastStock && l.action.kind === 'item') {
+            const boughtAt = new Date(`${draft.purchased_on}T12:00:00`).toISOString();
+            const keep: Partial<Item> = { ...patches.get(id), track_stock: true, ...stockAfter(item, boughtQty(l, item)) };
+            if (!base.last_bought_at || base.last_bought_at < boughtAt) keep.last_bought_at = boughtAt;
+            patches.set(id, keep);
+          }
+          return;
+        }
         if (l.action.kind === 'item' && !alreadyStocked(base)) {
           Object.assign(patch, { track_stock: true, last_bought_at: now, ...stockAfter(item, boughtQty(l, item)) });
         }

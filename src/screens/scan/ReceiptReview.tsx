@@ -57,6 +57,7 @@ export function ReceiptReview() {
   }, [read, draft]);
 
   const past = !!draft && !draft.attachTrip && isPastReceipt(draft.purchased_on);
+  const pastStock = past && draft?.pastToPantry === true;
   const recentTrip = candidate && draft && (read?.tripId || tripMatchesReceipt(candidate, draft.purchased_on)) ? candidate : null;
   // Price changes compare with the latest price, which says nothing about an old receipt.
   const shownHistory = useMemo(() => (past ? null : history), [past, history]);
@@ -167,9 +168,17 @@ export function ReceiptReview() {
         )}
 
         {past && (
-          <p className="card" role="note" style={{ fontSize: 14, lineHeight: 1.4 }}>
-            <b>Past receipt{d.purchased_on ? ` · ${shortDate(d.purchased_on)}` : ''}.</b> It's saved to Past trips on that date, with its prices. Your list and pantry stock stay as they are.
-          </p>
+          <div className="card" role="group" aria-label="Past receipt" style={{ padding: '12px 16px', gap: 4 }}>
+            <p style={{ fontSize: 14, lineHeight: 1.4, margin: 0 }}>
+              <b>Past receipt{d.purchased_on ? ` · ${shortDate(d.purchased_on)}` : ''}.</b> It's saved to Past trips on that date, with its prices. Your list stays as it is.
+            </p>
+            <Switch
+              label="Also add to pantry"
+              supporting={pastStock ? 'Adjust anything you have already used up.' : 'Only prices and spending are saved.'}
+              checked={pastStock}
+              onChange={(on) => setDraft((cur) => cur && { ...cur, pastToPantry: on })}
+            />
+          </div>
         )}
 
         <div className="chips" aria-label="Summary">
@@ -187,7 +196,7 @@ export function ReceiptReview() {
                 <b>{pesoExact(l.line_total)}</b>
               </span>
               <span className="rline__raw">{l.raw_text}</span>
-              <LineTags line={l} items={items} entries={entries} locations={locations} history={shownHistory} past={past} />
+              <LineTags line={l} items={items} entries={entries} locations={locations} history={shownHistory} past={past && !pastStock} />
             </button>
           ))}
         </div>
@@ -197,7 +206,7 @@ export function ReceiptReview() {
       <div className="bottom-actions">
         <button className="btn pill-outline" style={{ minHeight: 48 }} onClick={retake} disabled={saving}>Retake</button>
         <button className="btn filled" style={{ flex: 1, minHeight: 48 }} onClick={() => void save()} disabled={saving}>
-          {saving ? 'Saving…' : past ? 'Save past receipt' : d.attachTrip ? 'Save to trip and pantry' : 'Save to list and pantry'}
+          {saving ? 'Saving…' : past ? (pastStock ? 'Save to past trips and pantry' : 'Save past receipt') : d.attachTrip ? 'Save to trip and pantry' : 'Save to list and pantry'}
         </button>
       </div>
 
