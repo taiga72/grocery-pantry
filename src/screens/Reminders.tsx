@@ -112,14 +112,14 @@ export function Reminders() {
         <h2 className="section-title" style={{ margin: '4px 0 0 8px' }}>Notify me</h2>
         <PhoneNotifications />
         <section className="white-card" style={{ padding: '0 16px' }}>
-          <label className="ofield" style={{ margin: '16px 0 8px' }}><span style={{ background: '#fff' }}>Send at</span>
+          <label className="ofield" style={{ margin: '16px 0 8px' }}><span style={{ background: 'var(--paper)' }}>Send at</span>
             <select value={n.dailySummaryTime} onChange={(e) => void setPref({ dailySummaryTime: e.target.value })}>
               {HOURS.map((h) => <option key={h} value={h}>{formatTime(h)}</option>)}
             </select>
           </label>
           <Switch label="Expiry alerts" supporting={`${n.expiryDaysBefore} day${n.expiryDaysBefore === 1 ? '' : 's'} before the date, and on the day`} checked={n.expiry} onChange={(v) => void setPref({ expiry: v })} />
           {n.expiry && (
-            <label className="ofield" style={{ margin: '4px 0 12px' }}><span style={{ background: '#fff' }}>Default warning</span>
+            <label className="ofield" style={{ margin: '4px 0 12px' }}><span style={{ background: 'var(--paper)' }}>Default warning</span>
               <select value={n.expiryDaysBefore} onChange={(e) => void setPref({ expiryDaysBefore: Number(e.target.value) })}>
                 {[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} day{d === 1 ? '' : 's'} before</option>)}
               </select>
@@ -129,7 +129,7 @@ export function Reminders() {
           <Switch label="Tonight's meal" supporting="What's planned for dinner" checked={n.dailySummary} onChange={(v) => void setPref({ dailySummary: v })} />
           <Switch label="Shopping day nudge" supporting={`On ${WEEKDAYS[n.shoppingWeekday]}s, with how much is on your list`} checked={n.shoppingDay} onChange={(v) => void setPref({ shoppingDay: v })} />
           {n.shoppingDay && (
-            <label className="ofield" style={{ margin: '4px 0 12px' }}><span style={{ background: '#fff' }}>Shopping day</span>
+            <label className="ofield" style={{ margin: '4px 0 12px' }}><span style={{ background: 'var(--paper)' }}>Shopping day</span>
               <select value={n.shoppingWeekday} onChange={(e) => void setPref({ shoppingWeekday: Number(e.target.value) })}>
                 {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
               </select>

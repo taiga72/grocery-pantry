@@ -55,8 +55,8 @@ export function MealIdeas({ dayName, onPlan }: { dayName: string; onPlan: (prese
       )}
       <div className="field-row" style={{ alignItems: 'center' }}>
         <label className="ofield on-surface" style={{ flex: 1 }}>
-          <span>Anything in mind? (optional)</span>
-          <input value={wish} onChange={(e) => setWish(e.target.value)} placeholder="e.g. quick, chicken, no frying" autoComplete="off" />
+          <span>Anything in mind?</span>
+          <input value={wish} onChange={(e) => setWish(e.target.value)} placeholder="Optional: quick, chicken…" autoComplete="off" />
         </label>
         <button type="button" className="btn filled" onClick={() => void ask()} disabled={busy} style={{ minHeight: 48 }}>
           <Icon name="sparkle" size={18} />{busy ? 'Thinking…' : saved ? 'New ideas' : 'Suggest meals'}

@@ -9,6 +9,15 @@
   --lilac: #CDBDFF;          /* low stock */
   --lime: #D7F36B;           /* progress, ideas */
   --canvas: #F3F3F1;
+  /* Roles that flip in dark mode: --ink is text and selection, --paper is cards and sheets,
+     --slab is the always-dark surface (menu, dark cards), --ink-fixed stays black on light chips. */
+  --on-ink: #FFFFFF;
+  --paper: #FFFFFF;
+  --paper-soft: rgba(255, 255, 255, 0.6);
+  --slab: #141416;
+  --ink-fixed: #141416;
+  --glow-1: #FBE3D6;
+  --glow-2: #ECE6FA;
 
   --md-primary: #141416;
   --md-primary-hover: #000000;
@@ -57,4 +66,46 @@
   --app-max-width: 480px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
+}
+
+/* Dark mode: set on <html data-theme="dark"> from Settings › Appearance (System follows the phone). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #F2F2EE;
+  --on-ink: #141416;
+  --paper: #1C1C1F;
+  --paper-soft: rgba(255, 255, 255, 0.04);
+  --slab: #2A2A2F;
+  --canvas: #0E0E10;
+  --glow-1: #2B1912;
+  --glow-2: #1A1626;
+  --accent-soft: #3A2219;
+
+  --md-primary: #F2F2EE;
+  --md-primary-hover: #FFFFFF;
+  --md-on-primary: #141416;
+  --md-primary-container: #3A2219;
+  --md-on-primary-container: #FFD5C6;
+  --md-on-primary-container-variant: #FFC2AD;
+  --md-surface: #0E0E10;
+  --md-surface-container-lowest: #1C1C1F;
+  --md-surface-container-low: #1C1C1F;
+  --md-surface-container: #26262A;
+  --md-surface-container-high: #232327;
+  --md-on-surface: #F2F2EE;
+  --md-on-surface-variant: #A1A1A6;
+  --md-on-surface-disabled: #5E5E63;
+  --md-outline: #3E3E44;
+  --md-outline-variant: #2E2E33;
+  --md-error-container: #4A1A17;
+  --md-on-error-container: #FFD9D5;
+  --md-warning-container: #3D2E0D;
+  --md-on-warning-container: #FFE3A6;
+  --md-success-container: #26300E;
+  --md-on-success-container: #E3F7A8;
+  --md-secondary-container: #26262A;
+  --md-on-secondary-container: #F2F2EE;
+  --md-inverse-surface: #F2F2EE;
+  --md-inverse-on-surface: #141416;
+  --shadow-snackbar: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
