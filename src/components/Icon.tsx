@@ -14,6 +14,12 @@ const PATHS = {
   search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',
   household: 'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10',
   more: 'M12 5.5h.01M12 12h.01M12 18.5h.01',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  clock: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',
+  cart: 'M3 4h2.2l2.4 11h10.6L21 7.5H6.3M9.5 20h.01M17 20h.01',
+  cartCheck: 'M3 4h2.2l2.4 11h10.6L21 7.5H6.3M9.5 20h.01M17 20h.01M10.5 10.5l1.8 1.8 3.4-3.4',
+  minus: 'M5 12h14',
+  calendar: 'M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z',
   logout: 'M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l-5-5 5-5M5 12h11',
 } as const;
 
@@ -28,7 +34,7 @@ export function Icon({ name, size = 22, strokeWidth = 2 }: { name: IconName; siz
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === "more" ? 3 : strokeWidth}
+      strokeWidth={name === "more" ? 3 : name === "cart" || name === "cartCheck" ? 1.8 : strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >

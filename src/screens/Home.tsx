@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { useReadyHousehold } from '../data/HouseholdContext';
+import { expiringSoon, notificationSettings, runningLow, type Expiring } from '../data/pantry';
 import { listEntries, listProgress, plannedMonthly } from '../data/selectors';
 import { greeting, initial, longDate, peso } from '../lib/format';
 
@@ -10,10 +11,9 @@ export function Home() {
   const budget = plannedMonthly(entries, household);
   const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
 
-  // Real expiry and low-stock logic arrives in Phase 3; these counts work from item fields already.
-  const today = new Date().toISOString().slice(0, 10);
-  const expiring = items.filter((i) => i.best_before && i.best_before >= today && daysUntil(i.best_before) <= (i.remind_days_before ?? 2));
-  const low = items.filter((i) => i.min_qty != null && i.stock_qty != null && i.stock_qty < i.min_qty);
+  const n = notificationSettings(household);
+  const expiring = expiringSoon(items, n.expiryDaysBefore);
+  const low = runningLow(items);
   const reminderCount = expiring.length + low.length;
 
   return (
@@ -59,7 +59,7 @@ export function Home() {
           <Link to="/reminders" className="card warning">
             <span style={{ fontSize: 14, fontWeight: 500 }}>Expiring soon</span>
             <span style={{ fontSize: 32, lineHeight: 1 }}>{expiring.length}</span>
-            <span style={{ fontSize: 13 }}>{expiring.length ? names(expiring.map((i) => i.name)) : 'Nothing due'}</span>
+            <span style={{ fontSize: 13 }}>{expiringLine(expiring)}</span>
           </Link>
           <Link to="/reminders" className="card error">
             <span style={{ fontSize: 14, fontWeight: 500 }}>Running low</span>
@@ -98,11 +98,12 @@ export function Home() {
   );
 }
 
-function daysUntil(isoDate: string) {
-  const d = new Date(`${isoDate}T00:00:00`);
-  const t = new Date();
-  t.setHours(0, 0, 0, 0);
-  return Math.round((d.getTime() - t.getTime()) / 86_400_000);
+function expiringLine(xs: Expiring[]) {
+  if (!xs.length) return 'Nothing due';
+  const first = xs[0];
+  if (first.days < 0) return `${first.item.name} is past its date`;
+  if (first.days === 0) return `${first.item.name} is due today`;
+  return names(xs.map((x) => x.item.name));
 }
 
 function names(xs: string[]) {

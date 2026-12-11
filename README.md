@@ -56,7 +56,7 @@ npm run build   # typecheck + production build
 ## Build phases
 1. ✅ Plan, design tokens, app shell, 5-tab navigation, data model, seed data
 2. ✅ Shopping list + Add item (duplicate merge, recurring items, undo)
-3. Pantry, Item details, Reminders
+3. ✅ Pantry, Item details, Reminders
 4. Scanning: barcode, receipt + price tag (Claude vision via serverless function), Receipt review
 5. Meals, Budget, Home overview
 6. PWA install + Web Push notifications

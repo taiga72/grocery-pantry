@@ -5,6 +5,7 @@ import { useHousehold } from './data/HouseholdContext';
 import { supabase } from './lib/supabase';
 import { Budget } from './screens/Budget';
 import { Home } from './screens/Home';
+import { ItemDetails } from './screens/ItemDetails';
 import { HouseholdSetup } from './screens/HouseholdSetup';
 import { Meals } from './screens/Meals';
 import { Pantry } from './screens/Pantry';
@@ -47,6 +48,7 @@ function Gate() {
             <Route path="/" element={<Home />} />
             <Route path="/list" element={<ShoppingList />} />
             <Route path="/pantry" element={<Pantry />} />
+            <Route path="/pantry/item/:id" element={<ItemDetails />} />
             <Route path="/meals" element={<Meals />} />
             <Route path="/budget" element={<Budget />} />
             <Route path="/scan" element={<Scan />} />

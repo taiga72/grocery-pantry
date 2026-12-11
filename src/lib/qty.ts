@@ -36,6 +36,10 @@ function convert(b: Qty, toUnit: string | null): number | null {
   const from = b.unit?.toLowerCase() ?? null;
   const to = toUnit?.toLowerCase() ?? null;
   if (from === to) return b.qty;
+  const count = (u: string | null) => u == null || u === 'pcs' || u === 'pc';
+  if (count(from) && count(to)) return b.qty;
+  if (from === 'dozen' && count(to)) return b.qty * 12;
+  if (count(from) && to === 'dozen') return b.qty / 12;
   if (from === 'g' && to === 'kg') return b.qty / 1000;
   if (from === 'kg' && to === 'g') return b.qty * 1000;
   if (from === 'ml' && to === 'l') return b.qty / 1000;

@@ -19,6 +19,8 @@ describe('addQty', () => {
     expect(addQty({ qty: 1, unit: 'kg' }, { qty: 1, unit: 'kg' })).toEqual({ qty: 2, unit: 'kg' });
     expect(addQty({ qty: 1, unit: 'kg' }, { qty: 500, unit: 'g' })).toEqual({ qty: 1.5, unit: 'kg' });
     expect(addQty({ qty: 2, unit: 'bundles' }, { qty: 1, unit: 'bundle' })).toEqual({ qty: 3, unit: 'bundles' });
+    expect(addQty({ qty: 10, unit: null }, { qty: 2.5, unit: 'dozen' })).toEqual({ qty: 40, unit: null }); // 10 eggs + 2½ dozen
+    expect(addQty({ qty: 3, unit: 'pcs' }, { qty: 2, unit: null })).toEqual({ qty: 5, unit: 'pcs' });
   });
   it('refuses incompatible units', () => {
     expect(addQty({ qty: 2, unit: 'blocks' }, { qty: 1, unit: 'kg' })).toBeNull();

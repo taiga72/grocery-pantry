@@ -37,6 +37,7 @@ export function FinishTripSheet({ list, onClose }: { list: ListKind; onClose: ()
         You checked off {checked.length} item{checked.length === 1 ? '' : 's'} (about {peso(total)}).
         {repeating > 0 && ` ${repeating} repeat every ${list === 'weekly' ? 'week' : '2 weeks'} and go back on the list unchecked.`}
         {checked.length - repeating > 0 && ` ${checked.length - repeating} one-off item${checked.length - repeating === 1 ? '' : 's'} come${checked.length - repeating === 1 ? 's' : ''} off the list.`}
+        {' Everything you bought is added to the pantry count.'}
         {left > 0 && ` ${left} unchecked item${left === 1 ? ' stays' : 's stay'} for next time.`}
       </p>
       {error && <p className="error-text" role="alert">{error}</p>}

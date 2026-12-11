@@ -1,0 +1,104 @@
+import type { Category, Household, Item, ListEntry, ListKind } from './types';
+
+export interface NotificationSettings {
+  expiry: boolean;
+  expiryDaysBefore: number;
+  lowStock: boolean;
+  dailySummary: boolean;
+  dailySummaryTime: string; // "09:00"
+  shoppingDay: boolean;
+  shoppingWeekday: number; // 0 = Sunday … 6 = Saturday
+}
+
+export const DEFAULT_NOTIFICATIONS: NotificationSettings = {
+  expiry: true,
+  expiryDaysBefore: 2,
+  lowStock: true,
+  dailySummary: true,
+  dailySummaryTime: '09:00',
+  shoppingDay: false,
+  shoppingWeekday: 6,
+};
+
+export function notificationSettings(h: Household): NotificationSettings {
+  return { ...DEFAULT_NOTIFICATIONS, ...((h.settings?.notifications as Partial<NotificationSettings>) ?? {}) };
+}
+
+/** Local-midnight day difference: 0 = today, 1 = tomorrow, -1 = yesterday. */
+export function daysUntil(isoDate: string, today = new Date()): number {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const target = new Date(y, m - 1, d);
+  const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((target.getTime() - t.getTime()) / 86_400_000);
+}
+
+export function todayIso(today = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${today.getFullYear()}-${p(today.getMonth() + 1)}-${p(today.getDate())}`;
+}
+
+/** Items that live in the pantry: tracked, or with a stock count. */
+export function inPantry(i: Item): boolean {
+  return !i.archived && !!i.location_id && (i.track_stock || i.stock_qty != null);
+}
+
+/** The minimum below which an item counts as low (notify-only items default to "out"). */
+export function effectiveMin(i: Item): number | null {
+  if (i.min_qty != null) return i.min_qty;
+  return i.notify_low || i.auto_add_when_low ? 1 : null;
+}
+
+export function isLow(i: Item): boolean {
+  if (!inPantry(i) || i.stock_qty == null) return false;
+  if (i.stock_qty <= 0) return true;
+  const min = effectiveMin(i);
+  return min != null && i.stock_qty < min;
+}
+
+export interface Expiring {
+  item: Item;
+  days: number;
+}
+
+export function expiringSoon(items: Item[], defaultDaysBefore: number, today = new Date()): Expiring[] {
+  return items
+    .filter((i) => inPantry(i) && i.best_before && (i.stock_qty == null || i.stock_qty > 0))
+    .map((item) => ({ item, days: daysUntil(item.best_before!, today) }))
+    .filter(({ item, days }) => days <= (item.remind_days_before ?? defaultDaysBefore))
+    .sort((a, b) => a.days - b.days);
+}
+
+export function runningLow(items: Item[]): Item[] {
+  return items.filter(isLow).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** An unchecked list entry for this item, if it's already waiting to be bought. */
+export function pendingEntry(entries: ListEntry[], itemId: string): ListEntry | undefined {
+  return entries.find((e) => e.item_id === itemId && !e.checked_at);
+}
+
+export function listFor(i: Item): ListKind {
+  return i.repeat_list ?? 'weekly';
+}
+
+/** Stepper increment that suits the unit. */
+export function stockStep(unit: string | null): number {
+  const u = unit?.toLowerCase();
+  if (u === 'g' || u === 'ml') return 100;
+  if (u === 'kg' || u === 'l') return 0.5;
+  return 1;
+}
+
+export function kindLabel(i: Item, categories: Category[]): 'Food' | 'Household' {
+  return categories.find((c) => c.id === i.category_id)?.kind === 'household' ? 'Household' : 'Food';
+}
+
+/** "Today", "Tomorrow", "Expired", or "Sat 12". */
+export function dueLabel(isoDate: string, days: number): string {
+  if (days < 0) return 'Expired';
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return `${date.toLocaleDateString('en-US', { weekday: 'short' })} ${d}`;
+}

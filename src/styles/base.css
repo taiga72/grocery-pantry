@@ -152,3 +152,5 @@ a.card:hover { color: inherit; filter: brightness(0.98); }
 .vh-until-focus:not(:focus-visible) {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; margin: 0;
 }
+/* Cards inside a scrolling column must not be squashed by flexbox. */
+.scroll > * { flex-shrink: 0; }
