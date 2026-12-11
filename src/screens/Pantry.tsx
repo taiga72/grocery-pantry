@@ -298,7 +298,7 @@ function HouseholdSpendingCard({ budget, planned }: { budget: number; planned: n
           Shows here once you <Link to="/scan?mode=receipt">scan receipts</Link>
         </span>
       )}
-      <span className="muted" style={{ fontSize: 14 }}>Part of your {peso(budget)} monthly budget · about {peso(planned)} planned</span>
+      <span className="muted" style={{ fontSize: 14 }}>Part of your {peso(budget)} monthly limit · about {peso(planned)} planned</span>
     </section>
   );
 }

@@ -14,7 +14,7 @@ import { Scan } from './screens/Scan';
 import { ReceiptReview } from './screens/scan/ReceiptReview';
 import { TripDetails } from './screens/trips/TripDetails';
 import { Trips } from './screens/trips/Trips';
-import { Settings } from './screens/Settings';
+import { CategorySettings, Settings } from './screens/Settings';
 import { SetupNeeded } from './screens/SetupNeeded';
 import { ShoppingList } from './screens/ShoppingList';
 import { SignIn } from './screens/SignIn';
@@ -60,6 +60,7 @@ function Gate() {
             <Route path="/trips/:id" element={<TripDetails />} />
             <Route path="/reminders" element={<Reminders />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/categories" element={<CategorySettings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <BottomNav />

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { periodRange, previousMonth, snackSpend, useSpendingData } from '../data/budget';
+import { linesIn, periodRange, previousMonth, snackSpend, useSpendingData } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { dayKey, ingredientState, mealOn, readinessLine } from '../data/meals';
 import { expiringSoon, notificationSettings, runningLow, type Expiring } from '../data/pantry';
@@ -18,6 +18,8 @@ export function Home() {
   const lastSnacks = spending.data && !thisSnacks?.total ? snackSpend(spending.data.receipts, spending.data.lines, previousMonth()) : null;
   const week = listProgress(listEntries(entries, 'weekly'));
   const budget = plannedMonthly(entries, household);
+  const monthSpent = spending.data ? Math.round(linesIn(spending.data, periodRange('month')).receipts.reduce((s, r) => s + Number(r.total ?? 0), 0)) : null;
+  const limit = budget.budget;
   const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
 
   const n = notificationSettings(household);
@@ -94,12 +96,14 @@ export function Home() {
 
         <Link to="/budget" className="card dark">
           <span className="open-arrow" aria-hidden="true"><Icon name="arrow" size={20} /></span>
-          <span className="muted" style={{ fontSize: 13 }}>{monthName} budget · food + household</span>
-          <span className="money">{peso(budget.planned)} <small>planned of {peso(budget.budget)}</small></span>
+          <span className="muted" style={{ fontSize: 13 }}>Spent in {monthName} · food + household</span>
+          <span className="money">{monthSpent == null ? '…' : peso(monthSpent)} <small>of {peso(limit)} limit</small></span>
           <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className={`pill-tag ${budget.over > 0 ? 'pill-tag--over' : 'pill-tag--ok'}`}>
-              {budget.over > 0 ? `${peso(budget.over)} over` : `${peso(-budget.over)} left`}
-            </span>
+            {monthSpent != null && (
+              <span className={`pill-tag ${monthSpent > limit ? 'pill-tag--over' : 'pill-tag--ok'}`}>
+                {monthSpent > limit ? `${peso(monthSpent - limit)} over` : `${peso(limit - monthSpent)} left`}
+              </span>
+            )}
             {thisSnacks && thisSnacks.total > 0 ? (
               <span className="muted" style={{ fontSize: 13 }}>Snacks {peso(thisSnacks.total)} so far</span>
             ) : lastSnacks && lastSnacks.total > 0 ? (
