@@ -127,3 +127,14 @@ describe('old receipts', () => {
     expect(d.lines[0].barcode).toBe('4000007336368');
   });
 });
+
+describe('receipt dates', () => {
+  it('flags dates in the future or months ago', async () => {
+    const { dateWarning } = await import('./receipts');
+    const now = new Date('2026-12-11T12:00:00');
+    expect(dateWarning('2024-12-03', now)).toMatch(/months ago/);
+    expect(dateWarning('2026-12-20', now)).toMatch(/future/);
+    expect(dateWarning('2026-11-25', now)).toBeNull();
+    expect(dateWarning(null, now)).toBeNull();
+  });
+});

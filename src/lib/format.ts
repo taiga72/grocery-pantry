@@ -53,8 +53,8 @@ export function pesoExact(amount: number | null | undefined): string {
   return `${amount < 0 ? '−' : ''}₱${text}`;
 }
 
-/** "Nov 27" from 2026-11-27 (no timezone shift). */
-export function shortDate(iso: string): string {
+/** "Nov 27" from 2026-11-27 (no timezone shift); the year is added when it isn't this year. */
+export function shortDate(iso: string, now = new Date()): string {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(y !== now.getFullYear() ? { year: 'numeric' } : {}) });
 }

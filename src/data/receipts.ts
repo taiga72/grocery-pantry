@@ -105,6 +105,15 @@ export function isPastReceipt(purchasedOn: string | null | undefined, now = new 
   return dayNumber(localDay(now)) - dayNumber(purchasedOn) > 1;
 }
 
+/** Something to double-check about the date the receipt was read with, or null. */
+export function dateWarning(purchasedOn: string | null | undefined, now = new Date()): string | null {
+  if (!purchasedOn || !/^\d{4}-\d{2}-\d{2}$/.test(purchasedOn)) return null;
+  const age = dayNumber(localDay(now)) - dayNumber(purchasedOn);
+  if (age < 0) return 'The date read from the receipt is in the future. Check the receipt date above.';
+  if (age > 120) return 'The date read from the receipt is months ago. Check the receipt date above if that looks wrong.';
+  return null;
+}
+
 /** A finished trip a receipt can be attached to: same day (or a day apart, for shops around midnight). */
 export function tripMatchesReceipt(trip: Trip, purchasedOn: string | null | undefined): boolean {
   if (!trip.completed_at) return false;

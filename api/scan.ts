@@ -42,7 +42,7 @@ export const ReceiptLineSchema = z.object({
 export const ReceiptSchema = z.object({
   store: z.string().nullable().describe('Store name, e.g. "The Marketplace", "S&R"'),
   branch: z.string().nullable().describe('Branch or mall, e.g. "Robinsons Galleria Cebu"'),
-  purchased_on: z.string().nullable().describe('Purchase date as YYYY-MM-DD'),
+  purchased_on: z.string().nullable().describe('Purchase date as YYYY-MM-DD, only from a date printed on the receipt; null if none is readable'),
   total: z.number().nullable().describe('Amount due / total as printed'),
   lines: z.array(ReceiptLineSchema),
   notes: z.string().nullable().describe('Anything the person should double-check (blurry lines, cut-off receipt), else null'),
@@ -73,6 +73,8 @@ Receipt conventions:
 - Ignore subtotal, VAT, VATable sales, tendered cash, change, points, card numbers and other non-product lines.
 - Some receipts print the product barcode on each line (e.g. "CHEEZY RED HOT CHEES 65.00 V 04000007336368"): copy those digits into barcode.
 - Keep discounts as their own lines with kind "discount" and a negative line_total.
+- purchased_on: use only a date printed as a date (e.g. "12/03/26 14:22"). Never work it out from MIN, serial, permit, TIN or
+  transaction numbers. Philippine receipts usually print MM/DD/YY. If no date is readable, use null and say so in notes.
 - Copy amounts exactly as printed. If a number is unreadable, give your best reading and mention it in notes.
 
 Matching: you are given the household's item list. Set matched_item to the exact list name when the product is clearly that item

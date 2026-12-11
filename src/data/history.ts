@@ -56,11 +56,11 @@ export async function loadTrips(sinceIso: string, onlyTrip?: string): Promise<Tr
 
 type Load<T> = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; data: T };
 
-export function useTrips(days = 180) {
+export function useTrips(days: number | null = null) {
   const [state, setState] = useState<Load<TripView[]>>({ status: 'loading' });
   const reload = useCallback(async () => {
     try {
-      const since = new Date(Date.now() - days * 86400_000).toISOString();
+      const since = days == null ? '1970-01-01T00:00:00Z' : new Date(Date.now() - days * 86400_000).toISOString();
       setState({ status: 'ready', data: await loadTrips(since) });
     } catch (e) {
       setState({ status: 'error', error: (e as Error).message });
@@ -72,6 +72,7 @@ export function useTrips(days = 180) {
 
 export function useTrip(id: string) {
   const [state, setState] = useState<Load<TripView | null>>({ status: 'loading' });
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     let live = true;
     loadTrips('', id)
@@ -80,8 +81,25 @@ export function useTrip(id: string) {
     return () => {
       live = false;
     };
-  }, [id]);
-  return state;
+  }, [id, version]);
+  return { ...state, reload: () => setVersion((v) => v + 1) };
+}
+
+/**
+ * Fixes a trip's date when a receipt was read with the wrong one. The receipt and its prices move;
+ * a trip made from the receipt alone (no list) moves too. A list trip keeps the day it was finished.
+ */
+export async function changeTripDate(t: TripView, day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Pick a date.');
+  if (t.receipt) {
+    check(await db().from('receipts').update({ purchased_on: day }).eq('id', t.receipt.id));
+    const lineIds = t.lines.map((l) => l.id);
+    if (lineIds.length) check(await db().from('price_history').update({ observed_on: day }).in('receipt_line_id', lineIds));
+  }
+  if (!t.trip.list) {
+    const at = new Date(`${day}T12:00:00`).toISOString();
+    check(await db().from('trips').update({ started_at: at, completed_at: at }).eq('id', t.trip.id));
+  }
 }
 
 /** Household (cleaning, bathroom, personal care) spending this month, from scanned receipts. */

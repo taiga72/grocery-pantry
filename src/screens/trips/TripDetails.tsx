@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useSnackbar } from '../../components/Snackbar';
 import { SubScreenBar } from '../../components/SubScreenBar';
 import { useReadyHousehold } from '../../data/HouseholdContext';
-import { useTrip } from '../../data/history';
+import { changeTripDate, useTrip } from '../../data/history';
+import { localDay } from '../../data/receipts';
 import type { ReceiptLine } from '../../data/types';
 import { peso, pesoExact, shortDate } from '../../lib/format';
 import { tripDate, tripSub } from './Trips';
@@ -10,6 +13,9 @@ export function TripDetails() {
   const { id = '' } = useParams();
   const { categories } = useReadyHousehold();
   const state = useTrip(id);
+  const snack = useSnackbar();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (state.status !== 'ready' || !state.data) {
     return (
@@ -39,6 +45,21 @@ export function TripDetails() {
     const ib = categories.findIndex((c) => c.name === b[0]);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
+  async function setDay(day: string) {
+    if (!day || day === r?.purchased_on) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await changeTripDate(t, day);
+      snack(`Date changed to ${shortDate(day)}.`);
+      state.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const meta = [r?.store ?? t.trip.store, r?.branch, r?.purchased_on ? shortDate(r.purchased_on) : tripDate(t.trip.completed_at!)].filter(Boolean).join(' · ');
 
   return (
@@ -49,6 +70,13 @@ export function TripDetails() {
           <span className="meta">{meta}</span>
           <span className="amount">{t.fromReceipt ? pesoExact(total) : peso(total)}</span>
           <span className="meta">{tripSub(t)}</span>
+          {t.fromReceipt && r && (
+            <label className="date-fix">
+              <span>Receipt date</span>
+              <input type="date" value={r.purchased_on ?? ''} disabled={busy} max={localDay(new Date())} onChange={(e) => void setDay(e.target.value)} />
+            </label>
+          )}
+          {error && <p className="error-text" role="alert">{error}</p>}
         </section>
         {!t.fromReceipt && (
           <section className="card">

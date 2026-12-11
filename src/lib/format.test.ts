@@ -33,3 +33,12 @@ describe('initial', () => {
     expect(initial('(lakatan) bananas')).toBe('L');
   });
 });
+
+describe('shortDate year', () => {
+  it('adds the year only for another year', async () => {
+    const { shortDate } = await import('./format');
+    const now = new Date('2026-12-11T12:00:00');
+    expect(shortDate('2026-12-03', now)).toBe('Dec 3');
+    expect(shortDate('2024-12-03', now)).toBe('Dec 3, 2024');
+  });
+});

@@ -4,7 +4,7 @@ import { SubScreenBar } from '../../components/SubScreenBar';
 import { useSnackbar } from '../../components/Snackbar';
 import { Switch } from '../../components/Switch';
 import { useReadyHousehold } from '../../data/HouseholdContext';
-import { buildDraft, defaultAction, isPastReceipt, priceChange, summarize, tripMatchesReceipt, type PricePoint, type ReceiptDraft, type ReviewLine } from '../../data/receipts';
+import { buildDraft, dateWarning, defaultAction, isPastReceipt, localDay, priceChange, summarize, tripMatchesReceipt, type PricePoint, type ReceiptDraft, type ReviewLine } from '../../data/receipts';
 import { useScanActions } from '../../data/scanActions';
 import { LIST_LABELS, type Item, type ListEntry, type Location, type Trip } from '../../data/types';
 import { peso, pesoExact, shortDate } from '../../lib/format';
@@ -21,7 +21,7 @@ export function ReceiptReview() {
   const [read] = useState<ReceiptRead | null>(() => loadReceiptRead());
   const [draft, setDraft] = useState<ReceiptDraft | null>(read?.draft ?? null);
   const [history, setHistory] = useState<PricePoint[]>([]);
-  const [recentTrip, setRecentTrip] = useState<Trip | null>(null);
+  const [candidate, setCandidate] = useState<Trip | null>(null);
   const [editing, setEditing] = useState<ReviewLine | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function ReceiptReview() {
       // Only offer a recent trip when the receipt's date fits it (an old receipt is its own past trip).
       const fits = trip && (read.tripId || tripMatchesReceipt(trip, read.parsed.purchased_on)) ? trip : null;
       setHistory(hist);
-      setRecentTrip(fits);
+      setCandidate(trip);
       const stale = read.draft?.attachTrip && !read.tripId && read.draft.attachTrip.id !== fits?.id;
       if (!read.draft || stale) setDraft(buildDraft(read.parsed, items, entries, fits));
     })();
@@ -57,6 +57,7 @@ export function ReceiptReview() {
   }, [read, draft]);
 
   const past = !!draft && !draft.attachTrip && isPastReceipt(draft.purchased_on);
+  const recentTrip = candidate && draft && (read?.tripId || tripMatchesReceipt(candidate, draft.purchased_on)) ? candidate : null;
   // Price changes compare with the latest price, which says nothing about an old receipt.
   const shownHistory = useMemo(() => (past ? null : history), [past, history]);
   const summary = useMemo(() => (draft ? summarize(draft, items, shownHistory ?? []) : null), [draft, items, shownHistory]);
@@ -78,19 +79,32 @@ export function ReceiptReview() {
   const household = tagSum(new Set(['Household', 'Personal care']));
   const off = d.total != null && Math.abs(summary.linesTotal - d.total) > 1;
 
+  /** Re-decide list check-offs after the trip or the date changes. */
+  function retarget(cur: ReceiptDraft, attachTrip: Trip | null, purchasedOn: string | null): ReceiptDraft {
+    const noList = attachTrip != null || isPastReceipt(purchasedOn);
+    return {
+      ...cur,
+      attachTrip,
+      purchased_on: purchasedOn,
+      lines: cur.lines.map((l) => {
+        if (l.action.kind !== 'list' && l.action.kind !== 'item') return l;
+        const name = items.find((i) => i.id === (l.action as { itemId: string }).itemId)?.name ?? null;
+        return { ...l, action: defaultAction({ kind: l.kind, matched_item: name }, items, entries, noList) };
+      }),
+    };
+  }
+
   function setAttach(on: boolean) {
-    const trip = on ? recentTrip : null;
-    setDraft((cur) =>
-      cur && {
-        ...cur,
-        attachTrip: trip,
-        lines: cur.lines.map((l) => {
-          if (l.action.kind !== 'list' && l.action.kind !== 'item') return l;
-          const name = items.find((i) => i.id === (l.action as { itemId: string }).itemId)?.name ?? null;
-          return { ...l, action: defaultAction({ kind: l.kind, matched_item: name }, items, entries, on) };
-        }),
-      },
-    );
+    setDraft((cur) => cur && retarget(cur, on ? recentTrip : null, cur.purchased_on));
+  }
+
+  function setDay(day: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+    setDraft((cur) => {
+      if (!cur) return cur;
+      const keep = cur.attachTrip && (read?.tripId || tripMatchesReceipt(cur.attachTrip, day)) ? cur.attachTrip : null;
+      return retarget(cur, keep, day);
+    });
   }
 
   async function save() {
@@ -124,7 +138,15 @@ export function ReceiptReview() {
           {meta && <span className="meta">{meta}</span>}
           <span className="amount">{pesoExact(total)}</span>
           <span className="meta">{summary.itemCount} items read · tap a line to fix it</span>
+          <label className="date-fix">
+            <span>Receipt date</span>
+            <input type="date" value={d.purchased_on ?? ''} max={localDay(new Date())} onChange={(e) => setDay(e.target.value)} />
+          </label>
         </section>
+
+        {dateWarning(d.purchased_on) && (
+          <p className="card warning" role="note" style={{ fontSize: 14, lineHeight: 1.4 }}>{dateWarning(d.purchased_on)}</p>
+        )}
 
         {(d.notes || off) && (
           <p className="card warning" role="note" style={{ fontSize: 14, lineHeight: 1.4 }}>

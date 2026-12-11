@@ -4,8 +4,9 @@ import { useTrips, type TripView } from '../../data/history';
 import { LIST_LABELS } from '../../data/types';
 import { peso } from '../../lib/format';
 
-export function tripDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+export function tripDate(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
 }
 
 export function tripSub(t: TripView) {
@@ -31,7 +32,7 @@ export function Trips() {
         {trips.status === 'ready' &&
           (trips.data.length ? (
             <>
-              <p className="muted" style={{ fontSize: 14, padding: '0 4px' }}>The last 6 months. Scan a receipt to get real prices on a trip.</p>
+              <p className="muted" style={{ fontSize: 14, padding: '0 4px' }}>Newest first. Scan a receipt to get real prices on a trip.</p>
               <div className="white-card">
                 {trips.data.map((t) => (
                   <Link key={t.trip.id} to={`/trips/${t.trip.id}`} className="trip-card">
