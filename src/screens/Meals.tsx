@@ -6,7 +6,8 @@ import { useSnackbar } from '../components/Snackbar';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { addDays, dayKey, dayLabel, ingredientState, mealOn, readinessLine, useMealActions, weekDays } from '../data/meals';
 import type { Meal } from '../data/types';
-import { MealSheet } from './meals/MealSheet';
+import { MealIdeas } from './meals/MealIdeas';
+import { MealSheet, type MealPreset } from './meals/MealSheet';
 
 export function Meals() {
   const { meals, items, entries } = useReadyHousehold();
@@ -16,7 +17,8 @@ export function Meals() {
   const today = dayKey(new Date());
   const selected = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day')! : today;
   const days = weekDays(selected);
-  const [editing, setEditing] = useState<{ day: string; meal?: Meal } | null>(null);
+  const [editing, setEditing] = useState<{ day: string; meal?: Meal; preset?: MealPreset } | null>(null);
+  const [showSteps, setShowSteps] = useState(false);
   const [swapping, setSwapping] = useState<Meal | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -31,7 +33,10 @@ export function Meals() {
     [days, selected, meals, today],
   );
 
-  const select = (day: string) => setParams(day === today ? {} : { day }, { replace: true });
+  const select = (day: string) => {
+    setShowSteps(false);
+    setParams(day === today ? {} : { day }, { replace: true });
+  };
 
   async function run(fn: () => Promise<string | null>) {
     setBusy(true);
@@ -82,7 +87,15 @@ export function Meals() {
             <span className="meal-card__eyebrow">{heading} · {dayLabel(selected, { weekday: 'short', day: 'numeric' })}{meal.status === 'done' ? ' · Cooked' : ''}</span>
             <h2 className="meal-card__title">{meal.title}</h2>
             {(meal.servings || meal.notes) && (
-              <span className="meal-card__sub">{[meal.servings ? `Makes ${meal.servings} servings` : null, meal.notes].filter(Boolean).join(' · ')}</span>
+              <span className="meal-card__sub">{[meal.servings ? `Makes ${meal.servings} servings` : null, noteLines(meal.notes)[0]].filter(Boolean).join(' · ')}</span>
+            )}
+            {noteLines(meal.notes).length > 1 && (
+              <>
+                <button type="button" className="btn text meal-card__steps-btn" aria-expanded={showSteps} onClick={() => setShowSteps((v) => !v)}>
+                  {showSteps ? 'Hide steps' : 'How to cook'}
+                </button>
+                {showSteps && <div className="meal-card__steps">{noteLines(meal.notes).slice(1).map((l, i) => <p key={i}>{l}</p>)}</div>}
+              </>
             )}
             {meal.ingredients.length > 0 && (
               <div className="chips" aria-label="Ingredients">
@@ -121,6 +134,9 @@ export function Meals() {
           </section>
         )}
 
+        <MealIdeas dayName={selected === today ? 'tonight' : selected === addDays(today, 1) ? 'tomorrow' : dayLabel(selected, { weekday: 'long' })}
+          onPlan={(preset) => setEditing({ day: selected, meal, preset })} />
+
         <h2 className="section-title">This week</h2>
         <div className="white-card">
           {rest.map(({ day, meal: m }) => (
@@ -135,7 +151,7 @@ export function Meals() {
         </div>
       </div>
 
-      {editing && <MealSheet day={editing.day} meal={editing.meal} onClose={() => setEditing(null)} />}
+      {editing && <MealSheet day={editing.day} meal={editing.meal} preset={editing.preset} onClose={() => setEditing(null)} />}
       {swapping && (
         <BottomSheet title="Swap with another day" onClose={() => setSwapping(null)}>
           <p className="sheet-note">{swapping.title} moves to the day you pick; that day's meal moves to {dayLabel(swapping.date, { weekday: 'long' })}.</p>
@@ -161,4 +177,8 @@ export function Meals() {
       )}
     </div>
   );
+}
+
+function noteLines(notes: string | null): string[] {
+  return (notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
 }

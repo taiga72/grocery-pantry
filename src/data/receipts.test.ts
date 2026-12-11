@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ParsedReceipt } from '../lib/scanApi';
-import { boughtQty, buildDraft, findItem, isPastReceipt, linePerUnit, tripMatchesReceipt, newEstimate, priceChange, referencePrice, stockAfter, summarize } from './receipts';
-import type { Item, ListEntry, Trip } from './types';
+import { boughtQty, buildDraft, findItem, isPastReceipt, linePerUnit, matchSavedLine, placeForNew, spendingTag, tripMatchesReceipt, newEstimate, priceChange, referencePrice, stockAfter, summarize } from './receipts';
+import type { Category, Item, ListEntry, Location, Trip } from './types';
 
 const item = (p: Partial<Item>): Item => ({
   id: p.name ?? 'x', household_id: 'h', name: 'x', category_id: null, location_id: 'fridge', section: null,
@@ -39,10 +39,15 @@ const shopDay = new Date('2026-11-27T15:00:00');
 
 describe('buildDraft', () => {
   const draft = buildDraft(parsed, items, entries, null, shopDay);
-  it('checks off list items, stocks pantry items, tags the rest', () => {
-    expect(draft.lines.map((l) => l.action.kind)).toEqual(['list', 'list', 'item', 'tag', 'tag', 'tag', 'tag']);
-    expect(draft.lines[3].action).toEqual({ kind: 'tag', tag: 'Snack' });
+  it('checks off list items, stocks pantry items, puts new products in the pantry', () => {
+    expect(draft.lines.map((l) => l.action.kind)).toEqual(['list', 'list', 'item', 'new', 'new', 'new', 'tag']);
     expect(draft.lines[6].action).toEqual({ kind: 'tag', tag: 'Discount' });
+  });
+  it('keeps the snack tag for spending on new pantry items', () => {
+    expect(spendingTag(draft.lines[3])).toBe('Snack');
+    expect(spendingTag(draft.lines[5])).toBe('Processed meat');
+    expect(spendingTag(draft.lines[0])).toBeNull();
+    expect(spendingTag({ ...draft.lines[3], action: { kind: 'skip' } })).toBeNull();
   });
   it('matches pantry items only, once the trip was already finished by hand', () => {
     const d = buildDraft(parsed, items, entries, { id: 't', household_id: 'h', list: 'weekly', store: null, started_at: '', completed_at: '', total: 0 });
@@ -136,5 +141,36 @@ describe('receipt dates', () => {
     expect(dateWarning('2026-12-20', now)).toMatch(/future/);
     expect(dateWarning('2026-11-25', now)).toBeNull();
     expect(dateWarning(null, now)).toBeNull();
+  });
+});
+
+describe('placeForNew', () => {
+  const loc = (name: string, kind: 'food' | 'household'): Location => ({ id: name, household_id: 'h', name, kind, sort: 0, archived: false } as Location);
+  const cat = (name: string, kind: 'food' | 'household'): Category => ({ id: name, household_id: 'h', name, short_name: name, kind, color: 'blue', sort: 0, archived: false } as Category);
+  const locations = [loc('Fridge', 'food'), loc('Freezer', 'food'), loc('Cupboard', 'food'), loc('Counter', 'food'), loc('Household', 'household')];
+  const categories = [cat('Protein', 'food'), cat('Staples', 'food'), cat('Milk', 'food'), cat('Household', 'household')];
+  it('uses where the reader says it is kept', () => {
+    expect(placeForNew({ storage: 'fridge', food_group: 'Dairy', tag: null, weight_kg: null }, categories, locations)).toEqual({ location_id: 'Fridge', category_id: 'Milk' });
+    expect(placeForNew({ storage: 'cupboard', food_group: 'Condiments', tag: 'Other', weight_kg: null }, categories, locations)).toEqual({ location_id: 'Cupboard', category_id: 'Staples' });
+  });
+  it('puts household things in Household', () => {
+    expect(placeForNew({ storage: null, food_group: null, tag: 'Household', weight_kg: null }, categories, locations)).toEqual({ location_id: 'Household', category_id: 'Household' });
+  });
+  it('falls back to the cupboard, or the fridge for weighed food', () => {
+    expect(placeForNew({ storage: null, food_group: null, tag: 'Snack', weight_kg: null }, categories, locations)).toEqual({ location_id: 'Cupboard', category_id: null });
+    expect(placeForNew({ storage: null, food_group: null, tag: null, weight_kg: 1.1 }, categories, locations).location_id).toBe('Fridge');
+  });
+});
+
+describe('matchSavedLine', () => {
+  const its = [item({ name: 'Jasmine rice' }), item({ name: 'Rice' }), item({ name: 'Eggs' }), item({ name: 'Cheese' }), item({ name: 'Chicken breast fillet' })];
+  it('finds the item a receipt name is', () => {
+    expect(matchSavedLine('Hearty jasmine rice', its)?.name).toBe('Jasmine rice');
+    expect(matchSavedLine('Robinsons large eggs 12s', its)?.name).toBe('Eggs');
+    expect(matchSavedLine('Chicken breast fillet', its)?.name).toBe('Chicken breast fillet');
+  });
+  it('does not guess from look-alike words', () => {
+    expect(matchSavedLine('Cheezy Red Hot', its)).toBeNull();
+    expect(matchSavedLine('Kimnori seaweed BBQ', its)).toBeNull();
   });
 });

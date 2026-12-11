@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BottomSheet } from '../../components/BottomSheet';
+import { Icon } from '../../components/Icon';
 import { useSnackbar } from '../../components/Snackbar';
 import { SubScreenBar } from '../../components/SubScreenBar';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { changeTripDate, deleteTrip, useTrip } from '../../data/history';
-import { localDay } from '../../data/receipts';
+import { localDay, matchSavedLine, placeForNew } from '../../data/receipts';
+import { useScanActions } from '../../data/scanActions';
 import type { ReceiptLine } from '../../data/types';
 import { peso, pesoExact, shortDate } from '../../lib/format';
 import { tripDate, tripSub } from './Trips';
@@ -18,7 +20,9 @@ export function TripDetails() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [adding, setAdding] = useState(false);
   const navigate = useNavigate();
+  const unlinked = useMemo(() => (state.status === 'ready' && state.data?.fromReceipt ? notInPantry(state.data.lines) : []), [state]);
 
   if (state.status !== 'ready' || !state.data) {
     return (
@@ -103,6 +107,14 @@ export function TripDetails() {
             <Link className="btn tonal" to={`/scan?mode=receipt&trip=${t.trip.id}`} style={{ alignSelf: 'flex-start' }}>Scan receipt</Link>
           </section>
         )}
+        {unlinked.length > 0 && (
+          <section className="card" aria-label="Not in your pantry">
+            <span style={{ fontSize: 14, lineHeight: 1.4 }}>
+              {unlinked.length === 1 ? '1 item' : `${unlinked.length} items`} from this receipt {unlinked.length === 1 ? "isn't" : "aren't"} in your pantry. They were saved for spending only.
+            </span>
+            <button type="button" className="btn tonal" style={{ alignSelf: 'flex-start' }} onClick={() => setAdding(true)}><Icon name="pantry" size={18} />Add to pantry</button>
+          </section>
+        )}
         {sorted.map(([name, lines]) => (
           <section key={name} aria-label={name} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <h2 className="section-title">{name} · {peso(Math.round(lines.reduce((s, l) => s + Number(l.line_total ?? 0), 0)))}</h2>
@@ -121,6 +133,10 @@ export function TripDetails() {
         ))}
         <button type="button" className="btn text danger" style={{ alignSelf: 'center', marginTop: 8 }} onClick={() => setConfirming(true)}>Delete trip</button>
       </div>
+      {adding && t.receipt && (
+        <AddToPantrySheet lines={unlinked} purchasedOn={t.receipt.purchased_on} store={t.receipt.store} onClose={() => setAdding(false)}
+          onDone={(n) => { setAdding(false); snack(`${n} added to your pantry.`); state.reload(); }} />
+      )}
       {confirming && (
         <BottomSheet title="Delete this trip?" onClose={() => setConfirming(false)}>
           <p className="sheet-note">
@@ -133,5 +149,61 @@ export function TripDetails() {
         </BottomSheet>
       )}
     </div>
+  );
+}
+
+/** Receipt lines that never went into the pantry: no item linked, not a discount or a fee. */
+export function notInPantry(lines: ReceiptLine[]): ReceiptLine[] {
+  return lines.filter((l) => !l.item_id && l.tag !== 'Discount' && Number(l.line_total ?? 0) > 0 && (l.name ?? '').trim());
+}
+
+const NOT_FOOD_OR_STUFF = /\b(bag|bags fee|fee|charge|service|deposit)\b/i;
+
+function AddToPantrySheet({ lines, purchasedOn, store, onClose, onDone }: {
+  lines: ReceiptLine[]; purchasedOn: string | null; store: string | null; onClose: () => void; onDone: (n: number) => void;
+}) {
+  const scan = useScanActions();
+  const { items, categories, locations } = useReadyHousehold();
+  const target = (l: ReceiptLine) => {
+    const match = matchSavedLine(l.name ?? '', items);
+    if (match) return `Adds to ${match.name}`;
+    const group = categories.find((c) => c.id === l.category_id)?.name ?? null;
+    const loc = locations.find((x) => x.id === placeForNew({ storage: null, food_group: group, tag: l.tag, weight_kg: l.weight_kg }, categories, locations).location_id);
+    return loc ? `New · ${loc.name}` : 'New';
+  };
+  const [picked, setPicked] = useState(() => new Set(lines.filter((l) => !NOT_FOOD_OR_STUFF.test(l.name ?? '')).map((l) => l.id)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  async function add() {
+    setBusy(true);
+    setError(null);
+    try {
+      const n = await scan.addLinesToPantry(lines.filter((l) => picked.has(l.id)), purchasedOn, store);
+      onDone(n);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <BottomSheet title="Add to pantry" onClose={onClose}>
+      <p className="sheet-note">They go in with the amounts on the receipt. Untick anything you've already finished.</p>
+      <div className="pick-list" role="group" aria-label="Items" style={{ maxHeight: 320 }}>
+        {lines.map((l) => (
+          <button key={l.id} type="button" aria-pressed={picked.has(l.id)} onClick={() => toggle(l.id)}>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{l.name}<small>{picked.has(l.id) ? target(l) : 'Skip'}</small></span>
+            {picked.has(l.id) && <Icon name="check" size={18} />}
+          </button>
+        ))}
+      </div>
+      {error && <p className="error-text" role="alert">{error}</p>}
+      <div className="sheet__actions">
+        <button type="button" className="btn text" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className="btn filled" onClick={() => void add()} disabled={busy || !picked.size}>{busy ? 'Adding…' : `Add ${picked.size}`}</button>
+      </div>
+    </BottomSheet>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GEMINI_MODEL, geminiSchema, lookupBarcode, MODEL, PriceTagSchema, readImages, readImagesGemini, ReceiptSchema, ScanError, validateImages, type ClaudeLike, type GeminiLike } from '../api/scan';
+import { GEMINI_MODEL, geminiSchema, lookupBarcode, mealIdeasGemini, mealIdeasText, MODEL, PriceTagSchema, readImages, readImagesGemini, ReceiptSchema, ScanError, validateImages, type ClaudeLike, type GeminiLike } from '../api/scan';
 
 const fake = (response: object) => {
   const parse = vi.fn().mockResolvedValue(response);
@@ -76,5 +76,25 @@ describe('readImagesGemini', () => {
     const s = geminiSchema(ReceiptSchema) as { properties: Record<string, { type?: unknown }> };
     expect(s.properties.store.type).toEqual(['string', 'null']);
     expect(JSON.stringify(geminiSchema(PriceTagSchema))).toContain('"enum":["pc","kg","pack"]');
+  });
+});
+
+describe('meal ideas', () => {
+  it('describes the pantry with amounts, expiry, recent meals and the wish', () => {
+    const text = mealIdeasText([{ name: 'Chicken', qty: '1.1 kg', expires: '2026-12-13' }, { name: 'Gata' }], ['Adobo'], 'quick', '2026-12-11');
+    expect(text).toContain('Today is 2026-12-11.');
+    expect(text).toContain('- Chicken (1.1 kg), best before 2026-12-13');
+    expect(text).toContain('- Gata');
+    expect(text).toContain("Cooked recently (don't repeat): Adobo");
+    expect(text).toContain("They'd like: quick");
+  });
+  it('reads ideas from Gemini and rejects bad JSON', async () => {
+    const ideas = { ideas: [{ title: 'Chicken curry', why: 'Uses gata.', minutes: 40, ingredients: [{ name: 'Chicken', from_pantry: true }], steps: ['Cook.'] }] };
+    const generateContent = vi.fn().mockResolvedValue({ text: JSON.stringify(ideas) });
+    const ai = { models: { generateContent } } as unknown as GeminiLike;
+    expect(await mealIdeasGemini(ai, 'pantry')).toEqual(ideas);
+    expect(generateContent.mock.calls[0][0].config.responseJsonSchema.properties.ideas.type).toBe('array');
+    const bad = { models: { generateContent: vi.fn().mockResolvedValue({ text: 'nope' }) } } as unknown as GeminiLike;
+    await expect(mealIdeasGemini(bad, 'x')).rejects.toBeInstanceOf(ScanError);
   });
 });

@@ -8,7 +8,8 @@ import { useReadyHousehold } from '../../data/HouseholdContext';
 import { inPantry } from '../../data/pantry';
 import type { Location } from '../../data/types';
 import { bestMatches } from '../../lib/match';
-import { parseQty } from '../../lib/qty';
+import { QtyPicker } from '../../components/QtyPicker';
+import type { Qty } from '../../lib/qty';
 
 export function AddPantryItemSheet({ location, onClose }: { location: Location; onClose: () => void }) {
   const { items, categories, locations } = useReadyHousehold();
@@ -19,8 +20,8 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
   const sections = [...new Set(items.filter((i) => i.location_id === location.id && i.section).map((i) => i.section!))];
 
   const [name, setName] = useState('');
-  const [stock, setStock] = useState('');
-  const [min, setMin] = useState('');
+  const [stock, setStock] = useState<Qty>({ qty: null, unit: null });
+  const [min, setMin] = useState<number | null>(null);
   const [bestBefore, setBestBefore] = useState('');
   const [locationId, setLocationId] = useState(location.id);
   const [categoryId, setCategoryId] = useState<string | null>(isHousehold ? householdCat?.id ?? null : null);
@@ -34,8 +35,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    const s = parseQty(stock);
-    const m = parseQty(min);
+    const s = stock;
     setBusy(true);
     try {
       const item = await actions.addPantryItem({
@@ -45,7 +45,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
         section: isHousehold ? (newSection.trim() || section) : null,
         stockQty: s.qty,
         stockUnit: s.qty == null ? null : s.unit,
-        minQty: m.qty,
+        minQty: min,
         bestBefore: bestBefore || null,
       });
       onClose();
@@ -71,10 +71,8 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
             <span className="dup__actions"><Link className="btn warn" to={`/pantry/item/${existing.id}`} onClick={onClose}>Open {existing.name}</Link></span>
           </div>
         )}
-        <div className="field-row">
-          <label className="ofield"><span>In stock</span><input value={stock} onChange={(e) => setStock(e.target.value)} placeholder="2 bottles" autoComplete="off" /></label>
-          <label className="ofield"><span>Alert when below</span><input value={min} onChange={(e) => setMin(e.target.value)} placeholder="1" inputMode="decimal" autoComplete="off" /></label>
-        </div>
+        <QtyPicker label="In stock" value={stock} onChange={setStock} />
+        <QtyPicker label="Alert when below" value={{ qty: min, unit: stock.unit }} onChange={(q) => setMin(q.qty)} lockUnit emptyText="Not set" clearLabel="Off" />
         {!isHousehold && (
           <label className="ofield"><span>Best before (optional)</span><input type="date" value={bestBefore} onChange={(e) => setBestBefore(e.target.value)} /></label>
         )}

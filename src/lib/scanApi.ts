@@ -13,6 +13,8 @@ export interface ParsedReceiptLine {
   matched_item: string | null;
   tag: string | null;
   barcode?: string | null;
+  storage?: 'fridge' | 'freezer' | 'cupboard' | 'counter' | 'household' | null;
+  food_group?: string | null;
 }
 export interface ParsedReceipt {
   store: string | null;
@@ -71,4 +73,23 @@ export async function readPriceTag(image: PreparedImage, items: string[]): Promi
 
 export function lookupBarcode(code: string): Promise<BarcodeLookup> {
   return post<BarcodeLookup>({ mode: 'barcode', code });
+}
+
+export interface MealIdea {
+  title: string;
+  why: string;
+  minutes: number | null;
+  ingredients: { name: string; from_pantry: boolean }[];
+  steps: string[];
+}
+
+export interface PantryForIdeas {
+  name: string;
+  qty?: string | null;
+  expires?: string | null;
+}
+
+export async function suggestMeals(pantry: PantryForIdeas[], recent: string[], wish: string, today: string): Promise<MealIdea[]> {
+  const r = await post<{ result: { ideas: MealIdea[] } }>({ mode: 'meal_ideas', pantry, recent, wish, today });
+  return r.result.ideas ?? [];
 }

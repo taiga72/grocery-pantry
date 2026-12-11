@@ -4,9 +4,9 @@ import { SubScreenBar } from '../../components/SubScreenBar';
 import { useSnackbar } from '../../components/Snackbar';
 import { Switch } from '../../components/Switch';
 import { useReadyHousehold } from '../../data/HouseholdContext';
-import { buildDraft, dateWarning, defaultAction, isPastReceipt, localDay, priceChange, summarize, tripMatchesReceipt, type PricePoint, type ReceiptDraft, type ReviewLine } from '../../data/receipts';
+import { buildDraft, dateWarning, defaultAction, isPastReceipt, localDay, placeForNew, priceChange, spendingTag, summarize, tripMatchesReceipt, type PricePoint, type ReceiptDraft, type ReviewLine } from '../../data/receipts';
 import { useScanActions } from '../../data/scanActions';
-import { LIST_LABELS, type Item, type ListEntry, type Location, type Trip } from '../../data/types';
+import { LIST_LABELS, type Category, type Item, type ListEntry, type Location, type Trip } from '../../data/types';
 import { peso, pesoExact, shortDate } from '../../lib/format';
 import { clearReceiptRead, loadReceiptRead, saveReceiptRead, type ReceiptRead } from './receiptStore';
 import { ReviewLineSheet } from './ReviewLineSheet';
@@ -16,7 +16,7 @@ const SNACKY = new Set(['Snack', 'Processed meat', 'Drinks']);
 export function ReceiptReview() {
   const navigate = useNavigate();
   const snack = useSnackbar();
-  const { items, entries, locations } = useReadyHousehold();
+  const { items, entries, locations, categories } = useReadyHousehold();
   const scan = useScanActions();
   const [read] = useState<ReceiptRead | null>(() => loadReceiptRead());
   const [draft, setDraft] = useState<ReceiptDraft | null>(read?.draft ?? null);
@@ -196,7 +196,7 @@ export function ReceiptReview() {
                 <b>{pesoExact(l.line_total)}</b>
               </span>
               <span className="rline__raw">{l.raw_text}</span>
-              <LineTags line={l} items={items} entries={entries} locations={locations} history={shownHistory} past={past && !pastStock} />
+              <LineTags line={l} items={items} entries={entries} locations={locations} categories={categories} history={shownHistory} past={past && !pastStock} />
             </button>
           ))}
         </div>
@@ -225,7 +225,7 @@ export function ReceiptReview() {
   );
 }
 
-function LineTags({ line, items, entries, locations, history, past }: { line: ReviewLine; items: Item[]; entries: ListEntry[]; locations: Location[]; history: PricePoint[] | null; past: boolean }) {
+function LineTags({ line, items, entries, locations, categories, history, past }: { line: ReviewLine; items: Item[]; entries: ListEntry[]; locations: Location[]; categories: Category[]; history: PricePoint[] | null; past: boolean }) {
   const a = line.action;
   const tags: { text: string; cls: string }[] = [];
   if (a.kind === 'list') {
@@ -236,12 +236,18 @@ function LineTags({ line, items, entries, locations, history, past }: { line: Re
     const loc = locations.find((l) => l.id === item?.location_id);
     tags.push({ text: past ? `Price for ${item?.name ?? 'item'}` : loc ? `Pantry · ${loc.name}` : `Pantry · ${item?.name ?? ''}`, cls: 'pantry' });
   } else if (a.kind === 'new') {
-    tags.push({ text: 'New pantry item', cls: 'pantry' });
+    if (past) tags.push({ text: 'Spending only', cls: '' });
+    else {
+      const loc = locations.find((l) => l.id === placeForNew(line, categories, locations).location_id);
+      tags.push({ text: loc ? `New · ${loc.name}` : 'New pantry item', cls: 'pantry' });
+    }
   } else if (a.kind === 'tag') {
     tags.push({ text: a.tag, cls: SNACKY.has(a.tag) ? 'snack' : '' });
   } else {
     tags.push({ text: 'Not saved', cls: '' });
   }
+  const spend = a.kind !== 'tag' ? spendingTag(line) : null;
+  if (spend && spend !== 'Other') tags.push({ text: spend, cls: SNACKY.has(spend) ? 'snack' : '' });
   const change = history ? priceChange(line, items, history) : null;
   if (change) {
     tags.push({

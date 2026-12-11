@@ -23,7 +23,7 @@ export function ReviewLineSheet({ line, attached, onClose, onSave }: { line: Rev
   const [choice, setChoice] = useState<Choice>(a.kind === 'list' || a.kind === 'item' ? 'item' : a.kind);
   const [itemId, setItemId] = useState<string | null>(a.kind === 'list' || a.kind === 'item' ? a.itemId : null);
   const [query, setQuery] = useState(a.kind === 'list' || a.kind === 'item' ? '' : line.name);
-  const [tag, setTag] = useState(a.kind === 'tag' ? a.tag : 'Snack');
+  const [tag, setTag] = useState(a.kind === 'tag' ? a.tag : line.tag ?? 'Snack');
 
   const live = useMemo(() => items.filter((i) => !i.archived), [items]);
   const results = useMemo(() => {
@@ -64,7 +64,7 @@ export function ReviewLineSheet({ line, attached, onClose, onSave }: { line: Rev
   const choices: { id: Choice; label: string }[] = [
     { id: 'item', label: 'List or pantry item' },
     { id: 'new', label: 'New pantry item' },
-    { id: 'tag', label: 'Just a tag' },
+    { id: 'tag', label: 'Spending only' },
     { id: 'skip', label: "Don't save" },
   ];
 
@@ -114,7 +114,8 @@ export function ReviewLineSheet({ line, attached, onClose, onSave }: { line: Rev
           )}
         </>
       )}
-      {choice === 'new' && <p className="sheet-note">“{name.trim() || line.name}” is added to your pantry with this amount, so next time it's recognised.</p>}
+      {choice === 'new' && <p className="sheet-note">“{name.trim() || line.name}” is added to your pantry with this amount, so next time it's recognised.{line.tag && line.tag !== 'Other' ? ` It still counts as ${line.tag} in Budget.` : ''}</p>}
+      {choice === 'tag' && <p className="sheet-note">Counted in spending, but not added to the pantry.</p>}
       {choice === 'tag' && (
         <div className="chips" role="group" aria-label="Tag">
           {[...TAGS, 'Discount'].map((t) => (

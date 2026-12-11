@@ -8,16 +8,20 @@ import {
   isPastReceipt,
   itemIdOf,
   linePerUnit,
+  matchSavedLine,
   newEstimate,
+  placeForNew,
   priceChange,
   spendingCategory,
+  spendingTag,
   stockAfter,
   summarize,
   type Per,
   type PricePoint,
   type ReceiptDraft,
 } from './receipts';
-import type { Barcode, Item, ListEntry, ListKind, Receipt, Trip } from './types';
+import { barcodeFromLine } from '../lib/barcode';
+import type { Barcode, Item, ListEntry, ListKind, Receipt, ReceiptLine, Trip } from './types';
 
 function db() {
   if (!supabase) throw new Error('Not connected');
@@ -91,20 +95,24 @@ export function useScanActions() {
       const past = !draft.attachTrip && isPastReceipt(draft.purchased_on);
       const pastStock = past && draft.pastToPantry === true;
       if (past) {
-        for (const l of lines) if (l.action.kind === 'list') l.action = { kind: 'item', itemId: l.action.itemId };
+        for (const l of lines) {
+          if (l.action.kind === 'list') l.action = { kind: 'item', itemId: l.action.itemId };
+          // Pantry switched off: products not in the pantry yet are only counted in spending.
+          if (l.action.kind === 'new' && !pastStock) l.action = { kind: 'tag', tag: spendingTag({ ...l, action: { kind: 'new' } }) ?? 'Other' };
+        }
       }
 
-      // 1. New pantry items for lines the person marked as new.
-      const foodLocation = h.locations.find((l) => l.kind === 'food' && !l.archived) ?? null;
+      // 1. New pantry items for lines going into the pantry for the first time.
       for (const l of lines) {
         if (l.action.kind !== 'new') continue;
         const existing = items.find((i) => !i.archived && i.name.toLowerCase() === l.name.trim().toLowerCase());
+        const place = placeForNew(l, h.categories, h.locations);
         const item =
           existing ??
           (check(
             await db()
               .from('items')
-              .insert({ household_id: hid, name: l.name.trim(), location_id: foodLocation?.id ?? null, track_stock: true, unit: l.weight_kg ? 'kg' : null })
+              .insert({ household_id: hid, name: l.name.trim(), ...place, track_stock: true, unit: l.weight_kg ? 'kg' : null })
               .select()
               .single(),
           ) as Item);
@@ -147,7 +155,7 @@ export function useScanActions() {
                   unit_price: l.unit_price,
                   weight_kg: l.weight_kg,
                   line_total: l.line_total,
-                  tag: l.action.kind === 'tag' ? l.action.tag : null,
+                  tag: spendingTag(l),
                   category_id: spendingCategory(l, items, h.categories),
                   item_id: itemIdOf(l.action),
                   list_entry_id: l.action.kind === 'list' ? l.action.entryId : null,
@@ -349,6 +357,50 @@ export function useScanActions() {
       return item;
     }
 
+    /**
+     * Puts lines of a saved receipt that never reached the pantry (e.g. snacks saved as spending only) into it:
+     * finds or creates each item, adds the amount bought, links the line, and records its price.
+     */
+    async function addLinesToPantry(lines: ReceiptLine[], purchasedOn: string | null, store: string | null) {
+      let items: Item[] = [...h.items];
+      const boughtAt = purchasedOn ? new Date(`${purchasedOn}T12:00:00`).toISOString() : new Date().toISOString();
+      const patches = new Map<string, Partial<Item>>();
+      const linked: ReceiptDraft['lines'] = [];
+      for (const l of lines) {
+        const name = (l.name ?? l.raw_text ?? '').trim();
+        if (!name) continue;
+        const weight = l.weight_kg != null ? Number(l.weight_kg) : null;
+        let item = matchSavedLine(name, items) ?? undefined;
+        if (!item) {
+          const group = h.categories.find((c) => c.id === l.category_id)?.name ?? null;
+          const place = placeForNew({ storage: null, food_group: group, tag: l.tag, weight_kg: weight }, h.categories, h.locations);
+          if (l.category_id && !place.category_id) place.category_id = l.category_id;
+          item = check(
+            await db().from('items').insert({ household_id: hid, name, ...place, track_stock: true, unit: weight ? 'kg' : null }).select().single(),
+          ) as Item;
+          items.push(item);
+        }
+        const current = { ...item, ...patches.get(item.id) } as Item;
+        const bought = boughtQty({ qty: l.qty != null ? Number(l.qty) : null, weight_kg: weight }, current);
+        const patch: Partial<Item> = { ...patches.get(item.id), track_stock: true, ...stockAfter(current, bought) };
+        if (!item.last_bought_at || item.last_bought_at < boughtAt) patch.last_bought_at = boughtAt;
+        if (l.line_total != null) patch.last_price = Number(l.line_total);
+        patches.set(item.id, patch);
+        check(await db().from('receipt_lines').update({ item_id: item.id }).eq('id', l.id));
+        const per = linePerUnit({ qty: l.qty != null ? Number(l.qty) : null, unit_price: l.unit_price != null ? Number(l.unit_price) : null, weight_kg: weight, line_total: Number(l.line_total ?? 0) });
+        if (per) await recordPrice(item.id, per.price, per.per, 'receipt', store, l.id, purchasedOn);
+        const barcode = barcodeFromLine(null, l.raw_text ?? '');
+        if (barcode) {
+          linked.push({ key: l.id, raw_text: l.raw_text ?? '', name, kind: 'item', qty: null, unit_price: null, weight_kg: null, line_total: 0, barcode, action: { kind: 'item', itemId: item.id } });
+        }
+      }
+      await Promise.all([...patches].map(async ([id, p]) => check(await db().from('items').update(p).eq('id', id))));
+      items = items.map((x) => (patches.has(x.id) ? { ...x, ...patches.get(x.id) } : x));
+      setItems(items);
+      await rememberReceiptBarcodes(linked, items).catch(() => undefined);
+      return patches.size;
+    }
+
     /** +n in the pantry (count-style stock). */
     async function addStock(item: Item, n = 1) {
       const next = stockAfter(item, { qty: n, unit: item.stock_unit });
@@ -356,6 +408,6 @@ export function useScanActions() {
       return next;
     }
 
-    return { priceHistory, trip, recentTripWithoutReceipt, recordPrice, saveReceipt, findBarcode, lastPaid, rememberBarcode, newItem, addStock };
+    return { priceHistory, trip, recentTripWithoutReceipt, recordPrice, saveReceipt, addLinesToPantry, findBarcode, lastPaid, rememberBarcode, newItem, addStock };
   }, [h, hid, me.user_id, actions, setItems, setEntries]);
 }

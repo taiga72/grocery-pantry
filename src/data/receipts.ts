@@ -1,9 +1,9 @@
 /** Receipt review: turning what Claude read into list check-offs, pantry stock, tags and price flags. */
 import { barcodeFromLine } from '../lib/barcode';
-import { bestMatches } from '../lib/match';
+import { bestMatches, normalize } from '../lib/match';
 import { addQty, type Qty } from '../lib/qty';
 import type { ParsedReceipt, ParsedReceiptLine } from '../lib/scanApi';
-import type { Category, Item, ListEntry, Trip } from './types';
+import type { Category, Item, ListEntry, Location, Trip } from './types';
 
 export const TAGS = ['Snack', 'Processed meat', 'Drinks', 'Household', 'Personal care', 'Other'] as const;
 
@@ -45,6 +45,11 @@ export interface ReviewLine {
   line_total: number;
   /** Product barcode printed on the line (canonical form), if any. */
   barcode?: string | null;
+  /** What the reader thought it is (Snack, Household…), kept for spending even when it goes into the pantry. */
+  tag?: string | null;
+  /** Where it's usually kept, and its rough food group: used to place a new pantry item. */
+  storage?: string | null;
+  food_group?: string | null;
   action: LineAction;
 }
 
@@ -76,6 +81,26 @@ export function findItem(items: Item[], name: string | null | undefined): Item |
   return bestMatches(name, live, (i) => i.name, 0.8)[0] ?? null;
 }
 
+/**
+ * The pantry item a saved receipt line is, if any: the same name, or an item whose every word is in the line
+ * ("Hearty jasmine rice" → Jasmine rice, "Robinsons large eggs" → Eggs). The longest such name wins.
+ */
+export function matchSavedLine(name: string, items: Item[]): Item | null {
+  const direct = findItem(items, name);
+  if (direct) return direct;
+  const words = new Set(normalize(name));
+  let best: Item | null = null;
+  let bestLen = 0;
+  for (const i of liveItems(items)) {
+    const w = normalize(i.name);
+    if (w.length && w.every((x) => words.has(x)) && w.length > bestLen) {
+      best = i;
+      bestLen = w.length;
+    }
+  }
+  return best;
+}
+
 export function pendingFor(entries: ListEntry[], itemId: string): ListEntry | undefined {
   return entries.find((e) => e.item_id === itemId && !e.checked_at) ?? entries.find((e) => e.item_id === itemId);
 }
@@ -88,7 +113,49 @@ export function defaultAction(line: Pick<ReviewLine, 'kind'> & { matched_item?: 
     const entry = alreadyFinished ? undefined : pendingFor(entries, item.id);
     return entry ? { kind: 'list', entryId: entry.id, itemId: item.id } : { kind: 'item', itemId: item.id };
   }
-  return { kind: 'tag', tag: line.tag && (TAGS as readonly string[]).includes(line.tag) ? line.tag : 'Other' };
+  // Everything bought goes into the pantry unless the person says otherwise; the tag still counts for spending.
+  return { kind: 'new' };
+}
+
+/** The tag a line counts under for spending: its own tag action, or the reader's guess for pantry lines. */
+export function spendingTag(line: Pick<ReviewLine, 'action' | 'tag'>): string | null {
+  if (line.action.kind === 'tag') return line.action.tag;
+  if (line.action.kind === 'skip') return null;
+  return line.tag && (TAGS as readonly string[]).includes(line.tag) ? line.tag : null;
+}
+
+const GROUP_TO_CATEGORY: Record<string, string[]> = {
+  protein: ['protein', 'meat'],
+  vegetables: ['vegetables', 'veg'],
+  fruit: ['fruit', 'fruits'],
+  staples: ['staples'],
+  dairy: ['milk', 'dairy'],
+  condiments: ['staples', 'condiments'],
+};
+
+/** Location and category for a new pantry item made from a receipt line. */
+export function placeForNew(
+  line: Pick<ReviewLine, 'storage' | 'food_group' | 'tag' | 'weight_kg'>,
+  categories: Category[],
+  locations: Location[],
+): { location_id: string | null; category_id: string | null } {
+  const liveLoc = locations.filter((l) => !l.archived);
+  const liveCat = categories.filter((c) => !c.archived);
+  const household = line.storage === 'household' || line.food_group === 'Household' || line.tag === 'Household' || line.tag === 'Personal care';
+  const byName = (name: string) => liveLoc.find((l) => l.name.toLowerCase() === name);
+  const group = (line.food_group ?? '').toLowerCase();
+  const guess = ['protein', 'vegetables', 'dairy', 'milk'].includes(group) || line.tag === 'Processed meat' || line.weight_kg ? 'fridge' : group === 'fruit' ? 'counter' : 'cupboard';
+  let loc = household
+    ? liveLoc.find((l) => l.kind === 'household')
+    : (line.storage ? byName(line.storage) : undefined) ?? byName(guess) ?? byName('cupboard');
+  loc ??= liveLoc.find((l) => l.kind === (household ? 'household' : 'food'));
+  let cat: Category | undefined;
+  if (household) cat = liveCat.find((c) => c.kind === 'household');
+  else {
+    const names = GROUP_TO_CATEGORY[(line.food_group ?? '').toLowerCase()] ?? [];
+    cat = names.map((n) => liveCat.find((c) => c.kind === 'food' && c.name.toLowerCase() === n)).find(Boolean);
+  }
+  return { location_id: loc?.id ?? null, category_id: cat?.id ?? null };
 }
 
 /** YYYY-MM-DD in the phone's time zone. */
@@ -142,6 +209,9 @@ export function buildDraft(parsed: ParsedReceipt, items: Item[], entries: ListEn
       weight_kg: l.weight_kg,
       line_total: l.line_total,
       barcode: barcodeFromLine(l.barcode, l.raw_text),
+      tag: l.tag,
+      storage: l.storage ?? null,
+      food_group: l.food_group ?? null,
       action: defaultAction(l, items, entries, noList),
     })),
   };
@@ -233,7 +303,8 @@ export function summarize(draft: ReceiptDraft, items: Item[], history: PricePoin
   let priceChanges = 0;
   for (const l of draft.lines) {
     if (l.action.kind === 'list') checkedOff++;
-    if (l.action.kind === 'tag' && l.action.tag !== 'Discount') tagTotals.set(l.action.tag, (tagTotals.get(l.action.tag) ?? 0) + l.line_total);
+    const tag = spendingTag(l);
+    if (tag && tag !== 'Discount') tagTotals.set(tag, (tagTotals.get(tag) ?? 0) + l.line_total);
     if (priceChange(l, items, history)) priceChanges++;
   }
   return {

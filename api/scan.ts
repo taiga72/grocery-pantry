@@ -11,6 +11,7 @@
  *   { mode: 'receipt',   images: [{ media_type, data }], items?: string[] }
  *   { mode: 'price_tag', images: [{ media_type, data }], items?: string[] }
  *   { mode: 'barcode',   code: string }
+ *   { mode: 'meal_ideas', pantry: [{ name, qty?, expires? }], recent?: string[], wish?: string }
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
@@ -37,6 +38,10 @@ export const ReceiptLineSchema = z.object({
   tag: z.enum(['Snack', 'Processed meat', 'Household', 'Drinks', 'Personal care', 'Other']).nullable()
     .describe('Only for products that are NOT matched to the household item list; null when matched_item is set'),
   barcode: z.string().nullable().optional().describe('The product barcode digits printed on this line (8 to 14 digits, keep leading zeros), else null'),
+  storage: z.enum(['fridge', 'freezer', 'cupboard', 'counter', 'household']).nullable().optional()
+    .describe('Where this product is usually kept at home: fridge, freezer, cupboard, counter (fresh fruit, bread), or household (cleaning, toiletries, non-food)'),
+  food_group: z.enum(['Protein', 'Vegetables', 'Fruit', 'Staples', 'Dairy', 'Snacks', 'Condiments', 'Drinks', 'Household']).nullable().optional()
+    .describe('Rough group for this product'),
 });
 
 export const ReceiptSchema = z.object({
@@ -58,7 +63,25 @@ export const PriceTagSchema = z.object({
   store: z.string().nullable(),
 });
 
+export const MealIdeasSchema = z.object({
+  ideas: z.array(
+    z.object({
+      title: z.string().describe('Dish name a home cook would say, e.g. "Chicken curry with rice"'),
+      why: z.string().describe('One short sentence on why it fits: which pantry items it uses, especially ones expiring soon'),
+      minutes: z.number().nullable().describe('Rough total cooking time in minutes'),
+      ingredients: z.array(
+        z.object({
+          name: z.string().describe('Ingredient name; for pantry items use the exact pantry name'),
+          from_pantry: z.boolean().describe('true if it is on the pantry list given'),
+        }),
+      ),
+      steps: z.array(z.string()).describe('3 to 6 short cooking steps'),
+    }),
+  ),
+});
+
 export type ParsedReceipt = z.infer<typeof ReceiptSchema>;
+export type MealIdeas = z.infer<typeof MealIdeasSchema>;
 export type ParsedPriceTag = z.infer<typeof PriceTagSchema>;
 
 // ---------------------------------------------------------------- prompts
@@ -79,7 +102,39 @@ Receipt conventions:
 
 Matching: you are given the household's item list. Set matched_item to the exact list name when the product is clearly that item
 (e.g. "bf fresh egg premium" is "Eggs"; "fs banana lacatan" is "Bananas"). Different products in the same family do not match
-(chocolate milk is not "Milk" unless the list says so). When nothing fits, leave matched_item null and pick a tag.`;
+(chocolate milk is not "Milk" unless the list says so). When nothing fits, leave matched_item null and pick a tag.
+For every product also say where it is usually kept at home (storage) and its rough food_group, so new products can be
+put in the right place in the pantry (e.g. coconut milk in a carton: cupboard, Condiments; chicken fillet: fridge, Protein).`;
+
+const MEAL_SYSTEM = `You suggest home-cooked dinners for a two-person household in Cebu, Philippines.
+They cook everyday Filipino and Asian home food (adobo, tinola, sinigang, curry, ginisa, stir-fries, pasta) and shop at
+The Marketplace and S&R. Suggest dishes that mainly use what is already in their pantry, need at most two or three things
+they don't have, and use up items that expire soon first. Basic seasonings (salt, pepper, oil, soy sauce, vinegar, garlic,
+onion) can be assumed only if they are on the pantry list; otherwise count them as missing. Keep dishes realistic for a
+weeknight. Don't repeat the meals they cooked recently. Write in plain, friendly English.`;
+
+const MAX_PANTRY = 150;
+
+export interface PantryInput {
+  name: string;
+  qty?: string | null;
+  expires?: string | null;
+}
+
+export function mealIdeasText(pantry: PantryInput[], recent: string[] = [], wish = '', today = new Date().toISOString().slice(0, 10)): string {
+  const lines = pantry
+    .filter((p) => p && typeof p.name === 'string' && p.name.trim())
+    .slice(0, MAX_PANTRY)
+    .map((p) => `- ${p.name.trim().slice(0, 80)}${p.qty ? ` (${String(p.qty).slice(0, 30)})` : ''}${p.expires ? `, best before ${String(p.expires).slice(0, 10)}` : ''}`);
+  const past = recent.filter((r) => typeof r === 'string' && r.trim()).slice(0, 20).map((r) => r.trim().slice(0, 80));
+  return [
+    `Today is ${today}.`,
+    `Pantry:\n${lines.length ? lines.join('\n') : '(nothing recorded)'}`,
+    past.length ? `Cooked recently (don't repeat): ${past.join('; ')}` : '',
+    wish.trim() ? `They'd like: ${wish.trim().slice(0, 200)}` : '',
+    'Suggest 4 different dinners for two.',
+  ].filter(Boolean).join('\n\n');
+}
 
 function itemListText(items: string[] | undefined): string {
   const names = (items ?? []).filter((s) => typeof s === 'string' && s.trim()).slice(0, MAX_ITEM_NAMES);
@@ -202,6 +257,39 @@ export async function readImagesGemini<T>(
   return parsed.data as T;
 }
 
+// ---------------------------------------------------------------- meal ideas (text only)
+
+export async function mealIdeasClaude(client: ClaudeLike, text: string): Promise<MealIdeas> {
+  const response = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: betaZodOutputFormat(MealIdeasSchema) },
+    system: MEAL_SYSTEM,
+    messages: [{ role: 'user', content: text }],
+  });
+  if (response.stop_reason === 'refusal' || !response.parsed_output) throw new ScanError(502, "Couldn't come up with ideas. Try again.");
+  return response.parsed_output as MealIdeas;
+}
+
+export async function mealIdeasGemini(ai: GeminiLike, text: string, model = GEMINI_MODEL): Promise<MealIdeas> {
+  const response = await ai.models.generateContent({
+    model,
+    contents: [{ role: 'user', parts: [{ text }] }],
+    config: { systemInstruction: MEAL_SYSTEM, responseMimeType: 'application/json', responseJsonSchema: geminiSchema(MealIdeasSchema) },
+  });
+  let json: unknown;
+  try {
+    json = JSON.parse(response.text ?? '');
+  } catch {
+    throw new ScanError(502, "Couldn't come up with ideas. Try again.");
+  }
+  const parsed = MealIdeasSchema.safeParse(json);
+  if (!parsed.success) throw new ScanError(502, "Couldn't come up with ideas. Try again.");
+  return parsed.data;
+}
+
 // ---------------------------------------------------------------- Open Food Facts
 
 export async function lookupBarcode(code: string, fetchImpl: typeof fetch = fetch) {
@@ -262,10 +350,20 @@ export async function POST(request: Request): Promise<Response> {
     if (mode === 'barcode') {
       return json(await lookupBarcode(String(body.code ?? '').trim()));
     }
-    if (mode !== 'receipt' && mode !== 'price_tag') throw new ScanError(400, 'Unknown scan mode.');
+    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'meal_ideas') throw new ScanError(400, 'Unknown scan mode.');
     const geminiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
     if (!geminiKey && !process.env.ANTHROPIC_API_KEY) {
       throw new ScanError(503, 'Receipt reading is not set up yet: add GEMINI_API_KEY in Vercel and redeploy.');
+    }
+    if (mode === 'meal_ideas') {
+      const pantry = Array.isArray(body.pantry) ? (body.pantry as PantryInput[]) : [];
+      const recent = Array.isArray(body.recent) ? (body.recent as string[]) : [];
+      const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : undefined;
+      const text = mealIdeasText(pantry, recent, typeof body.wish === 'string' ? body.wish : '', today);
+      const result = geminiKey
+        ? await mealIdeasGemini(new GoogleGenAI({ apiKey: geminiKey }), text, process.env.GEMINI_MODEL || GEMINI_MODEL)
+        : await mealIdeasClaude(new Anthropic(), text);
+      return json({ mode, result });
     }
     const images = validateImages(body.images);
     const items = Array.isArray(body.items) ? (body.items as string[]) : undefined;

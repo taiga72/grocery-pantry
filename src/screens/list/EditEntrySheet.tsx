@@ -5,14 +5,15 @@ import { useSnackbar } from '../../components/Snackbar';
 import { useActions } from '../../data/actions';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { LIST_LABELS, type ListEntry, type ListKind } from '../../data/types';
-import { parseQty, qtyText } from '../../lib/qty';
+import { QtyPicker } from '../../components/QtyPicker';
+import type { Qty } from '../../lib/qty';
 
 export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: () => void }) {
   const { categories } = useReadyHousehold();
   const actions = useActions();
   const snack = useSnackbar();
   const [name, setName] = useState(entry.name);
-  const [qtyInput, setQtyInput] = useState(entry.qty != null ? qtyText({ qty: entry.qty, unit: entry.unit }) : entry.qty_note ?? '');
+  const [qty, setQty] = useState<Qty>({ qty: entry.qty, unit: entry.unit });
   const [priceInput, setPriceInput] = useState(entry.est_price != null ? String(entry.est_price) : '');
   const [categoryId, setCategoryId] = useState(entry.category_id);
   const [list, setList] = useState<ListKind>(entry.list);
@@ -25,14 +26,14 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() || !priceValid) return;
-    const q = parseQty(qtyInput);
+    const q = qty;
     setBusy(true);
     try {
       await actions.updateEntry(entry, {
         name: name.trim(),
         qty: q.qty,
         unit: q.qty == null ? null : q.unit,
-        qty_note: q.qty == null ? q.unit : entry.qty == null ? null : entry.qty_note,
+        qty_note: q.qty == null ? entry.qty_note : entry.qty == null ? null : entry.qty_note,
         est_price: price,
         category_id: categoryId,
         list,
@@ -60,10 +61,8 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
     <BottomSheet title="Edit item" onClose={onClose}>
       <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <label className="ofield"><span>Item</span><input data-autofocus value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <div className="field-row">
-          <label className="ofield"><span>Quantity</span><input value={qtyInput} onChange={(e) => setQtyInput(e.target.value)} /></label>
-          <label className="ofield"><span>Est. price (₱)</span><input value={priceInput} inputMode="decimal" onChange={(e) => setPriceInput(e.target.value)} aria-invalid={!priceValid} /></label>
-        </div>
+        <QtyPicker label="Quantity" value={qty} onChange={setQty} emptyText={entry.qty_note || 'Any amount'} />
+        <label className="ofield"><span>Est. price (₱)</span><input value={priceInput} inputMode="decimal" onChange={(e) => setPriceInput(e.target.value)} aria-invalid={!priceValid} /></label>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="chip-label" id="edit-cat">Category</span>
           <div className="chips" role="group" aria-labelledby="edit-cat">

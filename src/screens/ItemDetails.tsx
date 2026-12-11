@@ -5,10 +5,10 @@ import { useSnackbar } from '../components/Snackbar';
 import { Switch } from '../components/Switch';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
-import { isLow, listFor, notificationSettings, pendingEntry, stockStep } from '../data/pantry';
+import { QtyPicker } from '../components/QtyPicker';
+import { isLow, listFor, notificationSettings, pendingEntry } from '../data/pantry';
 import { LIST_LABELS, type Item, type ListKind } from '../data/types';
-import { formatQty, peso } from '../lib/format';
-import { parseQty, qtyText } from '../lib/qty';
+import { peso } from '../lib/format';
 
 const REMIND_OPTIONS = [0, 1, 2, 3, 5, 7, 14];
 
@@ -40,37 +40,37 @@ function ItemForm({ item }: { item: Item }) {
   const [stockQty, setStockQty] = useState<number | null>(item.stock_qty);
   const initialUnit = item.stock_unit ?? (item.stock_qty == null ? item.unit : null);
   const [stockUnit, setStockUnit] = useState<string | null>(initialUnit);
-  const [stockInput, setStockInput] = useState(fmtStock(item.stock_qty, initialUnit));
   const [locationId, setLocationId] = useState(item.location_id);
   const [categoryId, setCategoryId] = useState(item.category_id);
   const [bestBefore, setBestBefore] = useState(item.best_before ?? '');
   const [remindDays, setRemindDays] = useState<number>(item.remind_days_before ?? defaultRemind);
-  const [minInput, setMinInput] = useState(item.min_qty != null ? fmtStock(item.min_qty, initialUnit) : '');
+  const [minQty, setMinQty] = useState<number | null>(item.min_qty);
   const [autoAdd, setAutoAdd] = useState(item.auto_add_when_low);
   const [autoList, setAutoList] = useState<ListKind>(listFor(item));
   const [busy, setBusy] = useState(false);
 
-  // Keep the stock field in sync when the other phone changes the count.
+  // Keep the stock in sync when the other phone changes the count.
   useEffect(() => {
     setStockQty(item.stock_qty);
-    setStockInput(fmtStock(item.stock_qty, item.stock_unit ?? (item.stock_qty == null ? item.unit : null)));
+    setStockUnit(item.stock_unit ?? (item.stock_qty == null ? item.unit : null));
   }, [item.stock_qty, item.stock_unit, item.unit]);
 
-  const step = stockStep(stockUnit);
-  function bump(dir: 1 | -1) {
-    const next = Math.max(0, Math.round(((stockQty ?? 0) + dir * step) * 1000) / 1000);
-    setStockQty(next);
-    setStockInput(fmtStock(next, stockUnit));
-  }
-  function typedStock(v: string) {
-    setStockInput(v);
-    const q = parseQty(v);
+  function changeStock(q: { qty: number | null; unit: string | null }) {
+    // "Alert when below" follows the stock's unit (500 g → ½ kg).
+    if (q.unit !== stockUnit && minQty != null) {
+      const from = stockUnit?.toLowerCase();
+      const to = q.unit?.toLowerCase();
+      if (from === 'kg' && to === 'g') setMinQty(Math.round(minQty * 1000));
+      else if (from === 'g' && to === 'kg') setMinQty(minQty / 1000);
+      else if (from === 'l' && to === 'ml') setMinQty(Math.round(minQty * 1000));
+      else if (from === 'ml' && to === 'l') setMinQty(minQty / 1000);
+    }
     setStockQty(q.qty);
-    if (q.qty != null && q.unit && !/^left$/i.test(q.unit)) setStockUnit(q.unit);
+    setStockUnit(q.unit);
   }
 
   function buildPatch(overrides: Partial<Item> = {}): Partial<Item> {
-    const min = parseQty(minInput).qty;
+    const min = minQty;
     return {
       name: name.trim() || item.name,
       stock_qty: stockQty,
@@ -120,7 +120,7 @@ function ItemForm({ item }: { item: Item }) {
     }
   }
 
-  const low = isLow({ ...item, stock_qty: stockQty, min_qty: parseQty(minInput).qty, track_stock: true });
+  const low = isLow({ ...item, stock_qty: stockQty, min_qty: minQty, track_stock: true });
   const waiting = pendingEntry(entries, item.id);
   const lastBought = item.last_bought_at ? new Date(item.last_bought_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
   const priceLine = [
@@ -155,17 +155,8 @@ function ItemForm({ item }: { item: Item }) {
           ))}
         </div>
 
-        <div className="stock-card">
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
-            <span className="muted" style={{ fontSize: 14 }}>In stock {low && <span className="chip low" style={{ marginLeft: 4 }}>Low</span>}</span>
-            <input value={stockInput} onChange={(e) => typedStock(e.target.value)} placeholder="Not counted" inputMode="text" aria-describedby="stock-help" />
-          </label>
-          <span style={{ display: 'flex', gap: 12 }}>
-            <button type="button" className="step-btn" aria-label={`Decrease by ${formatQty(step)}`} onClick={() => bump(-1)} disabled={!stockQty}><Icon name="minus" size={20} /></button>
-            <button type="button" className="step-btn" aria-label={`Increase by ${formatQty(step)}`} onClick={() => bump(1)}><Icon name="plus" size={20} /></button>
-          </span>
-        </div>
-        <span id="stock-help" className="vh">Type an amount like 2 tubs or 300 g, or use the buttons.</span>
+        <QtyPicker label="In stock" value={{ qty: stockQty, unit: stockUnit }} onChange={changeStock} zeroLabel="Out"
+          badge={low ? <span className="chip low" style={{ marginLeft: 4 }}>Low</span> : null} />
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="chip-label" id="det-cat">Category</span>
@@ -189,9 +180,8 @@ function ItemForm({ item }: { item: Item }) {
         </label>
 
         <h2 className="section-title" style={{ margin: 0 }}>Low stock</h2>
-        <label className="ofield on-surface"><span>Alert when below</span>
-          <input value={minInput} onChange={(e) => setMinInput(e.target.value)} placeholder={stockUnit ? `1 ${stockUnit}` : '1'} inputMode="decimal" />
-        </label>
+        <QtyPicker label="Alert when below" value={{ qty: minQty, unit: stockUnit }} onChange={(q) => setMinQty(q.qty)}
+          lockUnit emptyText="Not set" clearLabel="Off" />
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Switch label="Add to list automatically"
             supporting={`Goes on the ${LIST_LABELS[item.repeat_list ?? autoList]} list when low`}
@@ -224,9 +214,4 @@ function ItemForm({ item }: { item: Item }) {
       </div>
     </div>
   );
-}
-
-function fmtStock(qty: number | null, unit: string | null): string {
-  if (qty == null) return '';
-  return qtyText({ qty, unit });
 }

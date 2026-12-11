@@ -8,19 +8,25 @@ import type { Meal, MealIngredient } from '../../data/types';
 import { bestMatches } from '../../lib/match';
 
 /** Plan or edit the meal for one day. Past meals can be picked again in one tap. */
-export function MealSheet({ day, meal, onClose }: { day: string; meal?: Meal; onClose: () => void }) {
+export interface MealPreset {
+  title: string;
+  notes: string;
+  ingredients: MealIngredient[];
+}
+
+export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: Meal; preset?: MealPreset; onClose: () => void }) {
   const { items, meals } = useReadyHousehold();
   const actions = useMealActions();
   const snack = useSnackbar();
-  const [title, setTitle] = useState(meal?.title ?? '');
-  const [notes, setNotes] = useState(meal?.notes ?? '');
-  const [servings, setServings] = useState(meal?.servings ? String(meal.servings) : '');
-  const [ingredients, setIngredients] = useState<MealIngredient[]>(meal?.ingredients ?? []);
+  const [title, setTitle] = useState(preset?.title ?? meal?.title ?? '');
+  const [notes, setNotes] = useState(preset?.notes ?? meal?.notes ?? '');
+  const [servings, setServings] = useState(preset ? '2' : meal?.servings ? String(meal.servings) : '');
+  const [ingredients, setIngredients] = useState<MealIngredient[]>(preset?.ingredients ?? meal?.ingredients ?? []);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const past = useMemo(() => (meal ? [] : pastTitles(meals.filter((m) => m.date !== day), 6)), [meal, meals, day]);
+  const past = useMemo(() => (meal || preset ? [] : pastTitles(meals.filter((m) => m.date !== day), 6)), [meal, meals, day]);
   const live = useMemo(() => items.filter((i) => !i.archived), [items]);
   const suggestions = useMemo(() => {
     const have = new Set(ingredients.map((i) => i.name.toLowerCase()));
@@ -92,16 +98,21 @@ export function MealSheet({ day, meal, onClose }: { day: string; meal?: Meal; on
           <span>Meal</span>
           <input data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Chicken adobo with rice" autoCapitalize="sentences" />
         </label>
-        <div className="field-row">
-          <label className="ofield" style={{ flex: 2 }}>
-            <span>Notes</span>
-            <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. leftovers for lunch" autoCapitalize="sentences" />
-          </label>
-          <label className="ofield" style={{ flex: 1 }}>
-            <span>Servings</span>
-            <input value={servings} onChange={(e) => setServings(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" />
-          </label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span className="chip-label" id="servings-label" style={{ flex: 1 }}>Servings</span>
+          <div className="stepper" role="group" aria-labelledby="servings-label">
+            <button type="button" className="step-btn" aria-label="Fewer servings" disabled={!Number(servings)}
+              onClick={() => setServings((s) => (Number(s) > 1 ? String(Number(s) - 1) : ''))}><Icon name="minus" size={20} /></button>
+            <output aria-live="polite">{servings || '–'}</output>
+            <button type="button" className="step-btn" aria-label="More servings"
+              onClick={() => setServings((s) => String((Number(s) || 0) + 1))}><Icon name="plus" size={20} /></button>
+          </div>
         </div>
+        <label className="ofield">
+          <span>Notes</span>
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. leftovers for lunch" autoCapitalize="sentences"
+            rows={Math.min(8, Math.max(1, notes.split('\n').length))} />
+        </label>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="chip-label">Ingredients</span>
