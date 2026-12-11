@@ -4,7 +4,7 @@ import { bestMatches } from '../lib/match';
 import { supabase } from '../lib/supabase';
 import { useActions } from './actions';
 import { useReadyHousehold } from './HouseholdContext';
-import { pendingEntry, todayIso } from './pantry';
+import { cookChanges, pendingEntry, todayIso } from './pantry';
 import type { Item, ListEntry, Meal, MealIngredient } from './types';
 
 export type IngredientState = 'pantry' | 'list' | 'missing';
@@ -150,7 +150,11 @@ export function useMealActions() {
       return meal;
     }
 
-    async function setStatus(meal: Meal, status: Meal['status']) {
+    /**
+     * Cooking a meal takes one portion of each linked pantry item off its stock;
+     * "Not cooked yet" puts it back. Returns the items whose stock changed.
+     */
+    async function setStatus(meal: Meal, status: Meal['status']): Promise<{ item: Item; used: number }[]> {
       setMeals((ms) => ms.map((m) => (m.id === meal.id ? { ...m, status } : m)));
       try {
         check(await db().from('meals').update({ status }).eq('id', meal.id));
@@ -158,6 +162,11 @@ export function useMealActions() {
         setMeals((ms) => ms.map((m) => (m.id === meal.id ? meal : m)));
         throw e;
       }
+      const dir = status === 'done' && meal.status !== 'done' ? -1 : meal.status === 'done' && status !== 'done' ? 1 : 0;
+      if (!dir) return [];
+      const changes = cookChanges(meal.ingredients.map((i) => i.item_id), items, dir);
+      for (const c of changes) await actions.updateItem(c.item, { stock_qty: c.qty });
+      return changes;
     }
 
     async function removeMeal(meal: Meal) {

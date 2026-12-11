@@ -66,3 +66,15 @@ describe('needsCategory', () => {
     expect(out.map((i: { name: string }) => i.name)).toEqual(['Ham', 'Tofu']);
   });
 });
+
+describe('cookChanges', () => {
+  it('takes one portion of each counted, linked item and puts it back', async () => {
+    const { cookChanges } = await import('./pantry');
+    const mk = (id: string, stock_qty: number | null, stock_unit: string | null) => ({ id, name: id, stock_qty, stock_unit, stock_note: null, archived: false }) as never;
+    const items = [mk('chicken', 1, 'kg'), mk('cabbage', 1, 'pc'), mk('garlic', null, null), mk('eggs', 0, 'pcs')];
+    const used = cookChanges(['chicken', 'cabbage', 'garlic', 'eggs', null, 'chicken'], items, -1);
+    expect(used.map((c) => [c.item.id, c.qty, c.used])).toEqual([['chicken', 0.75, 0.25], ['cabbage', 0, 1]]);
+    const back = cookChanges(['chicken'], [mk('chicken', 0.75, 'kg')], 1);
+    expect(back.map((c) => c.qty)).toEqual([1]);
+  });
+});

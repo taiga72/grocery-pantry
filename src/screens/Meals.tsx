@@ -5,7 +5,8 @@ import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { addDays, dayKey, dayLabel, ingredientState, mealOn, readinessLine, useMealActions, weekDays } from '../data/meals';
-import type { Meal } from '../data/types';
+import type { Item, Meal } from '../data/types';
+import { formatQty } from '../lib/format';
 import { MealIdeas } from './meals/MealIdeas';
 import { MealSheet, type MealPreset } from './meals/MealSheet';
 
@@ -118,9 +119,9 @@ export function Meals() {
             )}
             <div className="meal-card__actions">
               {meal.status === 'done' ? (
-                <button className="btn filled" disabled={busy} onClick={() => void run(async () => { await mealActions.setStatus(meal, 'planned'); return null; })}>Not cooked yet</button>
+                <button className="btn filled" disabled={busy} onClick={() => void run(async () => { const back = await mealActions.setStatus(meal, 'planned'); return back.length ? `Put back ${usedText(back)}.` : null; })}>Not cooked yet</button>
               ) : (
-                <button className="btn filled" disabled={busy} onClick={() => void run(async () => { await mealActions.setStatus(meal, 'done'); return `${meal.title}: cooked.`; })}>Mark cooked</button>
+                <button className="btn filled" disabled={busy} onClick={() => void run(async () => { const used = await mealActions.setStatus(meal, 'done'); return used.length ? `${meal.title}: cooked. Used ${usedText(used)}.` : `${meal.title}: cooked.`; })}>Mark cooked</button>
               )}
               <button className="btn outlined" disabled={busy} onClick={() => setSwapping(meal)}>Swap meal</button>
               <button className="icon-btn" aria-label="Edit meal" onClick={() => setEditing({ day: selected, meal })}><Icon name="edit" size={22} /></button>
@@ -181,4 +182,14 @@ export function Meals() {
 
 function noteLines(notes: string | null): string[] {
   return (notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+/** "¼ kg Chicken breast fillet, 1 Cabbage" (first three). */
+function usedText(list: { item: Item; used: number }[]): string {
+  const parts = list.map(({ item, used }) => {
+    const u = item.stock_unit;
+    const amount = !u || /^(pc|pcs|piece|pieces)$/i.test(u) ? formatQty(used) : `${formatQty(used)} ${u}`;
+    return `${amount} ${item.name}`;
+  });
+  return parts.length > 3 ? `${parts.slice(0, 3).join(', ')} and ${parts.length - 3} more` : parts.join(', ');
 }

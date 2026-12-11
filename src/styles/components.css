@@ -522,3 +522,5 @@
 }
 .batch-bar button:disabled { opacity: .38; cursor: default; }
 .batch-bar button:not(:disabled):active { background: var(--md-surface-container-highest, var(--md-surface-container)); }
+.use-btn { width: 44px; height: 44px; border-radius: 22px; color: var(--md-on-surface-variant); }
+.prow .use-btn + .cart-btn { margin-left: -8px; }

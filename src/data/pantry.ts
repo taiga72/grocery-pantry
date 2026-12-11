@@ -89,6 +89,33 @@ export function stockStep(unit: string | null): number {
   return 1;
 }
 
+/** How much one cooked dinner for two takes from stock: a piece or pack, ¼ kg, 250 g, ¼ L, 3 eggs from a dozen. */
+export function cookUse(unit: string | null): number {
+  const u = unit?.toLowerCase();
+  if (u === 'kg' || u === 'l') return 0.25;
+  if (u === 'g' || u === 'ml') return 250;
+  if (u === 'dozen') return 0.25;
+  return 1;
+}
+
+/**
+ * Stock changes for cooking (dir -1) or un-cooking (dir +1) a meal: one portion of each linked
+ * pantry item that has a counted amount. Never goes below zero.
+ */
+export function cookChanges(itemIds: (string | null)[], items: Item[], dir: 1 | -1): { item: Item; qty: number; used: number }[] {
+  const ids = [...new Set(itemIds.filter((x): x is string => !!x))];
+  const out: { item: Item; qty: number; used: number }[] = [];
+  for (const id of ids) {
+    const item = items.find((i) => i.id === id);
+    if (!item || item.archived || item.stock_qty == null || item.stock_note) continue;
+    const use = cookUse(item.stock_unit);
+    const qty = Math.max(0, Math.round((item.stock_qty + dir * use) * 1000) / 1000);
+    if (qty === item.stock_qty) continue;
+    out.push({ item, qty, used: Math.abs(qty - item.stock_qty) });
+  }
+  return out;
+}
+
 export function kindLabel(i: Item, categories: Category[]): 'Food' | 'Household' {
   return categories.find((c) => c.id === i.category_id)?.kind === 'household' ? 'Household' : 'Food';
 }

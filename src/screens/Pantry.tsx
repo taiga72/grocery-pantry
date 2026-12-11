@@ -5,7 +5,7 @@ import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { useMonthSpending } from '../data/history';
-import { expiringSoon, inPantry, isLow, needsCategory, notificationSettings, pendingEntry } from '../data/pantry';
+import { expiringSoon, inPantry, isLow, needsCategory, notificationSettings, pendingEntry, stockStep } from '../data/pantry';
 import { LIST_LABELS, type Item } from '../data/types';
 import { peso } from '../lib/format';
 import { stockText } from './pantry/stockText';
@@ -90,6 +90,22 @@ export function Pantry() {
   for (const i of ordered) {
     const key = isHousehold ? (i.section ?? 'Other') : (cat(i)?.name ?? 'No category');
     sections.set(key, [...(sections.get(key) ?? []), i]);
+  }
+
+  /** Takes one step (1 pc, ½ kg, 100 g…) off an item's stock, with undo. */
+  async function useOne(i: Item) {
+    if (i.stock_qty == null || i.stock_qty <= 0) return;
+    const qty = Math.max(0, Math.round((i.stock_qty - stockStep(i.stock_unit)) * 1000) / 1000);
+    const next = { ...i, stock_qty: qty };
+    try {
+      const added = await actions.updateItem(i, { stock_qty: qty });
+      const left = qty === 0 ? 'used up' : stockText(next);
+      snack(`${i.name}: ${left}${added ? ` · added to ${LIST_LABELS[added.list]}` : ''}`, {
+        action: { label: 'Undo', onClick: () => void actions.updateItem(next, { stock_qty: i.stock_qty }) },
+      });
+    } catch {
+      snack(`Couldn't update ${i.name}. Check your connection.`);
+    }
   }
 
   async function addToList(i: Item) {
@@ -184,6 +200,11 @@ export function Pantry() {
                       <span className="prow__title">{i.name}{low && <span className="chip low">Low</span>}</span>
                       <span className="row__sub">{[i.section && !isHousehold ? i.section : null, stockText(i)].filter(Boolean).join(' · ')}</span>
                     </Link>
+                    {i.stock_qty != null && i.stock_qty > 0 && !i.stock_note && (
+                      <button type="button" className="icon-btn use-btn" aria-label={`Use one ${i.name}`} onClick={() => void useOne(i)}>
+                        <Icon name="minus" />
+                      </button>
+                    )}
                     <button type="button" className={`icon-btn cart-btn${low && !waiting ? ' cart-btn--low' : ''}`}
                       aria-label={waiting ? `${i.name} is on the list` : `Add ${i.name} to list`} aria-pressed={waiting}
                       onClick={() => void addToList(i)}>
