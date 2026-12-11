@@ -33,7 +33,7 @@ export function Settings() {
           <span style={{ fontSize: 32, letterSpacing: 4, fontWeight: 500 }} aria-label={`Invite code ${household.invite_code.split('').join(' ')}`}>
             {household.invite_code}
           </span>
-          <span style={{ fontSize: 14 }}>On their phone: open the app, sign in with their email, choose "Join with code" and enter this code.</span>
+          <span style={{ fontSize: 14 }}>On their phone: open the app, tap "Create account", then choose "Join with code" and enter this code.</span>
           <button className="btn filled" style={{ alignSelf: 'flex-start' }} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy code'}</button>
         </section>
         <section className="card">

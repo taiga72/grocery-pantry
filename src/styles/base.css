@@ -141,3 +141,4 @@ a.card:hover { color: inherit; filter: brightness(0.98); }
 .center-page { flex: 1; overflow-y: auto; padding: 48px 24px 32px; display: flex; flex-direction: column; gap: 20px; }
 .center-page h1 { font-size: 28px; font-weight: 400; }
 .center-page p { font-size: 16px; line-height: 1.5; color: var(--md-on-surface-variant); }
+.error-text { font-size: 14px; line-height: 1.4; color: var(--md-error); }
