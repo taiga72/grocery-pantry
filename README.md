@@ -87,3 +87,7 @@ npm run build   # typecheck + production build
    snack card + limit, price changes, recent trips), Home overview
 6. ✅ Kusina name and icon, installable app (manifest, service worker, offline shell), Web Push: once-a-day
    notification for expiring items, low stock, shopping day and tonight's meal (`api/push.ts`, hourly Supabase pg_cron job)
+
+## Daily snapshots (optional)
+
+Supabase → **SQL Editor** → paste all of `supabase/migrations/20261213000000_snapshots.sql` → **Run**. Kusina then saves a copy of your data every night at 3 AM (Manila) and keeps 14 days; Settings › Your data › Back up and restore lists them with a Roll back button. It needs pg_cron, which the Reminders setup already turned on.

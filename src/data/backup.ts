@@ -123,3 +123,38 @@ export async function saveBackupFile(b: Backup): Promise<void> {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** A nightly (or before-restore) copy kept online for 14 days; see supabase/migrations/20261213000000_snapshots.sql. */
+export interface SnapshotInfo {
+  id: string;
+  created_at: string;
+  reason: string;
+  summary: Partial<Record<'items' | 'receipts' | 'meals' | 'categories' | 'list_entries', number>>;
+}
+
+/** Null when the snapshots table hasn't been set up in Supabase yet. */
+export async function listSnapshots(householdId: string): Promise<SnapshotInfo[] | null> {
+  const r = await db().from('snapshots').select('id, created_at, reason, summary').eq('household_id', householdId).order('created_at', { ascending: false }).limit(40);
+  if (r.error) {
+    if (/snapshots|does not exist|PGRST205|42P01/i.test(`${r.error.message} ${(r.error as { code?: string }).code ?? ''}`)) return null;
+    throw new Error(r.error.message);
+  }
+  return (r.data ?? []) as SnapshotInfo[];
+}
+
+export async function loadSnapshot(id: string): Promise<Backup> {
+  const row = check(await db().from('snapshots').select('data').eq('id', id).single()) as { data: unknown };
+  return parseBackup(JSON.stringify(row.data));
+}
+
+/** Saves a snapshot of what's there now (before a restore). False when snapshots aren't set up. */
+export async function snapshotNow(householdId: string, why = 'before restore'): Promise<boolean> {
+  const r = await db().rpc('take_snapshot', { hid: householdId, why });
+  return !r.error;
+}
+
+/** "item"/"items" words for a snapshot's counts. */
+export function snapshotSummary(s: SnapshotInfo['summary']): string {
+  const n = (k: keyof SnapshotInfo['summary'], one: string, many: string) => `${s[k] ?? 0} ${(s[k] ?? 0) === 1 ? one : many}`;
+  return [n('items', 'item', 'items'), n('receipts', 'receipt', 'receipts'), n('meals', 'meal', 'meals')].join(' · ');
+}
