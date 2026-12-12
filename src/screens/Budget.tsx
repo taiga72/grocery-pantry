@@ -25,6 +25,7 @@ import { useReadyHousehold } from '../data/HouseholdContext';
 import { todayIso } from '../data/pantry';
 import type { Category, CategoryColor } from '../data/types';
 import { peso, pesoExact, shortDate } from '../lib/format';
+import { errorText } from '../lib/errors';
 
 export function Budget() {
   const { household, entries, categories, items } = useReadyHousehold();
@@ -305,7 +306,7 @@ export function BudgetSheet({ onClose }: { onClose: () => void }) {
       onClose();
       snack(`Spending limit set to ${peso(Math.round(n))} a month.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setBusy(false);
     }
   }
@@ -345,7 +346,7 @@ function SnackLimitSheet({ current, onClose }: { current: number | null; onClose
       onClose();
       snack(clear ? 'Snack limit removed.' : `Snack limit set to ${peso(Math.round(n))} a month.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setBusy(false);
     }
   }

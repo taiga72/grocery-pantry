@@ -6,6 +6,7 @@ import { ingredientState, useMealActions } from '../../data/meals';
 import { clock, findTimers, parseSteps, shortDuration, stepsToNotes, type CookTimer } from '../../lib/cooking';
 import { writeRecipeSteps } from '../../lib/scanApi';
 import { useSwipeToClose } from '../../lib/useSwipeToClose';
+import { errorText } from '../../lib/errors';
 
 interface RunningTimer {
   id: string;
@@ -152,7 +153,7 @@ export function CookMode({ mealId, onClose }: { mealId: string; onClose: () => v
       await mealActions.saveMeal({ date: meal.date, title: meal.title, notes: stepsToNotes(head, r.steps), servings: meal.servings, ingredients: meal.ingredients }, meal);
       setAt(0);
     } catch (e) {
-      snack(e instanceof Error ? e.message : String(e));
+      snack(errorText(e));
     } finally {
       setWriting(false);
     }

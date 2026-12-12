@@ -2,6 +2,17 @@ import { forgetAll } from '../lib/screenCache';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { fetchAll } from '../lib/fetchAll';
+
+/** Every row of a query (paged past Supabase's 1000-row cap), in the { data, error } shape of a normal query. */
+type Ranged = { range: (a: number, b: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> };
+async function pagedResult(query: () => Ranged): Promise<{ data: unknown[]; error: Error | null }> {
+  try {
+    return { data: await fetchAll((a, b) => query().range(a, b)), error: null };
+  } catch (e) {
+    return { data: [], error: e as Error };
+  }
+}
 import type { Category, Household, Item, ListEntry, Location, Meal, Member } from './types';
 
 type Status = 'loading' | 'signed-out' | 'no-household' | 'ready' | 'error';
@@ -98,8 +109,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         supabase.from('household_members').select('household_id, user_id, display_name').eq('household_id', hid),
         supabase.from('categories').select('*').eq('household_id', hid).order('sort'),
         supabase.from('locations').select('*').eq('household_id', hid).order('sort'),
-        supabase.from('items').select('*').eq('household_id', hid).order('name'),
-        supabase.from('list_entries').select('*').eq('household_id', hid).order('sort'),
+        pagedResult(() => supabase!.from('items').select('*').eq('household_id', hid).order('name').order('id')),
+        pagedResult(() => supabase!.from('list_entries').select('*').eq('household_id', hid).order('sort').order('id')),
         supabase.from('meals').select('*').eq('household_id', hid).gte('date', sinceDay).order('date'),
       ]);
       for (const r of [h, mem, cats, locs, its, ents, mls]) if (r.error) throw r.error;

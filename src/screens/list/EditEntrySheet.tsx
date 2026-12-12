@@ -7,6 +7,7 @@ import { useReadyHousehold } from '../../data/HouseholdContext';
 import { type ListEntry } from '../../data/types';
 import { QtyPicker } from '../../components/QtyPicker';
 import type { Qty } from '../../lib/qty';
+import { errorText } from '../../lib/errors';
 
 export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: () => void }) {
   const { categories } = useReadyHousehold();
@@ -38,7 +39,7 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setBusy(false);
     }
   }
@@ -50,7 +51,7 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
       onClose();
       snack(`Removed ${entry.name}`, { action: { label: 'Undo', onClick: () => void actions.restoreEntry(entry).catch(() => snack("Couldn't undo")) } });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setBusy(false);
     }
   }

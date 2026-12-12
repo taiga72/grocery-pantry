@@ -1,4 +1,5 @@
 import { useRefreshTick } from '../lib/refresh';
+import { fetchAll } from '../lib/fetchAll';
 import { cached, remember } from '../lib/screenCache';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
@@ -23,11 +24,9 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 }
 
 async function linesFor(receiptIds: string[]): Promise<ReceiptLine[]> {
-  const out: ReceiptLine[] = [];
-  for (let i = 0; i < receiptIds.length; i += 50) {
-    const chunk = receiptIds.slice(i, i + 50);
-    out.push(...(check(await db().from('receipt_lines').select('*').in('receipt_id', chunk)) as ReceiptLine[]));
-  }
+  const chunks: string[][] = [];
+  for (let i = 0; i < receiptIds.length; i += 50) chunks.push(receiptIds.slice(i, i + 50));
+  const out = (await Promise.all(chunks.map((chunk) => fetchAll<ReceiptLine>((a, b) => db().from('receipt_lines').select('*').in('receipt_id', chunk).order('id').range(a, b))))).flat();
   return out.sort((a, b) => a.position - b.position);
 }
 

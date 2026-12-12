@@ -6,6 +6,7 @@ import { useReadyHousehold } from '../../data/HouseholdContext';
 import { dayLabel, linkIngredients, useAllDishes, useMealActions } from '../../data/meals';
 import type { Meal, MealIngredient } from '../../data/types';
 import { bestMatches } from '../../lib/match';
+import { errorText } from '../../lib/errors';
 
 /** Plan or edit the meal for one day. Past meals can be picked again in one tap. */
 export interface MealPreset {
@@ -72,7 +73,7 @@ export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: 
       onClose();
       snack(meal ? 'Meal saved.' : `Planned for ${dayLabel(day, { weekday: 'long' })}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setBusy(false);
     }
   }
@@ -85,7 +86,7 @@ export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: 
       onClose();
       snack('Meal removed.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setBusy(false);
     }
   }

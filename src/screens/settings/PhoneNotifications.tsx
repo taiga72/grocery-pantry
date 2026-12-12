@@ -4,6 +4,7 @@ import { useSnackbar } from '../../components/Snackbar';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { isIOS, pushState, sendTest, turnOff, turnOn, type PushState } from '../../lib/push';
 import { supabase } from '../../lib/supabase';
+import { errorText } from '../../lib/errors';
 
 /** "Notifications on this phone": turn on / off, send a test, or how to get there on iPhone. */
 export function PhoneNotifications() {
@@ -28,7 +29,7 @@ export function PhoneNotifications() {
       const msg = await fn();
       if (msg) snack(msg);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setState(await pushState().catch(() => 'unsupported' as const));
       setBusy(false);

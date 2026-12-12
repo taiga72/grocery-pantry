@@ -4,6 +4,7 @@ import { useSnackbar } from '../../components/Snackbar';
 import { useActions } from '../../data/actions';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import type { ListKind } from '../../data/types';
+import { errorText } from '../../lib/errors';
 
 /** Finishes one shopping trip for everything checked off (older Weekly / Every 2 weeks entries fold into the same trip). */
 export function FinishTripSheet({ onClose }: { onClose: () => void }) {
@@ -32,7 +33,7 @@ export function FinishTripSheet({ onClose }: { onClose: () => void }) {
       onClose();
       snack(back ? `Trip done. ${back} item${back === 1 ? '' : 's'} back on the list.` : 'Trip done.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setBusy(false);
     }
   }

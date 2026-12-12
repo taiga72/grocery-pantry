@@ -11,6 +11,7 @@ import { bestMatches } from '../../lib/match';
 import { pesoExact, shortDate } from '../../lib/format';
 import { lookupBarcode } from '../../lib/scanApi';
 import { stockText } from '../pantry/stockText';
+import { errorText } from '../../lib/errors';
 
 type State =
   | { step: 'type' }
@@ -73,7 +74,7 @@ export function BarcodeSheet({ code: scanned, onClose }: { code: string | null; 
       onClose();
       snack(msg);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setBusy(false);
     }
   }

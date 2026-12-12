@@ -9,6 +9,7 @@ import { type Item } from '../../data/types';
 import { peso } from '../../lib/format';
 import { bestMatches } from '../../lib/match';
 import type { ParsedPriceTag } from '../../lib/scanApi';
+import { errorText } from '../../lib/errors';
 
 const PER_LABEL = { pc: 'pc', kg: 'kg', pack: 'pack' } as const;
 
@@ -73,7 +74,7 @@ export function PriceTagSheet({ tag, onClose }: { tag: ParsedPriceTag; onClose: 
       onClose();
       snack(msg);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setBusy(false);
     }
   }

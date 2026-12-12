@@ -12,6 +12,7 @@ import { MealDetailsSheet } from './meals/MealDetailsSheet';
 import { MealIdeas } from './meals/MealIdeas';
 import { MealSheet, type MealPreset } from './meals/MealSheet';
 import { MoveMealSheet } from './meals/MoveMealSheet';
+import { errorText } from '../lib/errors';
 
 export function Meals() {
   const { meals, items, entries } = useReadyHousehold();
@@ -106,7 +107,7 @@ export function Meals() {
       const msg = await fn();
       if (msg) snack(msg);
     } catch (e) {
-      snack(e instanceof Error ? e.message : String(e));
+      snack(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -123,7 +124,7 @@ export function Meals() {
     try {
       await mealActions.swapDays(m, day);
     } catch (e) {
-      snack(e instanceof Error ? e.message : String(e));
+      snack(errorText(e));
       return;
     }
     const where = dayLabel(day, day.slice(0, 7) === from.slice(0, 7) && Math.abs(Date.parse(day) - Date.parse(from)) < 7 * 86_400_000 ? { weekday: 'long' } : { weekday: 'short', month: 'short', day: 'numeric' });
@@ -132,7 +133,7 @@ export function Meals() {
         label: 'Undo',
         onClick: () => {
           const now = live.current.meals.find((x) => x.id === m.id);
-          if (now) void live.current.mealActions.swapDays(now, from).catch((e) => snack(e instanceof Error ? e.message : String(e)));
+          if (now) void live.current.mealActions.swapDays(now, from).catch((e) => snack(errorText(e)));
         },
       },
     });

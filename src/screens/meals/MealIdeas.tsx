@@ -5,6 +5,7 @@ import { ideaToMeal, loadIdeas, pantryForIdeas, recentTitles, saveIdeas, type Sa
 import { dayKey } from '../../data/meals';
 import { suggestMeals, type MealIdea } from '../../lib/scanApi';
 import type { MealPreset } from './MealSheet';
+import { errorText } from '../../lib/errors';
 
 /**
  * "Ideas from your pantry". Gemini is asked only when the button is tapped; the last ideas stay on
@@ -29,7 +30,7 @@ export function MealIdeas({ dayName, onPlan }: { dayName: string; onPlan: (prese
       setSaved(next);
       setOpen(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }

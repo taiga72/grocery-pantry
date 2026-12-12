@@ -14,6 +14,7 @@ import { nameKey } from '../../data/aisles';
 import type { ReceiptLine } from '../../data/types';
 import { peso, pesoExact, shortDate } from '../../lib/format';
 import { tripDate, tripSub } from './Trips';
+import { errorText } from '../../lib/errors';
 
 export function TripDetails() {
   const { id = '' } = useParams();
@@ -67,7 +68,7 @@ export function TripDetails() {
       snack(`Date changed to ${shortDate(day)}.`);
       state.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -81,7 +82,7 @@ export function TripDetails() {
       navigate('/trips', { replace: true });
       snack('Trip deleted.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setBusy(false);
       setConfirming(false);
     }
@@ -190,7 +191,7 @@ function AddToPantrySheet({ lines, purchasedOn, store, onClose, onDone }: {
       const n = await scan.addLinesToPantry(lines.filter((l) => picked.has(l.id)), purchasedOn, store);
       onDone(n);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setBusy(false);
     }
   }

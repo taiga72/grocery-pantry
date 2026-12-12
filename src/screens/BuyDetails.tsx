@@ -10,6 +10,7 @@ import { buildBought, howOften, perLabel, usePurchaseData, type Purchase } from 
 import { pendingEntry } from '../data/pantry';
 import { nameKey } from '../data/aisles';
 import { formatQty, peso, shortDate } from '../lib/format';
+import { errorText } from '../lib/errors';
 
 /** One thing you buy: last price, each store, how the price moved, every purchase. */
 export function BuyDetails() {
@@ -75,7 +76,7 @@ export function BuyDetails() {
         });
       snack(e ? `${b!.name} added to your shopping list.` : `${b!.name} is already on your list.`);
     } catch (err) {
-      snack(err instanceof Error ? err.message : String(err));
+      snack(errorText(err));
     } finally {
       setBusy(false);
     }

@@ -7,6 +7,7 @@ import { locationFor, smartDefaults } from '../../data/aisles';
 import { FULL } from '../../data/pantry';
 import type { Item } from '../../data/types';
 import type { ParsedProduct } from '../../lib/scanApi';
+import { errorText } from '../../lib/errors';
 
 type Row = { key: number; on: boolean; name: string; known: Item | null; locationId: string | null; categoryId: string | null; bestBefore: string | null; count: number | null };
 
@@ -70,7 +71,7 @@ export function PhotoItems({ products, fallbackLocationId, onBack, onDone }: {
       onDone();
       snack([added ? `Added ${added} item${added === 1 ? '' : 's'}` : null, marked ? `${added ? 'marked' : 'Marked'} ${marked} as Have it` : null].filter(Boolean).join(', '));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setBusy(false);
     }
   }

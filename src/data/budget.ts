@@ -1,4 +1,5 @@
 import { cached, remember } from '../lib/screenCache';
+import { fetchAll } from '../lib/fetchAll';
 import { useRefreshTick } from '../lib/refresh';
 /** Budget: one combined monthly budget for food and household, planned from the lists, spent from receipts. */
 import { useEffect, useState } from 'react';
@@ -8,6 +9,7 @@ import { nameKey } from './aisles';
 import { todayIso } from './pantry';
 import { listEntries, listProgress, RUNS_PER_MONTH } from './selectors';
 import type { Category, Household, Item, ListEntry, ListKind, Receipt, ReceiptLine } from './types';
+import { errorText } from '../lib/errors';
 
 export type Period = 'week' | 'month';
 
@@ -235,10 +237,6 @@ function db() {
   if (!supabase) throw new Error('Not connected');
   return supabase;
 }
-function check<T>(r: { data: T; error: { message: string } | null }): T {
-  if (r.error) throw new Error(r.error.message);
-  return r.data;
-}
 
 export interface SpendingData {
   receipts: Receipt[];
@@ -255,18 +253,20 @@ export function useSpendingData(): { data: SpendingData | null; error: string | 
     let live = true;
     (async () => {
       const from = previousMonth().from;
-      const receipts = check(await db().from('receipts').select('*').gte('purchased_on', from).order('purchased_on', { ascending: false })) as Receipt[];
-      const lines: ReceiptLine[] = [];
-      for (let i = 0; i < receipts.length; i += 50) {
-        lines.push(...(check(await db().from('receipt_lines').select('*').in('receipt_id', receipts.slice(i, i + 50).map((r) => r.id))) as ReceiptLine[]));
-      }
-      const history = check(
-        await db().from('price_history').select('item_id, price, per_unit, source, observed_on').order('observed_on', { ascending: false }).limit(1000),
-      ) as HistoryRow[];
+      // Price moves need each item's latest and previous price: a year of history covers items bought rarely.
+      // It doesn't depend on the receipts, so it loads alongside them (each wait is a round trip on a phone).
+      const yearAgo = new Date(Date.now() - 366 * 86400_000).toISOString().slice(0, 10);
+      const historyP = fetchAll<HistoryRow>((a, b) => db().from('price_history').select('item_id, price, per_unit, source, observed_on')
+        .gte('observed_on', yearAgo).order('observed_on', { ascending: false }).order('id').range(a, b), 20_000);
+      const receipts = await fetchAll<Receipt>((a, b) => db().from('receipts').select('*').gte('purchased_on', from).order('purchased_on', { ascending: false }).order('id').range(a, b));
+      const chunks: string[][] = [];
+      for (let i = 0; i < receipts.length; i += 50) chunks.push(receipts.slice(i, i + 50).map((r) => r.id));
+      const lines = (await Promise.all(chunks.map((ids) => fetchAll<ReceiptLine>((a, b) => db().from('receipt_lines').select('*').in('receipt_id', ids).order('id').range(a, b))))).flat();
+      const history = await historyP;
       const data = { receipts, lines, history };
       remember(`spending:${household.id}`, data);
       if (live) setState({ data, error: null });
-    })().catch((e) => live && setState((s) => (s.data ? s : { data: null, error: e instanceof Error ? e.message : String(e) })));
+    })().catch((e) => live && setState((s) => (s.data ? s : { data: null, error: errorText(e) })));
     return () => {
       live = false;
     };

@@ -11,6 +11,7 @@ import { type Category, type Item, type ListEntry, type Location, type Trip } fr
 import { peso, pesoExact, shortDate } from '../../lib/format';
 import { clearReceiptRead, loadReceiptRead, saveReceiptRead, type ReceiptRead } from './receiptStore';
 import { ReviewLineSheet } from './ReviewLineSheet';
+import { errorText } from '../../lib/errors';
 
 const SNACKY = new Set(['Snack', 'Processed meat', 'Drinks']);
 
@@ -122,7 +123,7 @@ export function ReceiptReview() {
       snack(r.past ? 'Saved to Past trips.' : `Receipt saved${parts.length ? `: ${parts.join(', ')}` : ''}.`);
       navigate(r.tripId ? `/trips/${r.tripId}` : '/trips', { replace: true });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setSaving(false);
     }
   }

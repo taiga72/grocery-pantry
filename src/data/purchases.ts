@@ -1,4 +1,5 @@
 import { cached, remember } from '../lib/screenCache';
+import { fetchAll } from '../lib/fetchAll';
 import { useRefreshTick } from '../lib/refresh';
 /** "What I buy": every item from scanned receipts with what you paid, where, how often, and whether the price moved. No stock counting. */
 import { useEffect, useState } from 'react';
@@ -8,6 +9,7 @@ import { nameKey } from './aisles';
 import { isScanned } from './history';
 import { useReadyHousehold } from './HouseholdContext';
 import type { Category, Item, Receipt, ReceiptLine } from './types';
+import { errorText } from '../lib/errors';
 
 export interface Purchase {
   lineId: string;
@@ -151,12 +153,8 @@ function db() {
   if (!supabase) throw new Error('Not connected');
   return supabase;
 }
-function check<T>(r: { data: T; error: { message: string } | null }): T {
-  if (r.error) throw new Error(r.error.message);
-  return r.data;
-}
 
-/** Every receipt from the last 12 months with its lines (a household has a few hundred lines a year). */
+/** Every receipt from the last 12 months with its lines (a busy household has a few thousand lines a year, so every read pages past Supabase's 1000-row cap). */
 export function usePurchaseData(): { data: PurchaseData | null; error: string | null } {
   const { household } = useReadyHousehold();
   const tick = useRefreshTick();
@@ -167,14 +165,14 @@ export function usePurchaseData(): { data: PurchaseData | null; error: string | 
       const since = new Date();
       since.setFullYear(since.getFullYear() - 1);
       const from = since.toISOString().slice(0, 10);
-      const receipts = check(await db().from('receipts').select('*').gte('purchased_on', from).order('purchased_on', { ascending: false })) as Receipt[];
-      const lines: ReceiptLine[] = [];
-      for (let i = 0; i < receipts.length; i += 50) {
-        lines.push(...(check(await db().from('receipt_lines').select('*').in('receipt_id', receipts.slice(i, i + 50).map((r) => r.id))) as ReceiptLine[]));
-      }
+      const receipts = await fetchAll<Receipt>((a, b) => db().from('receipts').select('*').gte('purchased_on', from).order('purchased_on', { ascending: false }).order('id').range(a, b));
+      // Lines in chunks of 50 receipts (keeps the URL short), all chunks at once.
+      const chunks: string[][] = [];
+      for (let i = 0; i < receipts.length; i += 50) chunks.push(receipts.slice(i, i + 50).map((r) => r.id));
+      const lines = (await Promise.all(chunks.map((ids) => fetchAll<ReceiptLine>((a, b) => db().from('receipt_lines').select('*').in('receipt_id', ids).order('id').range(a, b))))).flat();
       const data = remember(`purchases:${household.id}`, { receipts, lines });
       if (live) setState({ data, error: null });
-    })().catch((e) => live && setState((s) => (s.data ? s : { data: null, error: e instanceof Error ? e.message : String(e) })));
+    })().catch((e) => live && setState((s) => (s.data ? s : { data: null, error: errorText(e) })));
     return () => {
       live = false;
     };

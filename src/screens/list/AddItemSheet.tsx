@@ -10,6 +10,7 @@ import { type ListEntry, type ListKind } from '../../data/types';
 import { qtyLabel } from '../../lib/format';
 import { bestMatches } from '../../lib/match';
 import { parseQty, qtyText, addQty, scalePrice } from '../../lib/qty';
+import { errorText } from '../../lib/errors';
 
 
 export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKind; initialName?: string; onClose: () => void }) {
@@ -72,7 +73,7 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }

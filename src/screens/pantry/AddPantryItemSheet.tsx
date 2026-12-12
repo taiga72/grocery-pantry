@@ -14,6 +14,7 @@ import type { Location } from '../../data/types';
 import { bestMatches } from '../../lib/match';
 import { LevelPicker } from '../../components/LevelPicker';
 import { DateField } from '../../components/DateField';
+import { errorText } from '../../lib/errors';
 
 export function AddPantryItemSheet({ location, initialName = '', onClose }: { location: Location; initialName?: string; onClose: () => void }) {
   const { items, categories, locations } = useReadyHousehold();
@@ -81,7 +82,7 @@ export function AddPantryItemSheet({ location, initialName = '', onClose }: { lo
         action: { label: 'Undo', onClick: () => void actions.updateItem({ ...existing, stock_qty: level, stock_unit: '%' }, { stock_qty: existing.stock_qty, stock_unit: existing.stock_unit, stock_note: existing.stock_note, track_stock: existing.track_stock }) },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setBusy(false);
     }
   }
@@ -104,7 +105,7 @@ export function AddPantryItemSheet({ location, initialName = '', onClose }: { lo
       onClose();
       snack(`Added ${item.name} to ${locations.find((l) => l.id === locationId)?.name}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setBusy(false);
     }
   }
