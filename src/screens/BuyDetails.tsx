@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Bone, SkeletonCard, SkeletonGroup, SkeletonRows } from '../components/Skeleton';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
@@ -36,7 +37,15 @@ export function BuyDetails() {
       <div className="screen">
         {back}
         <div className="scroll">
-          {error ? <p className="error-text" role="alert">{error}</p> : data ? <p className="placeholder">This item isn't on any receipt from the last year.</p> : <p className="muted">Loading…</p>}
+          {error ? <p className="error-text" role="alert">{error}</p> : data ? <p className="placeholder">This item isn't on any receipt from the last year.</p> : (
+            <SkeletonGroup label="Loading this item">
+              <Bone w={90} h={12} style={{ marginLeft: 4 }} />
+              <Bone w="70%" h={34} r={10} style={{ marginLeft: 4 }} />
+              <SkeletonCard />
+              <Bone h={180} r={26} />
+              <SkeletonRows rows={3} avatar={false} />
+            </SkeletonGroup>
+          )}
         </div>
       </div>
     );

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { SkeletonGroup, SkeletonRows } from '../../components/Skeleton';
 import { SubScreenBar } from '../../components/SubScreenBar';
 import { useTrips, type TripView } from '../../data/history';
 import { peso } from '../../lib/format';
@@ -25,7 +26,7 @@ export function Trips() {
     <div className="screen">
       <SubScreenBar title="Past trips" />
       <div className="scroll" style={{ gap: 12 }}>
-        {trips.status === 'loading' && <p className="placeholder" aria-busy="true">Loading…</p>}
+        {trips.status === 'loading' && <SkeletonGroup label="Loading trips"><SkeletonRows rows={4} avatar={false} /></SkeletonGroup>}
         {trips.status === 'error' && <p className="error-text" role="alert">{trips.error}</p>}
         {trips.status === 'ready' &&
           (trips.data.length ? (

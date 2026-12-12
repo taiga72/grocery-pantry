@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Bone, SkeletonGroup, SkeletonRows } from '../components/Skeleton';
 import { Link } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet';
 import { Icon } from '../components/Icon';
@@ -68,25 +69,32 @@ export function Budget() {
           <BudgetRing rows={rows.filter((r) => r.spent > 0)} total={Math.max(plan.budget, spent)} categories={categories} />
           <div className="ring-card__center">
             <span className="muted">Spent in {month.label}</span>
-            <b>{data ? peso(spent) : '…'}</b>
+            {data ? <b>{peso(spent)}</b> : <Bone w={130} h={34} r={10} style={{ margin: '6px auto' }} />}
             <button type="button" className="ring-card__budget" onClick={() => setBudgetOpen(true)}>of {peso(plan.budget)} limit <Icon name="edit" size={14} /></button>
           </div>
-          <span className={`pill-tag ${spent > plan.budget ? 'pill-tag--over' : 'pill-tag--ok'}`}>
-            {spent > plan.budget ? `${peso(spent - plan.budget)} over your limit` : `${peso(plan.budget - spent)} left to spend`}
-          </span>
+          {data ? (
+            <span className={`pill-tag ${spent > plan.budget ? 'pill-tag--over' : 'pill-tag--ok'}`}>
+              {spent > plan.budget ? `${peso(spent - plan.budget)} over your limit` : `${peso(plan.budget - spent)} left to spend`}
+            </span>
+          ) : <Bone w={150} h={26} r={13} style={{ margin: '0 auto' }} />}
           <span className="ring-card__foot">
             {data ? (
               <>{trips ? `${trips} trip${trips === 1 ? '' : 's'}` : 'No trips yet'} · {daysLeft} day{daysLeft === 1 ? '' : 's'} to go</>
             ) : spending.error ? (
               <span className="error-text">{spending.error}</span>
             ) : (
-              'Loading spending…'
+              <Bone w={140} h={11} style={{ margin: '0 auto' }} />
             )}
           </span>
         </section>
 
         <div className="stack-cards" aria-label="By category">
-          {spentRows.length === 0 && <p className="placeholder">{data ? 'Scan a receipt and your spending shows up here by category.' : 'Loading…'}</p>}
+          {!data && !spending.error && (
+            <SkeletonGroup label="Loading spending" style={{ gap: 0 }}>
+              {[0, 1, 2].map((i) => <Bone key={i} h={72} r={26} style={{ marginTop: i ? -14 : 0 }} />)}
+            </SkeletonGroup>
+          )}
+          {data && spentRows.length === 0 && <p className="placeholder">Scan a receipt and your spending shows up here by category.</p>}
           {spentRows.map((r, i) => (
             <CategoryCard key={r.key} row={r} index={i} categories={categories}
               open={openKey === r.key} onToggle={() => setOpenKey((k) => (k === r.key ? null : r.key))} periodLabel={`in ${month.label}`} />
@@ -98,9 +106,9 @@ export function Budget() {
         )}
 
         <h2 className="section-title">Price changes from your receipts</h2>
-        <div className="white-card">
+        {!data ? <SkeletonRows rows={2} avatar={false} /> : <div className="white-card">
           {moves.length === 0 ? (
-            <p className="placeholder">{data ? 'No price changes yet. Scan receipts to track them.' : 'Loading…'}</p>
+            <p className="placeholder">No price changes yet. Scan receipts to track them.</p>
           ) : (
             moves.map((m) => (
               <Link key={`${m.itemId}${m.per}`} to={`/pantry/buy/i-${m.itemId}`} className="price-row">
@@ -113,15 +121,15 @@ export function Budget() {
               </Link>
             ))
           )}
-        </div>
+        </div>}
 
         <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 className="section-title">Recent trips</h2>
           <Link to="/trips" className="btn text">All trips</Link>
         </span>
-        <div className="white-card">
+        {!data ? <SkeletonRows rows={3} avatar={false} /> : <div className="white-card">
           {recent.length === 0 ? (
-            <p className="placeholder">{data ? 'Finish a trip or scan a receipt and it shows up here.' : 'Loading…'}</p>
+            <p className="placeholder">Finish a trip or scan a receipt and it shows up here.</p>
           ) : (
             dedupeTrips(recent).slice(0, 4).map((r) => (
               <Link key={r.id} to={r.trip_id ? `/trips/${r.trip_id}` : '/trips'} className="trip-card">
@@ -133,7 +141,7 @@ export function Budget() {
               </Link>
             ))
           )}
-        </div>
+        </div>}
       </div>
       {budgetOpen && <BudgetSheet onClose={() => setBudgetOpen(false)} />}
       {limitOpen && <SnackLimitSheet current={limitMonthly} onClose={() => setLimitOpen(false)} />}

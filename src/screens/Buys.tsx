@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Bone, SkeletonGroup, SkeletonHeading, SkeletonRows } from '../components/Skeleton';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { LetterAvatar } from '../components/LetterAvatar';
@@ -74,10 +75,12 @@ export function Buys() {
           <Link to="/budget" className="card dark buys-sum">
             <span>
               <span className="muted" style={{ fontSize: 13 }}>{month.label} so far</span>
-              <span className="money">{data ? peso(monthTotal) : '…'}</span>
-              <span className="muted" style={{ fontSize: 13 }}>
-                {monthThings} thing{monthThings === 1 ? '' : 's'} · {monthReceipts.length} trip{monthReceipts.length === 1 ? '' : 's'}
-              </span>
+              {data ? <span className="money">{peso(monthTotal)}</span> : <Bone w={140} h={30} r={10} style={{ margin: '4px 0' }} />}
+              {data ? (
+                <span className="muted" style={{ fontSize: 13 }}>
+                  {monthThings} thing{monthThings === 1 ? '' : 's'} · {monthReceipts.length} trip{monthReceipts.length === 1 ? '' : 's'}
+                </span>
+              ) : <Bone w={100} h={11} />}
             </span>
             {wentUp.length > 0 && <span className="buys-sum__up">{wentUp.length} went up</span>}
           </Link>
@@ -97,6 +100,14 @@ export function Buys() {
           </p>
         )}
 
+        {!data && !error && (
+          <SkeletonGroup label="Loading what you buy">
+            <SkeletonHeading />
+            <SkeletonRows rows={3} />
+            <SkeletonHeading w={90} />
+            <SkeletonRows rows={2} />
+          </SkeletonGroup>
+        )}
         {data && !bought.length && (
           <section className="card" style={{ gap: 10 }}>
             <span style={{ fontSize: 17, fontWeight: 700 }}>Scan a receipt to start</span>

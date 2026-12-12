@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { SkeletonCard, SkeletonGroup, SkeletonHeading, SkeletonRows } from '../../components/Skeleton';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Icon } from '../../components/Icon';
@@ -31,7 +32,13 @@ export function TripDetails() {
       <div className="screen">
         <SubScreenBar title="Trip" />
         <div className="scroll">
-          {state.status === 'loading' && <p className="placeholder" aria-busy="true">Loading…</p>}
+          {state.status === 'loading' && (
+            <SkeletonGroup label="Loading trip">
+              <SkeletonCard />
+              <SkeletonHeading />
+              <SkeletonRows rows={4} avatar={false} />
+            </SkeletonGroup>
+          )}
           {state.status === 'error' && <p className="error-text" role="alert">{state.error}</p>}
           {state.status === 'ready' && <p className="placeholder">This trip wasn't found.</p>}
         </div>

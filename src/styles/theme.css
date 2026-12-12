@@ -678,3 +678,23 @@ body { background: var(--canvas); }
 [data-theme='dark'] .buy-chart__bar { background: #3A3A40; }
 .bento__tile .big-num.bento__money { font-size: 28px; letter-spacing: -0.03em; }
 [data-theme='dark'] .buy-chart__bar--now { background: var(--accent); }
+
+/* Skeleton loading: soft shapes with a slow shimmer; a gentle pulse when motion is reduced. */
+:root { --sk-a: #E7E7E3; --sk-b: #F4F4F1; }
+[data-theme='dark'] { --sk-a: #26262B; --sk-b: #34343A; }
+.card.dark { --sk-a: #2A2A30; --sk-b: #3A3A41; }
+[data-theme='dark'] .card.dark { --sk-a: #313137; --sk-b: #44444C; }
+.sk {
+  display: block; flex: none; max-width: 100%;
+  background: linear-gradient(100deg, var(--sk-a) 30%, var(--sk-b) 50%, var(--sk-a) 70%);
+  background-size: 300% 100%;
+  animation: sk-shimmer 1.6s ease-in-out infinite;
+}
+@keyframes sk-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes sk-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .sk { background: var(--sk-a); animation: sk-pulse 2s ease-in-out infinite; }
+}
+.sk-row { display: flex; align-items: center; gap: 12px; padding: 14px; min-height: 64px; }
+.sk-row + .sk-row { border-top: 1px solid var(--md-outline-variant); }
+.sk-inline { display: inline-block; vertical-align: middle; }

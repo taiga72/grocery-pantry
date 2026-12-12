@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { AppSkeleton } from './components/Skeleton';
 import { BottomNav } from './components/BottomNav';
 import { SnackbarProvider } from './components/Snackbar';
 import { useHousehold } from './data/HouseholdContext';
@@ -32,7 +33,7 @@ function Gate() {
   const { status, error, reload } = useHousehold();
   switch (status) {
     case 'loading':
-      return <main className="center-page" aria-busy="true"><p>Loading…</p></main>;
+      return <AppSkeleton />;
     case 'signed-out':
       return <SignIn />;
     case 'no-household':

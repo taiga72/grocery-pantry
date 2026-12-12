@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
+import { Bone } from '../components/Skeleton';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { linesIn, periodRange, previousMonth, snackSpend, useSpendingData } from '../data/budget';
@@ -76,13 +78,13 @@ export function Home() {
           <div className="bento__stack">
             <Link to={lastTrip?.trip_id ? `/trips/${lastTrip.trip_id}` : '/trips'} className="card warning bento__tile">
               <span className="bento__label">Last receipt</span>
-              <span className="big-num bento__money">{lastTrip ? peso(Math.round(Number(lastTrip.total ?? 0))) : '–'}</span>
-              <span className="bento__foot">{lastTrip ? [lastTrip.store, shortDate(lastTrip.purchased_on!)].filter(Boolean).join(' · ') : 'Scan a receipt'}</span>
+              {purchases.data ? <span className="big-num bento__money">{lastTrip ? peso(Math.round(Number(lastTrip.total ?? 0))) : '–'}</span> : <Bone w="75%" h={28} r={10} style={{ marginTop: 'auto', '--sk-a': 'rgba(0,0,0,.08)', '--sk-b': 'rgba(255,255,255,.35)' } as CSSProperties} />}
+              <span className="bento__foot">{lastTrip ? [lastTrip.store, shortDate(lastTrip.purchased_on!)].filter(Boolean).join(' · ') : purchases.data ? 'Scan a receipt' : ''}</span>
             </Link>
             <Link to="/pantry?show=up" className="card error bento__tile">
               <span className="bento__label">Prices up</span>
-              <span className="big-num">{wentUp.length}</span>
-              <span className="bento__foot">{wentUp.length ? names(wentUp.map((b) => b.name)) : purchases.data ? 'Nothing went up' : '…'}</span>
+              {purchases.data ? <span className="big-num">{wentUp.length}</span> : <Bone w={40} h={36} r={10} style={{ marginTop: 'auto', '--sk-a': 'rgba(0,0,0,.08)', '--sk-b': 'rgba(255,255,255,.35)' } as CSSProperties} />}
+              <span className="bento__foot">{wentUp.length ? names(wentUp.map((b) => b.name)) : purchases.data ? 'Nothing went up' : ''}</span>
             </Link>
           </div>
         </div>
@@ -102,7 +104,7 @@ export function Home() {
         <Link to="/budget" className="card dark">
           <span className="open-arrow" aria-hidden="true"><Icon name="arrow" size={20} /></span>
           <span className="muted" style={{ fontSize: 13 }}>Spent in {monthName} · food + household</span>
-          <span className="money">{monthSpent == null ? '…' : peso(monthSpent)} <small>of {peso(limit)} limit</small></span>
+          {monthSpent == null ? <Bone w={170} h={30} r={10} style={{ margin: '4px 0' }} /> : <span className="money">{peso(monthSpent)} <small>of {peso(limit)} limit</small></span>}
           <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {monthSpent != null && (
               <span className={`pill-tag ${monthSpent > limit ? 'pill-tag--over' : 'pill-tag--ok'}`}>

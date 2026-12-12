@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { SkeletonCard, SkeletonGroup, SkeletonRows } from '../../components/Skeleton';
 import { useNavigate } from 'react-router-dom';
 import { SubScreenBar } from '../../components/SubScreenBar';
 import { useSnackbar } from '../../components/Snackbar';
@@ -67,7 +68,7 @@ export function ReceiptReview() {
     return (
       <div className="screen">
         <SubScreenBar title="Review receipt" />
-        <div className="scroll" aria-busy="true"><p className="placeholder">Loading…</p></div>
+        <div className="scroll"><SkeletonGroup label="Loading receipt"><SkeletonCard /><SkeletonRows rows={5} avatar={false} /></SkeletonGroup></div>
       </div>
     );
   }
