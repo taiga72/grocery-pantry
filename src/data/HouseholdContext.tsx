@@ -1,3 +1,4 @@
+import { forgetAll } from '../lib/screenCache';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
@@ -153,6 +154,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await supabase?.auth.signOut();
+    forgetAll();
     setHousehold(null);
     setMe(null);
   }, []);

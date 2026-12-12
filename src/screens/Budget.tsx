@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCountUp } from '../lib/useCountUp';
+import { useIntro } from '../lib/intro';
 import { Bone, SkeletonGroup, SkeletonRows } from '../components/Skeleton';
 import { Link } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet';
@@ -173,9 +175,10 @@ function rowColors(key: string, i: number, categories: Category[]): [string, str
 function BudgetRing({ rows, total, categories, ready }: { rows: CategoryRow[]; total: number; categories: Category[]; ready: boolean }) {
   const R = 92, C = 2 * Math.PI * R, sweep = C * 0.75, gap = 6;
   // The arcs sit under a mask that sweeps open once the numbers are in, so the ring fills up in one go.
-  const [grown, setGrown] = useState(false);
+  const intro = useIntro();
+  const [grown, setGrown] = useState(!intro);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || grown) return;
     const f = requestAnimationFrame(() => requestAnimationFrame(() => setGrown(true)));
     return () => cancelAnimationFrame(f);
   }, [ready]);
@@ -205,27 +208,6 @@ function BudgetRing({ rows, total, categories, ready }: { rows: CategoryRow[]; t
       </g>
     </svg>
   );
-}
-
-/** Counts a number up from 0 when it first arrives (skipped when the phone asks for less motion). */
-function useCountUp(target: number | null, ms = 1200): number | null {
-  const [shown, setShown] = useState<number | null>(null);
-  const started = useRef(false);
-  useEffect(() => {
-    if (target == null) return;
-    if (started.current || matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(target); started.current = true; return; }
-    started.current = true;
-    const t0 = performance.now();
-    let f = 0;
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / ms);
-      setShown(Math.round(target * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) f = requestAnimationFrame(step);
-    };
-    f = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(f);
-  }, [target, ms]);
-  return shown;
 }
 
 function dedupeTrips<T extends { trip_id: string | null; id: string }>(rs: T[]): T[] {

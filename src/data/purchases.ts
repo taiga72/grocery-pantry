@@ -1,3 +1,4 @@
+import { cached, remember } from '../lib/screenCache';
 import { useRefreshTick } from '../lib/refresh';
 /** "What I buy": every item from scanned receipts with what you paid, where, how often, and whether the price moved. No stock counting. */
 import { useEffect, useState } from 'react';
@@ -159,7 +160,7 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 export function usePurchaseData(): { data: PurchaseData | null; error: string | null } {
   const { household } = useReadyHousehold();
   const tick = useRefreshTick();
-  const [state, setState] = useState<{ data: PurchaseData | null; error: string | null }>({ data: null, error: null });
+  const [state, setState] = useState<{ data: PurchaseData | null; error: string | null }>(() => ({ data: cached<PurchaseData>(`purchases:${household.id}`) ?? null, error: null }));
   useEffect(() => {
     let live = true;
     (async () => {
@@ -171,8 +172,9 @@ export function usePurchaseData(): { data: PurchaseData | null; error: string | 
       for (let i = 0; i < receipts.length; i += 50) {
         lines.push(...(check(await db().from('receipt_lines').select('*').in('receipt_id', receipts.slice(i, i + 50).map((r) => r.id))) as ReceiptLine[]));
       }
-      if (live) setState({ data: { receipts, lines }, error: null });
-    })().catch((e) => live && setState({ data: null, error: e instanceof Error ? e.message : String(e) }));
+      const data = remember(`purchases:${household.id}`, { receipts, lines });
+      if (live) setState({ data, error: null });
+    })().catch((e) => live && setState((s) => (s.data ? s : { data: null, error: e instanceof Error ? e.message : String(e) })));
     return () => {
       live = false;
     };

@@ -1,4 +1,5 @@
 import { useRefreshTick } from '../lib/refresh';
+import { cached, remember } from '../lib/screenCache';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useReadyHousehold } from './HouseholdContext';
@@ -58,28 +59,35 @@ export async function loadTrips(sinceIso: string, onlyTrip?: string): Promise<Tr
 type Load<T> = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; data: T };
 
 export function useTrips(days: number | null = null) {
-  const [state, setState] = useState<Load<TripView[]>>({ status: 'loading' });
+  const key = `trips:${days}`;
+  const [state, setState] = useState<Load<TripView[]>>(() => {
+    const data = cached<TripView[]>(key);
+    return data ? { status: 'ready', data } : { status: 'loading' };
+  });
   const tick = useRefreshTick();
   const reload = useCallback(async () => {
     try {
       const since = days == null ? '1970-01-01T00:00:00Z' : new Date(Date.now() - days * 86400_000).toISOString();
-      setState({ status: 'ready', data: await loadTrips(since) });
+      setState({ status: 'ready', data: remember(key, await loadTrips(since)) });
     } catch (e) {
-      setState({ status: 'error', error: (e as Error).message });
+      setState((s) => (s.status === 'ready' ? s : { status: 'error', error: (e as Error).message }));
     }
-  }, [days]);
+  }, [days, key]);
   useEffect(() => void reload(), [reload, tick]);
   return { ...state, reload };
 }
 
 export function useTrip(id: string) {
-  const [state, setState] = useState<Load<TripView | null>>({ status: 'loading' });
+  const [state, setState] = useState<Load<TripView | null>>(() => {
+    const data = cached<TripView>(`trip:${id}`);
+    return data ? { status: 'ready', data } : { status: 'loading' };
+  });
   const [version, setVersion] = useState(0);
   const tick = useRefreshTick();
   useEffect(() => {
     let live = true;
     loadTrips('', id)
-      .then((t) => live && setState({ status: 'ready', data: t[0] ?? null }))
+      .then((t) => live && setState({ status: 'ready', data: remember(`trip:${id}`, t[0] ?? null) }))
       .catch((e) => live && setState({ status: 'error', error: (e as Error).message }));
     return () => {
       live = false;
@@ -138,7 +146,8 @@ export function householdSpend(lines: ReceiptLine[], categories: Category[]): { 
 export function useMonthSpending() {
   const { categories } = useReadyHousehold();
   const tick = useRefreshTick();
-  const [state, setState] = useState<{ household: number; names: string[]; receipts: number } | null>(null);
+  type MonthSpend = { household: number; names: string[]; receipts: number };
+  const [state, setState] = useState<MonthSpend | null>(() => cached<MonthSpend>('month-spend') ?? null);
   useEffect(() => {
     let live = true;
     (async () => {
@@ -147,8 +156,8 @@ export function useMonthSpending() {
       const receipts = (check(await db().from('receipts').select('*').gte('purchased_on', first)) as Receipt[]).filter(isScanned);
       const lines = receipts.length ? await linesFor(receipts.map((r) => r.id)) : [];
       const spend = householdSpend(lines, categories);
-      if (live) setState({ household: spend.total, names: spend.names, receipts: receipts.length });
-    })().catch(() => live && setState(null));
+      if (live) setState(remember('month-spend', { household: spend.total, names: spend.names, receipts: receipts.length }));
+    })().catch(() => {});
     return () => {
       live = false;
     };

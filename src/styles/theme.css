@@ -938,11 +938,23 @@ body.cooking .bottom-nav { visibility: hidden; }
 .schemes__muted { display: block; margin-top: 10px; }
 .schemes__muted .switch-row { padding: 6px 0; }
 
-/* Budget: the ring sweeps open and the category cards slide up into their stack, one after another */
+/* Entrance animations: only on a page's first visit after the app opens (html[data-intro], src/lib/intro.tsx).
+   Backwards fill only, so nothing keeps a transform afterwards and sheets inside still position against the screen. */
 .ring-card__reveal { transition: stroke-dasharray 1.2s cubic-bezier(.25, .6, .3, 1); }
-.stack-card { animation: stack-in .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(min(var(--i, 0), 10) * 70ms + 250ms); }
+[data-intro] .stack-card { animation: stack-in .55s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(min(var(--i, 0), 10) * 70ms + 250ms); }
 @keyframes stack-in { from { transform: translateY(36px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .ring-card__reveal { transition: none; }
-  .stack-card { animation: none; }
-}
+/* Blocks on the page rise in gently, one after another. */
+:where([data-intro] .scroll) > * { animation: rise-in .42s cubic-bezier(.2, .8, .2, 1) backwards; }
+:where([data-intro] .scroll > :nth-child(2)) { animation-delay: 45ms; }
+:where([data-intro] .scroll > :nth-child(3)) { animation-delay: 90ms; }
+:where([data-intro] .scroll > :nth-child(4)) { animation-delay: 135ms; }
+:where([data-intro] .scroll > :nth-child(5)) { animation-delay: 180ms; }
+:where([data-intro] .scroll > :nth-child(6)) { animation-delay: 225ms; }
+:where([data-intro] .scroll > :nth-child(n+7)) { animation-delay: 270ms; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
+/* Numbers that replace a loading block fade in instead of popping. */
+[data-intro] :is(.big-num, .money, .ring-card__center b, .pill-tag) { animation: fade-in .35s ease backwards; }
+/* List cart ring fills to its amount. */
+[data-intro] .ring-fill { animation: ring-fill .9s cubic-bezier(.25, .6, .3, 1) .15s backwards; }
+@keyframes ring-fill { from { stroke-dasharray: 0 999; } }
+@media (prefers-reduced-motion: reduce) { .ring-card__reveal { transition: none; } }

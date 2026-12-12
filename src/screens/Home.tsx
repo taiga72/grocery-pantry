@@ -10,6 +10,7 @@ import { buildBought, isScanned, usePurchaseData } from '../data/purchases';
 import { plannedMonthly } from '../data/selectors';
 import { greeting, initial, longDate, peso, shortDate } from '../lib/format';
 import { isIOS, isStandalone } from '../lib/push';
+import { useCountUp } from '../lib/useCountUp';
 
 export function Home() {
   const { me, household, entries, items, meals, categories } = useReadyHousehold();
@@ -23,6 +24,7 @@ export function Home() {
   const budget = plannedMonthly(entries, household);
   const monthSpent = spending.data ? Math.round(linesIn(spending.data, periodRange('month')).receipts.reduce((s, r) => s + Number(r.total ?? 0), 0)) : null;
   const limit = budget.budget;
+  const shownSpent = useCountUp(monthSpent);
   const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
 
   // Receipt-based tiles: nothing here needs counting.
@@ -33,6 +35,7 @@ export function Home() {
   const wentUp = purchases.data
     ? buildBought(purchases.data.receipts, purchases.data.lines, items, categories, monthFrom).filter((b) => b.change != null && b.change > 0 && b.last.on >= monthFrom)
     : [];
+  const shownReceipt = useCountUp(lastTrip ? Math.round(Number(lastTrip.total ?? 0)) : null);
   const toBuy = entries.filter((e) => !e.checked_at).length;
 
 
@@ -67,7 +70,7 @@ export function Home() {
           <div className="bento__stack">
             <Link to={lastTrip?.trip_id ? `/trips/${lastTrip.trip_id}` : '/trips'} className="card warning bento__tile">
               <span className="bento__label">Last receipt</span>
-              {purchases.data ? <span className="big-num bento__money">{lastTrip ? peso(Math.round(Number(lastTrip.total ?? 0))) : '–'}</span> : <Bone w="75%" h={28} r={10} style={{ marginTop: 'auto', '--sk-a': 'rgba(0,0,0,.08)', '--sk-b': 'rgba(255,255,255,.35)' } as CSSProperties} />}
+              {purchases.data ? <span className="big-num bento__money">{lastTrip ? peso(shownReceipt ?? 0) : '–'}</span> : <Bone w="75%" h={28} r={10} style={{ marginTop: 'auto', '--sk-a': 'rgba(0,0,0,.08)', '--sk-b': 'rgba(255,255,255,.35)' } as CSSProperties} />}
               <span className="bento__foot">{lastTrip ? [lastTrip.store, shortDate(lastTrip.purchased_on!)].filter(Boolean).join(' · ') : purchases.data ? 'Scan a receipt' : ''}</span>
             </Link>
             <Link to="/budget" className="card error bento__tile">
@@ -93,7 +96,7 @@ export function Home() {
         <Link to="/budget" className="card dark">
           <span className="open-arrow" aria-hidden="true"><Icon name="arrow" size={20} /></span>
           <span className="muted" style={{ fontSize: 13 }}>Spent in {monthName} · food + household</span>
-          {monthSpent == null ? <Bone w={170} h={30} r={10} style={{ margin: '4px 0' }} /> : <span className="money">{peso(monthSpent)} <small>of {peso(limit)} limit</small></span>}
+          {monthSpent == null ? <Bone w={170} h={30} r={10} style={{ margin: '4px 0' }} /> : <span className="money">{peso(shownSpent ?? 0)} <small>of {peso(limit)} limit</small></span>}
           <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {monthSpent != null && (
               <span className={`pill-tag ${monthSpent > limit ? 'pill-tag--over' : 'pill-tag--ok'}`}>
