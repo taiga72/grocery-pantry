@@ -47,6 +47,17 @@ export function ShoppingList() {
     }
   }
 
+  async function clearAll() {
+    try {
+      const gone = await actions.clearList(current);
+      snack(`Cleared ${gone.length} item${gone.length === 1 ? '' : 's'}. Your list is empty.`, {
+        action: { label: 'Undo', onClick: () => void actions.restoreEntries(gone).catch(() => snack("Couldn't undo")) },
+      });
+    } catch {
+      snack("Couldn't clear the list. Check your connection.");
+    }
+  }
+
   const q = query.trim();
   const [searching, setSearching] = useState(false);
   const R = 31, C = 2 * Math.PI * R;
@@ -75,10 +86,15 @@ export function ShoppingList() {
               <span className="cart-card__text">
                 <span className="muted" style={{ fontSize: 13 }}>In your cart</span>
                 <span className="money">{peso(progress.inCart)} <small>of {peso(progress.estimate)}</small></span>
-                <span className="muted" style={{ fontSize: 13 }}>{progress.checked} of {progress.total} items</span>
-                {progress.checked === 0 && (
-                  <Link to="/scan?mode=receipt" className="pill-tag cart-card__scan"><Icon name="receipt" size={16} />Scan a receipt instead</Link>
-                )}
+                <span className="muted" style={{ fontSize: 13 }}>{progress.checked} of {progress.total} item{progress.total === 1 ? '' : 's'}</span>
+                <span className="cart-card__pills">
+                  {progress.checked === 0 && (
+                    <Link to="/scan?mode=receipt" className="pill-tag cart-card__scan"><Icon name="receipt" size={16} />Scan a receipt</Link>
+                  )}
+                  {current.length > 0 && (
+                    <button type="button" className="pill-tag cart-card__scan clear-list-btn" onClick={() => void clearAll()}><Icon name="trash" size={16} />Clear list</button>
+                  )}
+                </span>
               </span>
               <svg role="progressbar" aria-label="Cart progress" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}
                 width="78" height="78" viewBox="0 0 78 78" className="cart-card__ring">
@@ -114,7 +130,7 @@ export function ShoppingList() {
               </section>
             ))}
             {current.length === 0 && (
-              <div className="search-empty"><p>Your shopping list is empty. Add what's running out, or tap the cart on a pantry item.</p></div>
+              <div className="search-empty"><p>Your list is empty. During the week, tap the cart on anything in Pantry you'll need next trip, or add items here.</p></div>
             )}
             {current.length > 0 && <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>Tip: press and hold an item to edit or remove it.</p>}
             <Link to="/trips" className="btn text" style={{ alignSelf: 'center' }}><Icon name="history" size={18} />Past trips</Link>

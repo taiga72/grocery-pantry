@@ -871,3 +871,6 @@ body.cooking .bottom-nav { visibility: hidden; }
 @keyframes ptr-spin { to { transform: rotate(-360deg); } }
 @media (prefers-reduced-motion: reduce) { .ptr--busy .ptr__icon { animation-duration: 2.4s; } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cart-card__pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cart-card__pills .cart-card__scan { margin-top: 0; }
+.clear-list-btn { border: none; cursor: pointer; font-family: inherit; }

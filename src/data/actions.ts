@@ -168,6 +168,29 @@ export function useActions() {
       }
     }
 
+    /** Empties the shopping list (Clear list). Returns what was removed, for Undo. */
+    async function clearList(list: ListEntry[]): Promise<ListEntry[]> {
+      if (!list.length) return [];
+      const ids = new Set(list.map((e) => e.id));
+      setEntries((es) => es.filter((e) => !ids.has(e.id)));
+      try {
+        check(await db().from('list_entries').delete().in('id', [...ids]));
+      } catch (e) {
+        setEntries((es) => [...es.filter((x) => !ids.has(x.id)), ...list]);
+        throw e;
+      }
+      return list;
+    }
+
+    /** Puts cleared entries back with their original ids. */
+    async function restoreEntries(list: ListEntry[]) {
+      if (!list.length) return;
+      const ids = new Set(list.map((e) => e.id));
+      setEntries((es) => [...es.filter((e) => !ids.has(e.id)), ...list]);
+      check(await db().from('list_entries').insert(list.map(({ id, household_id, list: l, item_id, name, category_id, qty, unit, qty_note, est_price, checked_at, checked_by, sort }) =>
+        ({ id, household_id, list: l, item_id, name, category_id, qty, unit, qty_note, est_price, checked_at, checked_by, sort }))));
+    }
+
     /** Re-inserts a removed entry with its original id (used by Undo). */
     async function restoreEntry(entry: ListEntry) {
       setEntries((es) => [...es.filter((e) => e.id !== entry.id), entry]);
@@ -496,7 +519,7 @@ export function useActions() {
     }
 
     return {
-      setChecked, addEntry, mergeInto, updateEntry, removeEntry, restoreEntry, finishTrip, addCategory, updateCategory, deleteCategory,
+      setChecked, addEntry, mergeInto, updateEntry, removeEntry, restoreEntry, clearList, restoreEntries, finishTrip, addCategory, updateCategory, deleteCategory,
       addItemToList, updateItem, updateItems, restoreItems, addPantryItem, updateNotifications, updateSettings, updateBudget, addLocation, updateLocation,
     };
   }, [h, hid, household, me.user_id, setEntries, setItems, setCategories, setLocations, setHousehold]);
