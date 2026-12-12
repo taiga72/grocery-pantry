@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { SubScreenBar } from '../components/SubScreenBar';
 import { Icon, type IconName } from '../components/Icon';
@@ -6,7 +6,8 @@ import { useReadyHousehold } from '../data/HouseholdContext';
 import { hasAisles } from '../data/aisles';
 import { BudgetSheet } from './Budget';
 import { peso } from '../lib/format';
-import { setThemePref, themePref, type ThemePref } from '../lib/theme';
+import { SCHEMES, mutedPref, schemePref, setMutedPref, setSchemePref, setThemePref, themePref, type SchemeId, type ThemePref } from '../lib/theme';
+import { Switch } from '../components/Switch';
 import { AislesCard } from './settings/AislesCard';
 import { CategoriesCard } from './settings/CategoriesCard';
 
@@ -36,6 +37,8 @@ export function Settings() {
   const [copied, setCopied] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [theme, setTheme] = useState<ThemePref>(themePref);
+  const [scheme, setScheme] = useState<SchemeId>(schemePref);
+  const [muted, setMuted] = useState(mutedPref);
   const solo = members.length < 2;
   const shownCats = categories.filter((c) => !c.archived).length;
 
@@ -101,6 +104,28 @@ export function Settings() {
                   {([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as const).map(([k, label]) => (
                     <button key={k} type="button" aria-pressed={theme === k} onClick={() => { setThemePref(k); setTheme(k); }}>{label}</button>
                   ))}
+                </span>
+              </span>
+            </div>
+            <div className="set-row set-row--stack">
+              <span className="set-row__icon"><Icon name="sparkle" size={20} /></span>
+              <span className="set-row__text">
+                <span id="colours-title">Colours</span>
+                <small>Saved on this phone only.</small>
+                <span className="schemes" role="radiogroup" aria-labelledby="colours-title">
+                  {SCHEMES.map((sc) => (
+                    <button key={sc.id} type="button" role="radio" aria-checked={scheme === sc.id} className="scheme"
+                      onClick={() => { setSchemePref(sc.id); setScheme(sc.id); }}>
+                      <span className="scheme__dot" style={{ '--c': sc.colors[0] } as CSSProperties}>
+                        {sc.colors.slice(1).map((c) => <i key={c} style={{ '--c': c } as CSSProperties} />)}
+                      </span>
+                      {sc.name}
+                    </button>
+                  ))}
+                </span>
+                <span className="schemes__muted">
+                  <Switch label="Muted colours" supporting="Softer, grayer version of the colours" checked={muted}
+                    onChange={(v) => { setMutedPref(v); setMuted(v); }} />
                 </span>
               </span>
             </div>

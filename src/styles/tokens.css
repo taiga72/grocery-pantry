@@ -2,12 +2,19 @@
    light gray canvas, white round cards, ink black for selection, Kusina orange for the main action. */
 :root {
   --ink: #141416;
-  --accent: #E8643C;         /* Kusina orange: main actions, tonight, scan */
-  --accent-hover: #D2532D;
-  --accent-soft: #FFE4DA;
-  --butter: #FFD37A;         /* expiring */
-  --lilac: #CDBDFF;          /* low stock */
-  --lime: #D7F36B;           /* progress, ideas */
+  /* Colour scheme (Settings › Colours). Each scheme sets the four --s-* colours; everything else mixes from them. */
+  --s-accent: #E8643C;       /* main actions, tonight, scan */
+  --s-butter: #FFD37A;       /* expiring */
+  --s-lilac: #CDBDFF;        /* low stock */
+  --s-lime: #D7F36B;         /* progress, ideas */
+  --accent: var(--s-accent);
+  --butter: var(--s-butter);
+  --lilac: var(--s-lilac);
+  --lime: var(--s-lime);
+  --accent-hover: color-mix(in oklab, var(--accent) 88%, black);
+  --accent-soft: color-mix(in oklab, var(--accent) 18%, white);
+  --accent-text: color-mix(in oklab, var(--accent) 72%, black);   /* accent-coloured words on soft backgrounds */
+  --accent-light: color-mix(in oklab, var(--accent) 50%, white);  /* accent-coloured words on dark backgrounds */
   --canvas: #F3F3F1;
   /* Roles that flip in dark mode: --ink is text and selection, --paper is cards and sheets,
      --slab is the always-dark surface (menu, dark cards), --ink-fixed stays black on light chips. */
@@ -16,15 +23,15 @@
   --paper-soft: rgba(255, 255, 255, 0.6);
   --slab: #141416;
   --ink-fixed: #141416;
-  --glow-1: #FBE3D6;
-  --glow-2: #ECE6FA;
+  --glow-1: color-mix(in oklab, var(--accent) 16%, white);
+  --glow-2: color-mix(in oklab, var(--lilac) 40%, white);
 
   --md-primary: #141416;
   --md-primary-hover: #000000;
   --md-on-primary: #FFFFFF;
-  --md-primary-container: #FFE4DA;
-  --md-on-primary-container: #5A1D0C;
-  --md-on-primary-container-variant: #7A2E18;
+  --md-primary-container: var(--accent-soft);
+  --md-on-primary-container: color-mix(in oklab, var(--accent) 40%, black);
+  --md-on-primary-container-variant: color-mix(in oklab, var(--accent) 55%, black);
 
   --md-surface: #F3F3F1;
   --md-surface-container-lowest: #FFFFFF;
@@ -49,7 +56,7 @@
 
   --md-inverse-surface: #141416;
   --md-inverse-on-surface: #F3F3F1;
-  --md-inverse-primary: #FFB59C;
+  --md-inverse-primary: var(--accent-light);
 
   --md-font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
@@ -59,7 +66,7 @@
   --radius-lg: 28px;
   --radius-full: 999px;
 
-  --shadow-fab: 0 8px 20px rgba(232, 100, 60, 0.35);
+  --shadow-fab: 0 8px 20px color-mix(in srgb, var(--accent) 35%, transparent);
   --shadow-snackbar: 0 8px 24px rgba(20, 20, 22, 0.25);
 
   --nav-height: 96px;
@@ -77,16 +84,17 @@
   --paper-soft: rgba(255, 255, 255, 0.04);
   --slab: #2A2A2F;
   --canvas: #0E0E10;
-  --glow-1: #2B1912;
-  --glow-2: #1A1626;
-  --accent-soft: #3A2219;
+  --glow-1: color-mix(in oklab, var(--accent) 14%, #0E0E10);
+  --glow-2: color-mix(in oklab, var(--lilac) 10%, #0E0E10);
+  --accent-soft: color-mix(in oklab, var(--accent) 22%, #141416);
+  --accent-text: color-mix(in oklab, var(--accent) 50%, white);
 
   --md-primary: #F2F2EE;
   --md-primary-hover: #FFFFFF;
   --md-on-primary: #141416;
-  --md-primary-container: #3A2219;
-  --md-on-primary-container: #FFD5C6;
-  --md-on-primary-container-variant: #FFC2AD;
+  --md-primary-container: var(--accent-soft);
+  --md-on-primary-container: color-mix(in oklab, var(--accent) 25%, white);
+  --md-on-primary-container-variant: color-mix(in oklab, var(--accent) 40%, white);
   --md-surface: #0E0E10;
   --md-surface-container-lowest: #1C1C1F;
   --md-surface-container-low: #1C1C1F;
@@ -108,4 +116,20 @@
   --md-inverse-surface: #F2F2EE;
   --md-inverse-on-surface: #141416;
   --shadow-snackbar: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* Colour schemes. Kusina (orange) is the default above. Pastels keep their jobs: butter = expiring,
+   lilac = low stock, lime = progress. */
+:root[data-scheme='calamansi'] { --s-accent: #2E9461; --s-butter: #FFE08A; --s-lilac: #BCD9F5; --s-lime: #C8F0AE; }
+:root[data-scheme='ube']       { --s-accent: #7A55D4; --s-butter: #FFD6A8; --s-lilac: #DCCBFF; --s-lime: #C3EED7; }
+:root[data-scheme='dagat']     { --s-accent: #2A74D6; --s-butter: #FFE29A; --s-lilac: #C7D3FF; --s-lime: #B5EEE2; }
+:root[data-scheme='rosas']     { --s-accent: #D6457A; --s-butter: #FFDCA3; --s-lilac: #E6CCFF; --s-lime: #D4F0C2; }
+:root[data-scheme='kape']      { --s-accent: #9A5A38; --s-butter: #F3D9A4; --s-lilac: #D8CBE6; --s-lime: #DCE7AE; }
+
+/* Muted: the same scheme, mixed toward warm gray. */
+:root[data-muted] {
+  --accent: color-mix(in oklab, var(--s-accent) 62%, #8A8682);
+  --butter: color-mix(in oklab, var(--s-butter) 50%, #E3E0DA);
+  --lilac: color-mix(in oklab, var(--s-lilac) 50%, #E3E0DA);
+  --lime: color-mix(in oklab, var(--s-lime) 50%, #E3E0DA);
 }

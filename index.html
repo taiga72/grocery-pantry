@@ -15,6 +15,9 @@
           var dark = p === 'dark' || (p !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.dataset.theme = dark ? 'dark' : 'light';
           if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0E0E10');
+          var sc = localStorage.getItem('kusina-scheme');
+          if (sc) document.documentElement.dataset.scheme = sc;
+          if (localStorage.getItem('kusina-muted') === '1') document.documentElement.dataset.muted = '';
         } catch (e) {}
       })();
     </script>
