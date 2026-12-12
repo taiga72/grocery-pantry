@@ -7,7 +7,8 @@ import { useActions } from '../../data/actions';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { locationFor, smartDefaults } from '../../data/aisles';
 import { prepareFile } from '../../lib/image';
-import { readProduct } from '../../lib/scanApi';
+import { readProducts, type ParsedProduct } from '../../lib/scanApi';
+import { PhotoItems } from './PhotoItems';
 import { inPantry, levelText } from '../../data/pantry';
 import type { Location } from '../../data/types';
 import { bestMatches } from '../../lib/match';
@@ -37,6 +38,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [readNote, setReadNote] = useState<string | null>(null);
+  const [found, setFound] = useState<ParsedProduct[] | null>(null);
 
   // A photo of the product fills the form: an item you already have is recognised by name.
   async function fromPhoto(file: File | undefined) {
@@ -46,7 +48,11 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
     setReadNote(null);
     try {
       const image = await prepareFile(file);
-      const p = await readProduct(image, items.filter((i) => !i.archived).map((i) => i.name));
+      const all = await readProducts(image, items.filter((i) => !i.archived).map((i) => i.name));
+      if (all.length === 0) throw new Error("Couldn't spot any groceries in that photo. Try a closer one.");
+      // Several products: tick through them in a list instead of the one-item form.
+      if (all.length > 1) { setFound(all); return; }
+      const p = all[0];
       const known = p.matched_item ? items.find((i) => !i.archived && i.name.toLowerCase() === p.matched_item!.toLowerCase()) : undefined;
       setName(known?.name ?? p.name);
       if (p.best_before && /^\d{4}-\d{2}-\d{2}$/.test(p.best_before) && !isHousehold) setBestBefore(p.best_before);
@@ -104,10 +110,13 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
   }
 
   return (
-    <BottomSheet title={isHousehold ? 'Add household item' : `Add to ${locations.find((l) => l.id === locationId)?.name ?? location.name}`} onClose={onClose}>
+    <BottomSheet title={found ? 'Add from your photo' : isHousehold ? 'Add household item' : `Add to ${locations.find((l) => l.id === locationId)?.name ?? location.name}`} onClose={onClose}>
+      {found ? (
+        <PhotoItems products={found} fallbackLocationId={locationId} onBack={() => setFound(null)} onDone={onClose} />
+      ) : (
       <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <label className={`btn tonal photo-add${reading ? ' is-busy' : ''}`} aria-disabled={reading}>
-          <Icon name="image" size={20} />{reading ? 'Reading your photo…' : 'Add from a photo'}
+          <Icon name="image" size={20} />{reading ? 'Reading your photo…' : 'Add from a photo (one or many)'}
           <input type="file" accept="image/*" className="vh" disabled={reading}
             onChange={(e) => { void fromPhoto(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
@@ -173,6 +182,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
           <button type="submit" className="btn filled" disabled={busy || !name.trim()}>Add</button>
         </div>
       </form>
+      )}
     </BottomSheet>
   );
 }

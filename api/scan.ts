@@ -11,6 +11,7 @@
  *   { mode: 'receipt',   images: [{ media_type, data }], items?: string[] }
  *   { mode: 'price_tag', images: [{ media_type, data }], items?: string[] }
  *   { mode: 'product',   images: [{ media_type, data }], items?: string[] }
+ *   { mode: 'products',  images: [{ media_type, data }], items?: string[] }   every product in the photo
  *   { mode: 'barcode',   code: string }
  *   { mode: 'recipe_steps', title, ingredients?: string[], servings? }  -> { minutes, steps[] }
  *   { mode: 'meal_ideas', pantry: [{ name, qty?, expires? }], recent?: string[], wish?: string }
@@ -75,6 +76,10 @@ export const ProductSchema = z.object({
   barcode: z.string().nullable().describe('Barcode digits if printed under the barcode and readable, else null'),
 });
 
+export const ProductsSchema = z.object({
+  products: z.array(ProductSchema).describe('One entry per different product in the photo, biggest or most visible first'),
+});
+
 export const MealIdeasSchema = z.object({
   ideas: z.array(
     z.object({
@@ -102,6 +107,7 @@ export type RecipeSteps = z.infer<typeof RecipeStepsSchema>;
 export type MealIdeas = z.infer<typeof MealIdeasSchema>;
 export type ParsedPriceTag = z.infer<typeof PriceTagSchema>;
 export type ParsedProduct = z.infer<typeof ProductSchema>;
+export type ParsedProducts = z.infer<typeof ProductsSchema>;
 
 // ---------------------------------------------------------------- prompts
 
@@ -233,13 +239,14 @@ export async function readImages<T>(
   return response.parsed_output as T;
 }
 
-type ImageMode = 'receipt' | 'price_tag' | 'product';
+type ImageMode = 'receipt' | 'price_tag' | 'product' | 'products';
 
 function schemaFor(mode: ImageMode) {
-  return mode === 'receipt' ? ReceiptSchema : mode === 'price_tag' ? PriceTagSchema : ProductSchema;
+  return mode === 'receipt' ? ReceiptSchema : mode === 'price_tag' ? PriceTagSchema : mode === 'products' ? ProductsSchema : ProductSchema;
 }
 
 function askText(mode: ImageMode, photos: number) {
+  if (mode === 'products') return 'List every different grocery or household product in this photo so they can be added to a home pantry: one entry per product, with how many of it there are. Skip things that are not groceries or household supplies (furniture, the bag, the counter). If the same product appears several times, give one entry with the total count.';
   if (mode === 'product') return 'Name the grocery or household product in this photo so it can be added to a home pantry. If several different products are shown, describe the main one.';
   return mode === 'receipt'
     ? `Read this receipt${photos > 1 ? ` (${photos} photos of the same receipt, top to bottom; don't count overlapping lines twice)` : ''}. Return every product line in printed order.`
@@ -422,7 +429,7 @@ export async function POST(request: Request): Promise<Response> {
     if (mode === 'barcode') {
       return json(await lookupBarcode(String(body.code ?? '').trim()));
     }
-    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'product' && mode !== 'meal_ideas' && mode !== 'recipe_steps') throw new ScanError(400, 'Unknown scan mode.');
+    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'product' && mode !== 'products' && mode !== 'meal_ideas' && mode !== 'recipe_steps') throw new ScanError(400, 'Unknown scan mode.');
     const geminiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
     if (!geminiKey && !process.env.ANTHROPIC_API_KEY) {
       throw new ScanError(503, 'Receipt reading is not set up yet: add GEMINI_API_KEY in Vercel and redeploy.');

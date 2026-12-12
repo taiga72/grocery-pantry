@@ -84,6 +84,11 @@ export async function readProduct(image: PreparedImage, items: string[]): Promis
   return (await post<{ result: ParsedProduct }>({ mode: 'product', images: strip([image]), items })).result;
 }
 
+/** Every product in one photo (a haul on the counter, a shelf). */
+export async function readProducts(image: PreparedImage, items: string[]): Promise<ParsedProduct[]> {
+  return (await post<{ result: { products: ParsedProduct[] } }>({ mode: 'products', images: strip([image]), items })).result.products ?? [];
+}
+
 export function lookupBarcode(code: string): Promise<BarcodeLookup> {
   return post<BarcodeLookup>({ mode: 'barcode', code });
 }

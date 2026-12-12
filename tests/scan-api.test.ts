@@ -67,6 +67,15 @@ describe('readImagesGemini', () => {
     expect(req.config.responseJsonSchema).not.toHaveProperty('$schema');
     expect(req.config.systemInstruction).toContain('Cebu');
   });
+  it('reads several products from one photo', async () => {
+    const products = { products: [
+      { name: 'Fresh milk', matched_item: 'Milk', count: 2, size: '1 L', storage: 'fridge', best_before: null, barcode: null },
+      { name: 'Dishwashing liquid', matched_item: null, count: 1, size: null, storage: 'household', best_before: null, barcode: null },
+    ] };
+    const { ai, generateContent } = gem({ text: JSON.stringify(products), candidates: [{ finishReason: 'STOP' }] });
+    expect(await readImagesGemini(ai, 'products', [{ media_type: 'image/jpeg', data: 'abc' }], ['Milk'])).toEqual(products);
+    expect(generateContent.mock.calls[0][0].contents[0].parts[1].text).toContain('every different grocery');
+  });
   it('rejects answers that do not fit the schema', async () => {
     await expect(readImagesGemini(gem({ text: '{"store":1}' }).ai, 'receipt', [{ media_type: 'image/jpeg', data: 'x' }], [])).rejects.toBeInstanceOf(ScanError);
     await expect(readImagesGemini(gem({ text: 'not json' }).ai, 'price_tag', [{ media_type: 'image/jpeg', data: 'x' }], [])).rejects.toBeInstanceOf(ScanError);
