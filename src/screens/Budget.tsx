@@ -4,6 +4,7 @@ import { useIntro } from '../lib/intro';
 import { Bone, SkeletonGroup, SkeletonRows } from '../components/Skeleton';
 import { Link } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet';
+import { PantryButton } from '../components/PantryButton';
 import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
@@ -66,6 +67,7 @@ export function Budget() {
       <header className="small-bar" style={{ paddingLeft: 16 }}>
         <h1>Budget</h1>
         <button type="button" className="icon-btn" aria-label="Set spending limit" onClick={() => setBudgetOpen(true)}><Icon name="edit" /></button>
+        <PantryButton />
       </header>
       <div className="scroll" style={{ gap: 16 }}>
         <section className="card ring-card" aria-label="Spending">

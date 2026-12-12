@@ -15,7 +15,7 @@ import { bestMatches } from '../../lib/match';
 import { LevelPicker } from '../../components/LevelPicker';
 import { DateField } from '../../components/DateField';
 
-export function AddPantryItemSheet({ location, onClose }: { location: Location; onClose: () => void }) {
+export function AddPantryItemSheet({ location, initialName = '', onClose }: { location: Location; initialName?: string; onClose: () => void }) {
   const { items, categories, locations } = useReadyHousehold();
   const actions = useActions();
   const snack = useSnackbar();
@@ -23,7 +23,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
   const householdCat = categories.find((c) => c.kind === 'household' && !c.archived);
   const sections = [...new Set(items.filter((i) => i.location_id === location.id && i.section).map((i) => i.section!))];
 
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName ? initialName.charAt(0).toUpperCase() + initialName.slice(1) : '');
   const [level, setLevel] = useState<number>(100);
   const [bestBefore, setBestBefore] = useState('');
   const [locationChoice, setLocationId] = useState<string | null>(null);

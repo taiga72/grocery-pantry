@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { PantryButton } from '../components/PantryButton';
 import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useReadyHousehold } from '../data/HouseholdContext';
@@ -248,11 +249,12 @@ export function Meals() {
 
   return (
     <div className="screen">
-      <header className="small-bar" style={{ paddingLeft: 16, justifyContent: 'space-between' }}>
+      <header className="small-bar" style={{ paddingLeft: 16, gap: 8 }}>
         <h1>Meals</h1>
         {selected !== today && (
-          <button type="button" className="today-chip" onClick={() => select(today, selected > today ? 'prev' : 'next')}>Today</button>
+          <button type="button" className="today-chip" style={{ marginLeft: 'auto' }} onClick={() => select(today, selected > today ? 'prev' : 'next')}>Today</button>
         )}
+        <span style={{ marginLeft: selected !== today ? 0 : 'auto' }}><PantryButton /></span>
       </header>
       <div ref={scrollRef} className="scroll" style={{ gap: 16 }}>
         <div className="day-scroll-wrap">

@@ -11,6 +11,7 @@ import { plannedMonthly } from '../data/selectors';
 import { greeting, initial, longDate, peso, shortDate } from '../lib/format';
 import { isIOS, isStandalone } from '../lib/push';
 import { useCountUp } from '../lib/useCountUp';
+import { PantryButton } from '../components/PantryButton';
 
 export function Home() {
   const { me, household, entries, items, meals, categories } = useReadyHousehold();
@@ -36,7 +37,6 @@ export function Home() {
     ? buildBought(purchases.data.receipts, purchases.data.lines, items, categories, monthFrom).filter((b) => b.change != null && b.change > 0 && b.last.on >= monthFrom)
     : [];
   const shownReceipt = useCountUp(lastTrip ? Math.round(Number(lastTrip.total ?? 0)) : null);
-  const toBuy = entries.filter((e) => !e.checked_at).length;
 
 
   return (
@@ -47,10 +47,7 @@ export function Home() {
           <h1>{greeting()},<br />{me.display_name}</h1>
         </div>
         <div style={{ display: 'flex', gap: 8, alignSelf: 'flex-start' }}>
-          <Link to="/list" className="icon-btn" aria-label={toBuy ? `Shopping list, ${toBuy} to buy` : 'Shopping list'}>
-            <Icon name="cart" size={22} />
-            {toBuy > 0 && <span aria-hidden="true" className="badge">{toBuy}</span>}
-          </Link>
+          <PantryButton />
           <Link to="/settings" className="icon-btn avatar-btn" aria-label="Settings and household">
             <span aria-hidden="true">{initial(me.display_name)}</span>
           </Link>

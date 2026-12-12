@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { PantryButton } from '../components/PantryButton';
 import { Icon } from '../components/Icon';
 import { LetterAvatar } from '../components/LetterAvatar';
 import { useSnackbar } from '../components/Snackbar';
@@ -64,13 +65,13 @@ export function ShoppingList() {
   const R = 31, C = 2 * Math.PI * R;
   return (
     <div className="screen">
-      <header className="small-bar">
-        <button className="icon-btn" aria-label="Back" onClick={() => (history.length > 1 ? navigate(-1) : navigate('/pantry'))}><Icon name="back" /></button>
+      <header className="small-bar" style={{ paddingLeft: 16 }}>
         <h1>Shopping list</h1>
         <button className="icon-btn" style={{ marginLeft: 'auto' }} aria-label={searching ? 'Close search' : 'Search list and pantry'} aria-expanded={searching}
           onClick={() => { setSearching((v) => !v); setQuery(''); }}>
           <Icon name={searching ? 'close' : 'search'} />
         </button>
+        <PantryButton />
       </header>
       <div className="list-head">
         {searching && (

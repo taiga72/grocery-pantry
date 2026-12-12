@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useKeyboardInset } from '../lib/useKeyboardInset';
 import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
@@ -29,7 +30,6 @@ export function Pantry() {
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [batch, setBatch] = useState<'category' | 'move' | null>(null);
   const [query, setQuery] = useState('');
-  const toBuy = entries.filter((e) => !e.checked_at).length;
   const q = norm(query.trim());
   const searching = q.length > 0;
 
@@ -42,6 +42,11 @@ export function Pantry() {
     next.set('item', id);
     return `?${next}`;
   };
+  // Pantry opens full screen from the fridge button; Done goes back where you came from.
+  const navigate = useNavigate();
+  const location = useLocation();
+  const close = () => (location.key !== 'default' ? navigate(-1) : navigate('/'));
+  useKeyboardInset();
   const closeItem = () => setParams((p) => { const n = new URLSearchParams(p); n.delete('item'); return n; }, { replace: true });
   const isHousehold = active?.kind === 'household';
   const here = items.filter((i) => inPantry(i) && i.location_id === active?.id).sort((a, b) => a.name.localeCompare(b.name));
@@ -160,18 +165,9 @@ export function Pantry() {
           <h1>Pantry</h1>
           <button className="icon-btn" aria-label="Select items" onClick={() => setPicked(new Set())} disabled={!here.length || searching}><Icon name="select" /></button>
           <button className="icon-btn" aria-label="Edit locations" onClick={() => setEditingLocations(true)}><Icon name="edit" /></button>
-          <Link to="/list" className="icon-btn" aria-label={toBuy ? `Shopping list, ${toBuy} to buy` : 'Shopping list'}>
-            <Icon name="cart" />
-            {toBuy > 0 && <span aria-hidden="true" className="badge">{toBuy}</span>}
-          </Link>
+          <button type="button" className="done-btn" onClick={close}>Done</button>
         </header>
       )}
-      <div className="pantry-search">
-        <Icon name="search" size={20} />
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search everything you have"
-          aria-label="Search the pantry" enterKeyHint="search" autoComplete="off" />
-        {query && <button type="button" className="pantry-search__clear" aria-label="Clear search" onClick={() => setQuery('')}><Icon name="close" size={18} /></button>}
-      </div>
       {!searching && (
         <div ref={tabsRef} className="tabs" role="tablist" aria-label="Locations">
           {visible.map((l) => (
@@ -181,11 +177,17 @@ export function Pantry() {
           ))}
         </div>
       )}
-      <div className="scroll with-fab" role="tabpanel" aria-label={active?.name} style={{ paddingTop: 16, gap: 16 }}>
+      <div className="scroll with-bottom-bar" role="tabpanel" aria-label={active?.name} style={{ paddingTop: 16, gap: 16 }}>
         {searching && (
           <p className="search-note" role="status">
             {found.length ? `${found.length} match${found.length === 1 ? '' : 'es'} across all your spots` : `Nothing matching "${query.trim()}" in your pantry.`}
           </p>
+        )}
+        {searching && !found.some((i) => norm(i.name) === q) && (
+          <button type="button" className="search-add" onClick={() => setAdding(true)}>
+            <span className="search-add__icon" aria-hidden="true"><Icon name="plus" size={20} /></span>
+            <span>Add "{query.trim()}"</span>
+          </button>
         )}
         {!searching && isHousehold && <HouseholdSpendingCard budget={household.monthly_budget} />}
 
@@ -276,7 +278,7 @@ export function Pantry() {
 
         {here.length === 0 && (
           <p className="placeholder">
-            Nothing in {active?.name ?? 'here'} yet. Items you check off land here when you finish a trip, or tap {isHousehold ? '"Add household item"' : '"Add item"'}.
+            Nothing in {active?.name ?? 'here'} yet. Items you check off land here when you finish a trip, or tap + below.
           </p>
         )}
       </div>
@@ -288,14 +290,21 @@ export function Pantry() {
           <button type="button" onClick={() => void addPickedToList()} disabled={!pickedItems.length}><Icon name="cart" size={20} />Add to list</button>
         </div>
       ) : (
-        <button className="fab" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={24} />
-          <span>{isHousehold ? 'Add household item' : 'Add item'}</span>
-        </button>
+        <div className="pantry-dock">
+          <div className="pantry-search" role="search">
+            <Icon name="search" size={20} />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search everything you have"
+              aria-label="Search the pantry" enterKeyHint="search" autoComplete="off" />
+            {query && <button type="button" className="pantry-search__clear" aria-label="Clear search" onClick={() => setQuery('')}><Icon name="close" size={18} /></button>}
+          </div>
+          <button type="button" className="pantry-dock__add" aria-label={isHousehold ? 'Add household item' : 'Add item'} onClick={() => setAdding(true)}>
+            <Icon name="plus" size={26} strokeWidth={2.4} />
+          </button>
+        </div>
       )}
       {batch && <BatchSheet mode={batch} count={pickedItems.length} currentLocationId={active?.id ?? null} onPick={(id) => void applyBatch(id)} onClose={() => setBatch(null)} />}
 
-      {adding && active && <AddPantryItemSheet location={active} onClose={() => setAdding(false)} />}
+      {adding && active && <AddPantryItemSheet location={active} initialName={searching ? query.trim() : ''} onClose={() => setAdding(false)} />}
       {assigning && <AssignCategorySheet items={uncategorized} onClose={() => setAssigning(false)} />}
       {editingLocations && <EditLocationsSheet onClose={() => setEditingLocations(false)} />}
       {openId && <ItemSheet id={openId} onClose={closeItem} />}
