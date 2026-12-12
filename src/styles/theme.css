@@ -896,3 +896,16 @@ body.cooking .bottom-nav { visibility: hidden; }
 .meal-list > .meal-row:first-child { border-top-left-radius: var(--radius-md); border-top-right-radius: var(--radius-md); }
 .meal-list > .meal-row:last-child { border-bottom-left-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
 .white-card.meal-list { border-radius: var(--radius-md); }
+
+/* Pantry item as a slide-up panel */
+.item-sheet { display: flex; flex-direction: column; gap: 20px; }
+.item-sheet .item-title { padding: 0; margin-top: -8px; }
+.item-sheet__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.item-sheet__meta .icon-btn { width: 40px; height: 40px; background: var(--canvas); flex: none; }
+.item-sheet .chip-label, .item-sheet .section-title { font-size: 16px; }
+.item-sheet .mini-card { background: var(--canvas); }
+.item-sheet__save {
+  position: sticky; bottom: calc(-24px - var(--safe-bottom)); z-index: 2; display: flex; margin: 0 -24px calc(-24px - var(--safe-bottom));
+  padding: 12px 24px calc(16px + var(--safe-bottom)); background: linear-gradient(to bottom, transparent, var(--paper) 14px);
+}
+.item-sheet .ofield > span { background: var(--paper); }

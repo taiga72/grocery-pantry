@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { BottomSheet } from '../components/BottomSheet';
 import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { Switch } from '../components/Switch';
@@ -12,30 +13,33 @@ import { peso } from '../lib/format';
 
 const REMIND_OPTIONS = [0, 1, 2, 3, 5, 7, 14];
 
+/** Old item links (/pantry/item/:id) open the item's sheet over the Pantry. */
 export function ItemDetails() {
   const { id } = useParams();
+  return <Navigate to={`/pantry?item=${encodeURIComponent(id ?? '')}`} replace />;
+}
+
+/** A pantry item's details as a slide-up panel. */
+export function ItemSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const { items } = useReadyHousehold();
   const item = items.find((i) => i.id === id);
-  const navigate = useNavigate();
   if (!item) {
     return (
-      <div className="screen">
-        <header className="small-bar"><button className="icon-btn" aria-label="Back" onClick={() => navigate('/pantry')}><Icon name="back" /></button><h1>Not found</h1></header>
-        <div className="scroll"><p className="placeholder">This item was removed.</p></div>
-      </div>
+      <BottomSheet title="Item not found" onClose={onClose}>
+        <p className="muted" style={{ margin: 0 }}>This item was removed.</p>
+      </BottomSheet>
     );
   }
-  return <ItemForm key={item.id} item={item} />;
+  return <ItemForm key={item.id} item={item} onClose={onClose} />;
 }
 
 /** Default household sections, in the Pantry's order. */
 const HOUSEHOLD_SECTIONS = ['Cleaning', 'Bathroom', 'Kitchen', 'Laundry'];
 
-function ItemForm({ item }: { item: Item }) {
+function ItemForm({ item, onClose }: { item: Item; onClose: () => void }) {
   const { locations, categories, entries, household, items: allItems } = useReadyHousehold();
   const actions = useActions();
   const snack = useSnackbar();
-  const navigate = useNavigate();
   const defaultRemind = notificationSettings(household).expiryDaysBefore;
 
   const [name, setName] = useState(item.name);
@@ -89,7 +93,7 @@ function ItemForm({ item }: { item: Item }) {
       const added = await actions.updateItem(item, patch);
       // Auto-add goes to the chosen list when the item has no repeat list of its own.
       if (added && added.list !== autoList && !item.repeat_list) await actions.updateEntry(added, { list: autoList });
-      navigate(-1);
+      onClose();
       if (added) snack(`${patch.name} is low, so it's on your list`);
       else if (message) snack(message);
     } catch (e) {
@@ -103,7 +107,7 @@ function ItemForm({ item }: { item: Item }) {
     setBusy(true);
     try {
       await actions.updateItem(item, { track_stock: false, stock_qty: null, best_before: null });
-      navigate(-1);
+      onClose();
       snack(`${item.name} removed from the pantry`, { action: { label: 'Undo', onClick: () => void actions.updateItem({ ...item, track_stock: false, stock_qty: null, best_before: null }, { track_stock: item.track_stock, stock_qty: item.stock_qty, best_before: item.best_before }) } });
     } catch (e) {
       snack(e instanceof Error ? e.message : "Couldn't remove");
@@ -116,22 +120,18 @@ function ItemForm({ item }: { item: Item }) {
   const lastBought = item.last_bought_at ? new Date(item.last_bought_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
 
   return (
-    <div className="screen">
-      <header className="small-bar item-bar">
-        <button className="icon-btn" aria-label="Back" onClick={() => navigate(-1)}><Icon name="back" /></button>
-        <button className="icon-btn" style={{ marginLeft: 'auto' }} aria-label="Rename" onClick={() => setRenaming(true)}><Icon name="edit" size={20} /></button>
-      </header>
-
-      <div className="scroll with-actions" style={{ gap: 22 }}>
+    <BottomSheet title={name || item.name} onClose={onClose}>
+      <div className="item-sheet">
         <div className="item-title">
-          <span className="muted">{[locations.find((l) => l.id === locationId)?.name, isHouseholdSpot ? (newSection.trim() || section) : categories.find((c) => c.id === categoryId)?.name].filter(Boolean).join(' · ') || 'Pantry item'}</span>
-          {renaming ? (
+          <span className="item-sheet__meta">
+            <span className="muted">{[locations.find((l) => l.id === locationId)?.name, isHouseholdSpot ? (newSection.trim() || section) : categories.find((c) => c.id === categoryId)?.name].filter(Boolean).join(' · ') || 'Pantry item'}</span>
+            {!renaming && <button type="button" className="icon-btn" aria-label="Rename" onClick={() => setRenaming(true)}><Icon name="edit" size={18} /></button>}
+          </span>
+          {renaming && (
             <label className="ofield on-surface"><span className="vh">Item name</span>
               <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setRenaming(false)}
                 onKeyDown={(e) => { if (e.key === 'Enter') setRenaming(false); }} style={{ height: 52, fontSize: 20, fontWeight: 700 }} />
             </label>
-          ) : (
-            <h1>{name}</h1>
           )}
           {(low || waiting) && (
             <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -218,9 +218,9 @@ function ItemForm({ item }: { item: Item }) {
         )}
       </div>
 
-      <div className="bottom-actions">
-        <button type="button" className="btn filled" style={{ flex: 1, minHeight: 48 }} onClick={() => void save()} disabled={busy}>Save</button>
+      <div className="item-sheet__save">
+        <button type="button" className="btn filled" style={{ flex: 1, minHeight: 52 }} onClick={() => void save()} disabled={busy}>Save</button>
       </div>
-    </div>
+    </BottomSheet>
   );
 }

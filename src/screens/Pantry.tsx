@@ -13,6 +13,7 @@ import { AddPantryItemSheet } from './pantry/AddPantryItemSheet';
 import { EditLocationsSheet } from './pantry/EditLocationsSheet';
 import { AssignCategorySheet } from './pantry/AssignCategorySheet';
 import { BatchSheet } from './pantry/BatchSheet';
+import { ItemSheet } from './ItemDetails';
 import { AislesCard } from './settings/AislesCard';
 
 export function Pantry() {
@@ -33,7 +34,15 @@ export function Pantry() {
   const searching = q.length > 0;
 
   const visible = locations.filter((l) => !l.archived);
-  const active = visible.find((l) => l.name === params.get('tab')) ?? visible[0];
+  const openId = params.get('item');
+  const openItem = openId ? items.find((i) => i.id === openId) : undefined;
+  const active = visible.find((l) => l.name === params.get('tab')) ?? visible.find((l) => l.id === openItem?.location_id) ?? visible[0];
+  const itemHref = (id: string) => {
+    const next = new URLSearchParams(params);
+    next.set('item', id);
+    return `?${next}`;
+  };
+  const closeItem = () => setParams((p) => { const n = new URLSearchParams(p); n.delete('item'); return n; }, { replace: true });
   const isHousehold = active?.kind === 'household';
   const here = items.filter((i) => inPantry(i) && i.location_id === active?.id).sort((a, b) => a.name.localeCompare(b.name));
   const useSoon = expiringSoon(here, notificationSettings(household).expiryDaysBefore);
@@ -200,7 +209,7 @@ export function Pantry() {
               <Link to="/reminders" className="use-soon__link">All reminders</Link>
             </span>
             {useSoon.map(({ item, days }) => (
-              <Link key={item.id} to={`/pantry/item/${item.id}`} style={{ fontSize: 16, color: 'inherit' }}>
+              <Link key={item.id} to={itemHref(item.id)} replace style={{ fontSize: 16, color: 'inherit' }}>
                 {item.name} <span className="use-soon__when">· {days < 0 ? 'past its date' : days === 0 ? 'use today' : `use within ${days} day${days === 1 ? '' : 's'}`}</span>
               </Link>
             ))}
@@ -238,7 +247,7 @@ export function Pantry() {
                 }
                 return (
                   <div key={i.id} className={`ptile${low ? ' ptile--low' : ''}`}>
-                    <Link to={`/pantry/item/${i.id}`} className="ptile__link" aria-label={`${i.name}, ${stockText(i)}${low ? ', running low' : ''}`}>
+                    <Link to={itemHref(i.id)} replace className="ptile__link" aria-label={`${i.name}, ${stockText(i)}${low ? ', running low' : ''}`}>
                       <span className="ptile__top">
                         <span className="ptile__name">{i.name}</span>
                         {low && !counted && <span className="ptile__low">Low</span>}
@@ -289,6 +298,7 @@ export function Pantry() {
       {adding && active && <AddPantryItemSheet location={active} onClose={() => setAdding(false)} />}
       {assigning && <AssignCategorySheet items={uncategorized} onClose={() => setAssigning(false)} />}
       {editingLocations && <EditLocationsSheet onClose={() => setEditingLocations(false)} />}
+      {openId && <ItemSheet id={openId} onClose={closeItem} />}
     </div>
   );
 }
