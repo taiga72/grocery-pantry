@@ -1043,7 +1043,7 @@ body.cooking .bottom-nav { visibility: hidden; }
 .cart-strip__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s ease; }
 
 /* ---------- Slide-up panels (Pantry, Your dishes) ---------- */
-.panel-layer { position: absolute; inset: 0; z-index: 45; }
+.panel-layer { position: absolute; inset: 0; z-index: 38; } /* under the snackbar (40), so Undo stays tappable */
 .panel {
   position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--safe-top) + 26px);
   display: flex; flex-direction: column; overflow: hidden; border-radius: 28px 28px 0 0;

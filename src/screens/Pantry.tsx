@@ -154,8 +154,14 @@ export function Pantry() {
 
   async function addToList(i: Item) {
     const waiting = pendingEntry(entries, i.id);
+    // The cart is a toggle: tapping it again takes the item back off your list.
     if (waiting) {
-      snack(`${i.name} is already on your list`);
+      try {
+        await actions.removeEntry(waiting);
+        snack(`Took ${i.name} off your list`, { action: { label: 'Undo', onClick: () => void actions.restoreEntry(waiting) } });
+      } catch {
+        snack(`Couldn't update your list. Check your connection.`);
+      }
       return;
     }
     try {
@@ -293,7 +299,7 @@ export function Pantry() {
                         {counted && level <= 0 ? 'Got it' : 'Low'}
                       </button>
                       <button type="button" className={`round-btn round-btn--cart${low && !waiting ? ' hot' : ''}${waiting ? ' on' : ''}`}
-                        aria-label={waiting ? `${i.name} is on the list` : `Add ${i.name} to list`} aria-pressed={waiting}
+                        aria-label={waiting ? `Take ${i.name} off the list` : `Add ${i.name} to list`} aria-pressed={waiting}
                         onClick={() => void addToList(i)}>
                         <Icon name={waiting ? 'cartCheck' : 'cart'} size={18} />
                       </button>
