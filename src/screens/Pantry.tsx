@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { LevelBar } from '../components/LevelPicker';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
@@ -110,15 +109,12 @@ export function Pantry() {
     }
   }
 
-  /** Moves an item one level (25%) down or up, with undo. 0% counts as low. */
-  async function stepLevel(i: Item, dir: 1 | -1) {
-    const from = levelOf(i) ?? (dir > 0 ? 75 : 100);
-    const to = Math.max(0, Math.min(100, from + dir * 25));
-    if (to === from && i.stock_unit === '%') return;
+  /** Flips an item between Have it and Running low, with undo. */
+  async function setLevel(i: Item, to: number) {
     const next = { ...i, stock_qty: to, stock_unit: '%', stock_note: null, track_stock: true };
     try {
       const added = await actions.updateItem(i, { stock_qty: to, stock_unit: '%', stock_note: null, track_stock: true });
-      snack(`${i.name}: ${levelText(to)}${added ? ' · added to your list' : ''}`, {
+      snack(`${i.name}: ${levelText(to).toLowerCase()}${added ? ' · added to your list' : ''}`, {
         action: { label: 'Undo', onClick: () => void actions.updateItem(next, { stock_qty: i.stock_qty, stock_unit: i.stock_unit, stock_note: i.stock_note }) },
       });
     } catch {
@@ -221,7 +217,7 @@ export function Pantry() {
                 const level = i.stock_note ? null : levelOf(i);
                 const counted = level != null;
                 const amount = counted ? (
-                  <span className="ptile__level"><LevelBar level={level} /><b>{level}%</b></span>
+                  <span className={`ptile__state${level <= 0 ? ' ptile__state--low' : ''}`}>{levelText(level)}</span>
                 ) : (
                   <span className="ptile__note">{stockText(i)}</span>
                 );
@@ -233,7 +229,7 @@ export function Pantry() {
                       <span className="ptile__link">
                         <span className="ptile__top">
                           <span className="ptile__name">{i.name}</span>
-                          {low && <span className="ptile__low">Low</span>}
+                          {low && !counted && <span className="ptile__low">Low</span>}
                         </span>
                         {amount}
                       </span>
@@ -245,22 +241,17 @@ export function Pantry() {
                     <Link to={`/pantry/item/${i.id}`} className="ptile__link" aria-label={`${i.name}, ${stockText(i)}${low ? ', running low' : ''}`}>
                       <span className="ptile__top">
                         <span className="ptile__name">{i.name}</span>
-                        {low && <span className="ptile__low">Low</span>}
+                        {low && !counted && <span className="ptile__low">Low</span>}
                       </span>
                       {isHousehold || !i.section ? null : <span className="ptile__sub">{i.section}</span>}
                       {amount}
                     </Link>
                     <span className="ptile__ctl">
-                      {counted && (
-                        <>
-                          <button type="button" className="round-btn" aria-label={`Less ${i.name}`} disabled={level <= 0} onClick={() => void stepLevel(i, -1)}>
-                            <Icon name="minus" size={18} />
-                          </button>
-                          <button type="button" className="round-btn" aria-label={`More ${i.name}`} disabled={level >= 100} onClick={() => void stepLevel(i, 1)}>
-                            <Icon name="plus" size={18} />
-                          </button>
-                        </>
-                      )}
+                      <button type="button" className={`state-btn${counted && level <= 0 ? ' state-btn--low' : ''}`}
+                        aria-label={counted && level <= 0 ? `${i.name}: have it again` : `${i.name} is running low`}
+                        onClick={() => void setLevel(i, counted && level <= 0 ? 100 : 0)}>
+                        {counted && level <= 0 ? 'Got it' : 'Low'}
+                      </button>
                       <button type="button" className={`round-btn round-btn--cart${low && !waiting ? ' hot' : ''}${waiting ? ' on' : ''}`}
                         aria-label={waiting ? `${i.name} is on the list` : `Add ${i.name} to list`} aria-pressed={waiting}
                         onClick={() => void addToList(i)}>

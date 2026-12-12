@@ -98,9 +98,6 @@ function ItemForm({ item }: { item: Item }) {
     }
   }
 
-  async function usedItUp() {
-    await save({ stock_qty: 0, stock_unit: '%', best_before: null }, `${item.name}: 0% · low`);
-  }
 
   async function removeFromPantry() {
     setBusy(true);
@@ -197,7 +194,7 @@ function ItemForm({ item }: { item: Item }) {
         <h2 className="section-title" style={{ margin: 0 }}>Low stock</h2>
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Switch label="Add to list automatically"
-            supporting="Goes on your shopping list when you set it to 0% (low)"
+            supporting="Goes on your shopping list when you mark it running low"
             checked={autoAdd} onChange={setAutoAdd} />
         </section>
 
@@ -222,7 +219,6 @@ function ItemForm({ item }: { item: Item }) {
       </div>
 
       <div className="bottom-actions">
-        <button type="button" className="btn outlined" style={{ minHeight: 48 }} onClick={() => void usedItUp()} disabled={busy}>Set to 0%</button>
         <button type="button" className="btn filled" style={{ flex: 1, minHeight: 48 }} onClick={() => void save()} disabled={busy}>Save</button>
       </div>
     </div>

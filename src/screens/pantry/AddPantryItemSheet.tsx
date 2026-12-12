@@ -70,7 +70,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
     try {
       await actions.updateItem(existing, { track_stock: true, stock_qty: level, stock_unit: '%', stock_note: null });
       onClose();
-      snack(`${existing.name}: ${levelText(level)} now`, {
+      snack(`${existing.name}: ${levelText(level).toLowerCase()}`, {
         action: { label: 'Undo', onClick: () => void actions.updateItem({ ...existing, stock_qty: level, stock_unit: '%' }, { stock_qty: existing.stock_qty, stock_unit: existing.stock_unit, stock_note: existing.stock_note, track_stock: existing.track_stock }) },
       });
     } catch (err) {
@@ -118,10 +118,10 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
           <div className="dup" role="status">
             <span className="dup__head">
               <Icon name="pantry" size={20} />
-              <span><strong style={{ fontWeight: 500 }}>You already have {existing.name}{inPantry(existing) ? ` in ${locations.find((l) => l.id === existing.location_id)?.name}` : ''}.</strong> Set it to {levelText(level)} instead?</span>
+              <span><strong style={{ fontWeight: 500 }}>You already have {existing.name}{inPantry(existing) ? ` in ${locations.find((l) => l.id === existing.location_id)?.name}` : ''}.</strong> Mark it as {levelText(level).toLowerCase()} instead?</span>
             </span>
             <span className="dup__actions">
-              <button type="button" className="btn warn" disabled={busy} onClick={() => void addToExisting()}>Set to {levelText(level)}</button>
+              <button type="button" className="btn warn" disabled={busy} onClick={() => void addToExisting()}>Mark as {levelText(level).toLowerCase()}</button>
               <Link className="btn warn-outline" to={`/pantry/item/${existing.id}`} onClick={onClose}>Open {existing.name}</Link>
             </span>
           </div>

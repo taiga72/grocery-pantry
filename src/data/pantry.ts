@@ -48,8 +48,8 @@ export function effectiveMin(i: Item): number | null {
   return i.notify_low || i.auto_add_when_low ? 1 : null;
 }
 
-/** Pantry amounts are levels now: 100, 75, 50, 25 or 0 (low), stored as stock_unit '%'. */
-export const LEVELS = [100, 75, 50, 25, 0] as const;
+/** Pantry amounts are two states: have it (100) or running low (0), stored as stock_unit '%'. */
+export const LEVELS = [100, 0] as const;
 export const FULL: Pick<Item, 'stock_qty' | 'stock_unit'> = { stock_qty: 100, stock_unit: '%' };
 
 export function snapLevel(n: number): number {
@@ -57,20 +57,20 @@ export function snapLevel(n: number): number {
 }
 
 /**
- * How full an item is. Older counted amounts read as 100 (has some), 25 (below its alert) or 0 (none)
- * until the level is changed. Null when it was never set.
+ * 100 = have it, 0 = running low. Older counted amounts read as 0 when out or below their alert,
+ * otherwise 100. Null when it was never set.
  */
 export function levelOf(i: Pick<Item, 'stock_qty' | 'stock_unit' | 'min_qty' | 'notify_low' | 'auto_add_when_low'>): number | null {
   if (i.stock_qty == null) return null;
-  if (i.stock_unit === '%') return snapLevel(i.stock_qty);
+  if (i.stock_unit === '%') return i.stock_qty > 0 ? 100 : 0;
   if (i.stock_qty <= 0) return 0;
   const min = i.min_qty != null ? i.min_qty : null;
-  return min != null && i.stock_qty < min ? 25 : 100;
+  return min != null && i.stock_qty < min ? 0 : 100;
 }
 
-/** "75%", "0% · low". */
+/** "Have it" or "Running low". */
 export function levelText(level: number): string {
-  return level <= 0 ? '0% · low' : `${level}%`;
+  return level <= 0 ? 'Running low' : 'Have it';
 }
 
 export function isLow(i: Item): boolean {
