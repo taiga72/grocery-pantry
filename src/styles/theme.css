@@ -909,3 +909,13 @@ body.cooking .bottom-nav { visibility: hidden; }
   padding: 12px 24px calc(16px + var(--safe-bottom)); background: linear-gradient(to bottom, transparent, var(--paper) 14px);
 }
 .item-sheet .ofield > span { background: var(--paper); }
+
+/* Date box with a clear (×) button */
+.date-field input { padding-right: 52px !important; text-align: left; }
+.date-field input::-webkit-date-and-time-value { text-align: left; }
+.date-field__clear {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); cursor: pointer;
+}
+.date-field__clear:active { background: color-mix(in srgb, var(--ink) 16%, transparent); }

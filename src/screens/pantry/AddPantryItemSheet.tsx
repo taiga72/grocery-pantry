@@ -12,6 +12,7 @@ import { inPantry, levelText } from '../../data/pantry';
 import type { Location } from '../../data/types';
 import { bestMatches } from '../../lib/match';
 import { LevelPicker } from '../../components/LevelPicker';
+import { DateField } from '../../components/DateField';
 
 export function AddPantryItemSheet({ location, onClose }: { location: Location; onClose: () => void }) {
   const { items, categories, locations } = useReadyHousehold();
@@ -128,7 +129,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
         )}
         <LevelPicker value={level} onChange={setLevel} />
         {!isHousehold && (
-          <label className="ofield"><span>Best before (optional)</span><input type="date" value={bestBefore} onChange={(e) => setBestBefore(e.target.value)} /></label>
+          <DateField label="Best before (optional)" value={bestBefore} onChange={setBestBefore} />
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="chip-label" id="loc-label">Location</span>

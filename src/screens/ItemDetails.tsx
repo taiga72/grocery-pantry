@@ -7,6 +7,7 @@ import { Switch } from '../components/Switch';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { LevelPicker } from '../components/LevelPicker';
+import { DateField } from '../components/DateField';
 import { isLow, levelOf, listFor, notificationSettings, pendingEntry } from '../data/pantry';
 import type { Item, ListKind } from '../data/types';
 import { peso } from '../lib/format';
@@ -182,9 +183,7 @@ function ItemForm({ item, onClose }: { item: Item; onClose: () => void }) {
         )}
 
         <h2 className="section-title" style={{ margin: 0 }}>Expiry</h2>
-        <label className="ofield on-surface"><span>Best before</span>
-          <input type="date" value={bestBefore} onChange={(e) => setBestBefore(e.target.value)} />
-        </label>
+        <DateField className="ofield on-surface" label="Best before" value={bestBefore} onChange={setBestBefore} />
         <label className="ofield on-surface"><span>Remind me</span>
           <select value={remindDays} onChange={(e) => setRemindDays(Number(e.target.value))} disabled={!bestBefore}>
             {REMIND_OPTIONS.map((d) => <option key={d} value={d}>{d === 0 ? 'On the day' : `${d} day${d === 1 ? '' : 's'} before`}</option>)}
