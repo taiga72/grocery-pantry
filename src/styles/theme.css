@@ -937,3 +937,12 @@ body.cooking .bottom-nav { visibility: hidden; }
 [data-muted] .scheme__dot i { background: color-mix(in oklab, var(--c) 50%, #E3E0DA); }
 .schemes__muted { display: block; margin-top: 10px; }
 .schemes__muted .switch-row { padding: 6px 0; }
+
+/* Budget: the ring sweeps open and the category cards slide up into their stack, one after another */
+.ring-card__reveal { transition: stroke-dasharray 1.2s cubic-bezier(.25, .6, .3, 1); }
+.stack-card { animation: stack-in .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(min(var(--i, 0), 10) * 70ms + 250ms); }
+@keyframes stack-in { from { transform: translateY(36px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ring-card__reveal { transition: none; }
+  .stack-card { animation: none; }
+}

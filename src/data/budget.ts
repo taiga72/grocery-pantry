@@ -246,10 +246,13 @@ export interface SpendingData {
 }
 
 /** Receipts (scanned, and list snapshots for trips without one) from the start of last month, with their lines and price history. */
+/** Last spending data per household, kept while the app is open so Budget shows it straight away when you come back. */
+const spendingCache = new Map<string, SpendingData>();
+
 export function useSpendingData(): { data: SpendingData | null; error: string | null } {
   const { household } = useReadyHousehold();
   const tick = useRefreshTick();
-  const [state, setState] = useState<{ data: SpendingData | null; error: string | null }>({ data: null, error: null });
+  const [state, setState] = useState<{ data: SpendingData | null; error: string | null }>(() => ({ data: spendingCache.get(household.id) ?? null, error: null }));
   useEffect(() => {
     let live = true;
     (async () => {
@@ -262,8 +265,10 @@ export function useSpendingData(): { data: SpendingData | null; error: string | 
       const history = check(
         await db().from('price_history').select('item_id, price, per_unit, source, observed_on').order('observed_on', { ascending: false }).limit(1000),
       ) as HistoryRow[];
-      if (live) setState({ data: { receipts, lines, history }, error: null });
-    })().catch((e) => live && setState({ data: null, error: e instanceof Error ? e.message : String(e) }));
+      const data = { receipts, lines, history };
+      spendingCache.set(household.id, data);
+      if (live) setState({ data, error: null });
+    })().catch((e) => live && setState((s) => (s.data ? s : { data: null, error: e instanceof Error ? e.message : String(e) })));
     return () => {
       live = false;
     };

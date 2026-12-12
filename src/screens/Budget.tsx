@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Bone, SkeletonGroup, SkeletonRows } from '../components/Skeleton';
 import { Link } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet';
@@ -36,6 +36,7 @@ export function Budget() {
 
   const now = useMemo(() => (data ? linesIn(data, range) : { receipts: [], lines: [] }), [data, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const spent = Math.round(now.receipts.reduce((s, r) => s + Number(r.total ?? 0), 0));
+  const shownSpent = useCountUp(data ? spent : null);
   const trips = new Set(now.receipts.map((r) => r.trip_id ?? r.id)).size;
   const receiptDates = useMemo(() => new Map(now.receipts.map((r) => [r.id, r.purchased_on])), [now.receipts]);
   const rows = categoryRows(period, range, entries, categories, household, now.lines, items, receiptDates);
@@ -66,10 +67,10 @@ export function Budget() {
       </header>
       <div className="scroll" style={{ gap: 16 }}>
         <section className="card ring-card" aria-label="Spending">
-          <BudgetRing rows={rows.filter((r) => r.spent > 0)} total={Math.max(plan.budget, spent)} categories={categories} />
+          <BudgetRing rows={rows.filter((r) => r.spent > 0)} total={Math.max(plan.budget, spent)} categories={categories} ready={!!data} />
           <div className="ring-card__center">
             <span className="muted">Spent in {month.label}</span>
-            {data ? <b>{peso(spent)}</b> : <Bone w={130} h={34} r={10} style={{ margin: '6px auto' }} />}
+            {data ? <b>{peso(shownSpent ?? 0)}</b> : <Bone w={130} h={34} r={10} style={{ margin: '6px auto' }} />}
             <button type="button" className="ring-card__budget" onClick={() => setBudgetOpen(true)}>of {peso(plan.budget)} limit <Icon name="edit" size={14} /></button>
           </div>
           {data ? (
@@ -169,24 +170,62 @@ function rowColors(key: string, i: number, categories: Category[]): [string, str
   return c ? CARD_COLORS[c.color] : RING_COLORS[i % RING_COLORS.length];
 }
 
-function BudgetRing({ rows, total, categories }: { rows: CategoryRow[]; total: number; categories: Category[] }) {
+function BudgetRing({ rows, total, categories, ready }: { rows: CategoryRow[]; total: number; categories: Category[]; ready: boolean }) {
   const R = 92, C = 2 * Math.PI * R, sweep = C * 0.75, gap = 6;
+  // The arcs sit under a mask that sweeps open once the numbers are in, so the ring fills up in one go.
+  const [grown, setGrown] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    const f = requestAnimationFrame(() => requestAnimationFrame(() => setGrown(true)));
+    return () => cancelAnimationFrame(f);
+  }, [ready]);
+  // Sweep only as far as the arcs reach, so the fill takes the whole animation instead of finishing early.
+  const filled = total > 0 ? Math.min(sweep, (sweep * rows.reduce((t, r) => t + r.spent, 0)) / total) : 0;
   let off = 0;
   return (
     <svg className="ring-card__svg" width="240" height="240" viewBox="0 0 240 240" aria-hidden="true">
+      <defs>
+        <mask id="ring-reveal" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+          <circle className="ring-card__reveal" r={R} cx="120" cy="120" fill="none" stroke="#fff" strokeWidth="40"
+            transform="rotate(-12 120 120)" style={{ strokeDasharray: `${grown ? filled + 45 : 0} ${C}` }} />
+        </mask>
+      </defs>
       <circle r={R} cx="120" cy="120" fill="none" stroke="#EFEFEC" strokeWidth="22" strokeLinecap="round" strokeDasharray={`${sweep} ${C}`} />
-      {total > 0 && rows.map((r, i) => {
-        const [bg] = rowColors(r.key, i, categories);
-        const len = (sweep * r.spent) / total;
-        const el = (
-          <circle key={r.key} r={R} cx="120" cy="120" fill="none" style={{ stroke: bg === "#fff" ? "#D8D8D3" : bg }}
-            strokeWidth="22" strokeLinecap="round" strokeDasharray={`${Math.max(len - gap, 0.5)} ${C}`} strokeDashoffset={-off} />
-        );
-        off += len;
-        return el;
-      })}
+      <g mask="url(#ring-reveal)">
+        {total > 0 && rows.map((r, i) => {
+          const [bg] = rowColors(r.key, i, categories);
+          const len = (sweep * r.spent) / total;
+          const el = (
+            <circle key={r.key} r={R} cx="120" cy="120" fill="none" style={{ stroke: bg === "#fff" ? "#D8D8D3" : bg }}
+              strokeWidth="22" strokeLinecap="round" strokeDasharray={`${Math.max(len - gap, 0.5)} ${C}`} strokeDashoffset={-off} />
+          );
+          off += len;
+          return el;
+        })}
+      </g>
     </svg>
   );
+}
+
+/** Counts a number up from 0 when it first arrives (skipped when the phone asks for less motion). */
+function useCountUp(target: number | null, ms = 1200): number | null {
+  const [shown, setShown] = useState<number | null>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (target == null) return;
+    if (started.current || matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(target); started.current = true; return; }
+    started.current = true;
+    const t0 = performance.now();
+    let f = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      setShown(Math.round(target * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) f = requestAnimationFrame(step);
+    };
+    f = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(f);
+  }, [target, ms]);
+  return shown;
 }
 
 function dedupeTrips<T extends { trip_id: string | null; id: string }>(rs: T[]): T[] {
@@ -208,7 +247,7 @@ function CategoryCard({ row: r, index: i, categories, open, onToggle, periodLabe
     b.weight_kg ? `${Number(b.weight_kg).toLocaleString('en-US', { maximumFractionDigits: 3 })} kg` : b.qty && b.qty > 1 ? `×${b.qty}` : null;
   let n = 0; // stagger index for the rows that slide in
   return (
-    <div className={`stack-card${open ? ' stack-card--open' : ''}`} style={{ background: bg, color: fg, zIndex: i }}>
+    <div className={`stack-card${open ? ' stack-card--open' : ''}`} style={{ background: bg, color: fg, zIndex: i, '--i': i } as React.CSSProperties}>
       <button type="button" className="stack-card__head" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
         <span className="stack-card__top">
           <span>{r.name}</span>
