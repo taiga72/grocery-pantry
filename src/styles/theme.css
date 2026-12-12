@@ -892,3 +892,7 @@ body.cooking .bottom-nav { visibility: hidden; }
 .sheet .level-pick__btn { background: var(--canvas); box-shadow: none; }
 .level-pick__btn[aria-checked='true'] { background: var(--ink); color: var(--on-ink); box-shadow: none; }
 .level-pick__btn--low[aria-checked='true'] { background: var(--accent); color: #fff; }
+/* "This week" keeps its rounded corners: rows have their own background, and the list can't clip (drag lift). */
+.meal-list > .meal-row:first-child { border-top-left-radius: var(--radius-md); border-top-right-radius: var(--radius-md); }
+.meal-list > .meal-row:last-child { border-bottom-left-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
+.white-card.meal-list { border-radius: var(--radius-md); }
