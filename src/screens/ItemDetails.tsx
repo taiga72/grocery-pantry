@@ -28,8 +28,11 @@ export function ItemDetails() {
   return <ItemForm key={item.id} item={item} />;
 }
 
+/** Default household sections, in the Pantry's order. */
+const HOUSEHOLD_SECTIONS = ['Cleaning', 'Bathroom', 'Kitchen', 'Laundry'];
+
 function ItemForm({ item }: { item: Item }) {
-  const { locations, categories, entries, household } = useReadyHousehold();
+  const { locations, categories, entries, household, items: allItems } = useReadyHousehold();
   const actions = useActions();
   const snack = useSnackbar();
   const navigate = useNavigate();
@@ -42,6 +45,10 @@ function ItemForm({ item }: { item: Item }) {
   const [stockUnit, setStockUnit] = useState<string | null>(initialUnit);
   const [locationId, setLocationId] = useState(item.location_id);
   const [categoryId, setCategoryId] = useState(item.category_id);
+  const [section, setSection] = useState<string | null>(item.section);
+  const [newSection, setNewSection] = useState('');
+  const isHouseholdSpot = locations.find((l) => l.id === locationId)?.kind === 'household';
+  const sectionChoices = [...new Set([...HOUSEHOLD_SECTIONS, ...allItems.filter((i) => i.section).map((i) => i.section!), ...(item.section ? [item.section] : [])])];
   const [bestBefore, setBestBefore] = useState(item.best_before ?? '');
   const [remindDays, setRemindDays] = useState<number>(item.remind_days_before ?? defaultRemind);
   const [minQty, setMinQty] = useState<number | null>(item.min_qty);
@@ -79,6 +86,7 @@ function ItemForm({ item }: { item: Item }) {
       track_stock: true,
       location_id: locationId,
       category_id: categoryId,
+      section: isHouseholdSpot ? (newSection.trim() || section) : item.section,
       best_before: bestBefore || null,
       remind_days_before: bestBefore ? remindDays : item.remind_days_before,
       min_qty: min,
@@ -133,7 +141,7 @@ function ItemForm({ item }: { item: Item }) {
 
       <div className="scroll with-actions" style={{ gap: 22 }}>
         <div className="item-title">
-          <span className="muted">{[locations.find((l) => l.id === locationId)?.name, categories.find((c) => c.id === categoryId)?.name].filter(Boolean).join(' · ') || 'Pantry item'}</span>
+          <span className="muted">{[locations.find((l) => l.id === locationId)?.name, isHouseholdSpot ? (newSection.trim() || section) : categories.find((c) => c.id === categoryId)?.name].filter(Boolean).join(' · ') || 'Pantry item'}</span>
           {renaming ? (
             <label className="ofield on-surface"><span className="vh">Item name</span>
               <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setRenaming(false)}
@@ -160,6 +168,24 @@ function ItemForm({ item }: { item: Item }) {
         <QtyPicker label="In stock" value={{ qty: stockQty, unit: stockUnit }} onChange={changeStock} zeroLabel="Out"
           />
 
+        {isHouseholdSpot ? (
+          <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span className="chip-label" id="det-sec">Section</span>
+            <div className="chips" role="group" aria-labelledby="det-sec">
+              {sectionChoices.map((sname) => {
+                const on = !newSection.trim() && section === sname;
+                return (
+                  <button key={sname} type="button" className="fchip" aria-pressed={on} onClick={() => { setSection(on ? null : sname); setNewSection(''); }}>
+                    {on && <Icon name="check" size={18} strokeWidth={2.4} />}{sname}
+                  </button>
+                );
+              })}
+            </div>
+            <label className="ofield"><span>Or a new section</span>
+              <input value={newSection} onChange={(e) => setNewSection(e.target.value)} placeholder="e.g. Garden" autoComplete="off" />
+            </label>
+          </section>
+        ) : (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="chip-label" id="det-cat">Category</span>
           <div className="chips" role="group" aria-labelledby="det-cat">
@@ -170,6 +196,7 @@ function ItemForm({ item }: { item: Item }) {
             ))}
           </div>
         </section>
+        )}
 
         <h2 className="section-title" style={{ margin: 0 }}>Expiry</h2>
         <label className="ofield on-surface"><span>Best before</span>
