@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
 import { useReadyHousehold } from '../data/HouseholdContext';
-import { addDays, dayKey, dayLabel, ingredientState, mealOn, readinessLine, useMealActions, weekDays, weekStart } from '../data/meals';
+import { addDays, dayKey, dayLabel, mealOn, readinessLine, shortReadiness, useMealActions, weekDays, weekStart } from '../data/meals';
 import type { Item, ListEntry, Meal } from '../data/types';
 import { parseSteps } from '../lib/cooking';
 import { formatQty } from '../lib/format';
@@ -365,13 +365,7 @@ export function Meals() {
 function miniMeta(meal: Meal, items: Item[], entries: ListEntry[]): string {
   const { summary, steps } = parseSteps(meal.notes);
   const mins = summary?.match(/^(\d+\s*(?:min|hr)[a-z]*)/i)?.[1];
-  let ready: string | null = null;
-  if (meal.status !== 'done' && meal.ingredients.length) {
-    const states = meal.ingredients.map((i) => ingredientState(i, items, entries).state);
-    const missing = states.filter((x) => x === 'missing').length;
-    const onList = states.filter((x) => x === 'list').length;
-    ready = missing ? `${missing} missing` : onList ? `${onList} on your list` : 'You have everything';
-  }
+  const ready = meal.status === 'done' ? null : shortReadiness(meal, items, entries);
   return [meal.servings ? `For ${meal.servings}` : null, mins ?? null, steps.length ? `${steps.length} steps` : null, ready].filter(Boolean).join(' · ');
 }
 

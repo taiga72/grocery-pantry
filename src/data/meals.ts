@@ -88,6 +88,15 @@ export function readinessLine(meal: Meal, items: Item[], entries: ListEntry[]): 
   return `You have everything except ${short([...missing, ...onList])}`;
 }
 
+/** "You have everything", "2 missing", "1 on your list"; null when no ingredients are listed. */
+export function shortReadiness(meal: Meal, items: Item[], entries: ListEntry[]): string | null {
+  if (!meal.ingredients.length) return null;
+  const states = meal.ingredients.map((i) => ingredientState(i, items, entries).state);
+  const missing = states.filter((x) => x === 'missing').length;
+  const onList = states.filter((x) => x === 'list').length;
+  return missing ? `${missing} missing` : onList ? `${onList} on your list` : 'You have everything';
+}
+
 /** Links typed ingredient names to pantry items where the name clearly matches. */
 export function linkIngredients(names: string[], items: Item[]): MealIngredient[] {
   const live = items.filter((i) => !i.archived);

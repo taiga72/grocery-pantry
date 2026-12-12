@@ -216,11 +216,14 @@ body { background: var(--canvas); }
 /* Home bento */
 .bento { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; }
 .bento > a, .bento__stack > a { color: inherit; }
-.bento__tonight { min-height: 236px; gap: 10px; padding: 18px; }
+.bento__tonight { min-height: 236px; max-height: 300px; gap: 10px; padding: 18px; overflow: hidden; }
 .bento__tonight:hover { color: #fff; }
 .bento__label { font-size: 13px; font-weight: 600; }
 .bento__tonight .bento__label { opacity: 0.85; }
-.bento__title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; padding-right: 40px; overflow-wrap: anywhere; }
+.bento__title {
+  font-size: 24px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; padding-right: 40px; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
 .bento__ings { display: flex; flex-wrap: wrap; gap: 6px; }
 .bento__ings span { background: rgba(255, 255, 255, 0.22); font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 999px; }
 .bento__ings span.missing { background: #fff; color: var(--accent); }

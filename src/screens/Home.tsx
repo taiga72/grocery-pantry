@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { linesIn, periodRange, previousMonth, snackSpend, useSpendingData } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
-import { addDays, dayKey, dayLabel, ingredientState, mealOn, readinessLine } from '../data/meals';
+import { addDays, dayKey, dayLabel, mealOn, shortReadiness } from '../data/meals';
 import { buildBought, isScanned, usePurchaseData } from '../data/purchases';
 import { plannedMonthly } from '../data/selectors';
 import { greeting, initial, longDate, peso, shortDate } from '../lib/format';
@@ -35,7 +35,6 @@ export function Home() {
     : [];
   const toBuy = entries.filter((e) => !e.checked_at).length;
 
-  const tonightIngs = tonight?.ingredients.map((ing) => ({ name: ing.name, state: ingredientState(ing, items, entries).state })) ?? [];
 
   return (
     <div className="screen">
@@ -61,18 +60,8 @@ export function Home() {
             <span className="open-arrow" aria-hidden="true"><Icon name="arrow" size={20} /></span>
             <span className="bento__label">Tonight</span>
             <span className="bento__title">{tonight ? tonight.title : 'Nothing planned yet'}</span>
-            {tonightIngs.length > 0 && (
-              <span className="bento__ings">
-                {tonightIngs.slice(0, 4).map((ing, i) => (
-                  <span key={i} className={ing.state === 'missing' ? 'missing' : undefined}>
-                    {ing.state === 'pantry' ? '✓ ' : ''}{ing.name}
-                  </span>
-                ))}
-                {tonightIngs.length > 4 && <span>+{tonightIngs.length - 4}</span>}
-              </span>
-            )}
             <span className="bento__foot">
-              {tonight ? (tonight.status === 'done' ? 'Cooked' : readinessLine(tonight, items, entries)) : 'Tap to plan tonight\'s meal'}
+              {tonight ? (tonight.status === 'done' ? 'Cooked' : shortReadiness(tonight, items, entries) ?? 'Tap to see the steps') : 'Tap to plan tonight\'s meal'}
             </span>
           </Link>
           <div className="bento__stack">
