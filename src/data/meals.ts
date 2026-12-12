@@ -1,5 +1,6 @@
 /** Meal planning: one dinner per day, ingredients checked against the pantry and the list. */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { cached, remember } from '../lib/screenCache';
 import { bestMatches } from '../lib/match';
 import { supabase } from '../lib/supabase';
 import { useActions } from './actions';
@@ -111,6 +112,45 @@ export function linkIngredients(names: string[], items: Item[]): MealIngredient[
 }
 
 /** Past meal titles, most recent first, for quick re-planning. */
+/** One dish you've planned or cooked, with the most complete version of it (most steps, then most ingredients). */
+export interface Dish { key: string; title: string; best: Meal; times: number; last: string }
+
+export function allDishes(meals: Meal[]): Dish[] {
+  const by = new Map<string, Dish>();
+  const score = (m: Meal) => (m.notes?.trim().length ?? 0) * 10 + m.ingredients.length;
+  for (const m of meals) {
+    if (m.status === 'skipped' || !m.title.trim()) continue;
+    const key = m.title.trim().toLowerCase();
+    const d = by.get(key);
+    if (!d) { by.set(key, { key, title: m.title.trim(), best: m, times: 1, last: m.date }); continue; }
+    d.times++;
+    if (m.date > d.last) { d.last = m.date; d.title = m.title.trim(); }
+    if (score(m) > score(d.best)) d.best = m;
+  }
+  return [...by.values()].sort((a, b) => b.last.localeCompare(a.last));
+}
+
+/**
+ * Every dish ever planned. The app only keeps the last 3 weeks of meals loaded, so this fetches the
+ * full history once (kept while the app is open) and merges in the loaded meals, which are fresher.
+ */
+export function useAllDishes(): Dish[] {
+  const { household, meals } = useReadyHousehold();
+  const key = `all-meals:${household.id}`;
+  const [older, setOlder] = useState<Meal[]>(() => cached<Meal[]>(key) ?? []);
+  useEffect(() => {
+    let live = true;
+    void supabase?.from('meals').select('*').eq('household_id', household.id).order('date', { ascending: false }).limit(2000)
+      .then(({ data }) => { if (live && data) setOlder(remember(key, data as Meal[])); });
+    return () => { live = false; };
+  }, [household.id, key]);
+  return useMemo(() => {
+    const byId = new Map(older.map((m) => [m.id, m]));
+    for (const m of meals) byId.set(m.id, m);
+    return allDishes([...byId.values()]);
+  }, [older, meals]);
+}
+
 export function pastTitles(meals: Meal[], limit = 8): Meal[] {
   const seen = new Set<string>();
   const out: Meal[] = [];

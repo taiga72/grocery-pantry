@@ -1001,3 +1001,28 @@ body.cooking .bottom-nav { visibility: hidden; }
 /* List tab badge */
 .bottom-nav__indicator { position: relative; }
 .bottom-nav__indicator .badge { top: 4px; right: 2px; }
+
+/* Your dishes */
+.dish-search { display: flex; align-items: center; gap: 10px; margin: 0 16px; padding: 0 16px; height: 50px; border-radius: 999px;
+  background: var(--paper); color: var(--md-on-surface-variant); flex: none; box-shadow: inset 0 0 0 1px var(--md-outline-variant); }
+.dish-search:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
+.dish-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font: 500 16px var(--md-font); color: var(--ink); }
+.dish-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; border: 0; background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.dish-row + .dish-row { border-top: 1px solid var(--md-outline-variant); }
+.dish-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dish-row__text > span { font-weight: 600; font-size: 16px; }
+.dish-row__text small { font-size: 13px; color: var(--md-on-surface-variant); }
+.dish-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.dish-actions .btn { white-space: nowrap; }
+
+/* ---------- Pantry: Running low view ---------- */
+.tabs .tab--low:not([aria-selected='true']) { background: var(--lilac); border-color: transparent; color: #141416; }
+.tabs .tab--low:not([aria-selected='true']) .count { background: rgba(255, 255, 255, 0.7); color: #141416; }
+.low-card {
+  display: flex; align-items: center; gap: 12px; padding: 16px 16px 16px 20px;
+  background: var(--paper); border-radius: 24px;
+}
+.low-card__text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.low-card__text b { font-size: 17px; font-weight: 700; }
+.low-card__text small { font-size: 13px; color: var(--md-on-surface-variant); }
+.low-card .btn { flex: 0 0 auto; min-height: 44px; }

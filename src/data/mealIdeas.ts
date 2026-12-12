@@ -1,28 +1,23 @@
 /** "Suggest meals": pantry → Gemini ideas. Runs only when the button is tapped; the last ideas are kept on the phone. */
 import type { MealIdea, PantryForIdeas } from '../lib/scanApi';
 import { qtyText } from '../lib/qty';
-import { inPantry } from './pantry';
+import { inPantry, isLow } from './pantry';
 import type { Category, Item, Location, Meal, MealIngredient } from './types';
-import { boughtWithin, linkIngredients } from './meals';
+import { linkIngredients } from './meals';
 
-/** Food bought in the last three weeks, newest first (or, before any receipts, what's in the pantry), for meal ideas. */
-export function pantryForIdeas(items: Item[], categories: Category[], locations: Location[], now = Date.now()): PantryForIdeas[] {
+/** Food you have in the Pantry (not running low), soonest best-before first, for meal ideas. */
+export function pantryForIdeas(items: Item[], categories: Category[], locations: Location[]): PantryForIdeas[] {
   const householdCat = new Set(categories.filter((c) => c.kind === 'household').map((c) => c.id));
   const householdLoc = new Set(locations.filter((l) => l.kind === 'household').map((l) => l.id));
-  const food = items
-    .filter((i) => !i.archived)
-    .filter((i) => !(i.category_id && householdCat.has(i.category_id)) && !(i.location_id && householdLoc.has(i.location_id)));
-  const recent = food.filter((i) => boughtWithin(i, 21, now) && (i.stock_qty == null || i.stock_qty > 0));
-  const pick = recent.length
-    ? recent.sort((a, b) => (b.last_bought_at ?? '').localeCompare(a.last_bought_at ?? '') || a.name.localeCompare(b.name))
-    : food
-      .filter((i) => inPantry(i) && (i.stock_qty == null || i.stock_qty > 0))
-      .sort((a, b) => (a.best_before ?? '9999').localeCompare(b.best_before ?? '9999') || a.name.localeCompare(b.name));
-  return pick.map((i) => ({
-    name: i.name,
-    qty: i.stock_qty != null ? (i.stock_unit === '%' ? `${Math.round(i.stock_qty)}% left` : qtyText({ qty: i.stock_qty, unit: i.stock_unit })) : null,
-    expires: i.best_before,
-  }));
+  return items
+    .filter((i) => inPantry(i) && !isLow(i))
+    .filter((i) => !(i.category_id && householdCat.has(i.category_id)) && !(i.location_id && householdLoc.has(i.location_id)))
+    .sort((a, b) => (a.best_before ?? '9999').localeCompare(b.best_before ?? '9999') || a.name.localeCompare(b.name))
+    .map((i) => ({
+      name: i.name,
+      qty: i.stock_qty != null && i.stock_unit !== '%' ? qtyText({ qty: i.stock_qty, unit: i.stock_unit }) : null,
+      expires: i.best_before,
+    }));
 }
 
 /** Titles of recent meals, so the ideas don't repeat them. */

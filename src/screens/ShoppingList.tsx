@@ -8,7 +8,7 @@ import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { groupByCategory, listProgress } from '../data/selectors';
 import type { Category, Item, ListEntry } from '../data/types';
-import { peso, qtyLabel } from '../lib/format';
+import { qtyLabel } from '../lib/format';
 import { stockText } from './pantry/stockText';
 import { bestMatches } from '../lib/match';
 import { AddItemSheet } from './list/AddItemSheet';
@@ -32,7 +32,9 @@ export function ShoppingList() {
 
   // One list: older entries may still be filed as Weekly or Every 2 weeks; they all show together.
   const current = entries;
-  const progress = listProgress(current);
+  // Plain checklist: progress counts items, not pesos (prices come from the receipt scan).
+  const listed = listProgress(current);
+  const progress = { ...listed, percent: listed.total ? Math.round((listed.checked / listed.total) * 100) : 0 };
   const groups = groupByCategory(current, categories);
 
   async function toggle(e: ListEntry) {
@@ -87,8 +89,8 @@ export function ShoppingList() {
             <section className="card dark cart-card" aria-label="Cart summary">
               <span className="cart-card__text">
                 <span className="muted" style={{ fontSize: 13 }}>In your cart</span>
-                <span className="money">{peso(progress.inCart)} <small>of {peso(progress.estimate)}</small></span>
-                <span className="muted" style={{ fontSize: 13 }}>{progress.checked} of {progress.total} item{progress.total === 1 ? '' : 's'}</span>
+                <span className="money">{progress.checked} <small>of {progress.total} item{progress.total === 1 ? '' : 's'}</small></span>
+                <span className="muted" style={{ fontSize: 13 }}>{progress.total === 0 ? 'Nothing on your list' : progress.checked === progress.total ? 'Got everything' : `${progress.total - progress.checked} to go`}</span>
                 <span className="cart-card__pills">
                   {progress.checked === 0 && (
                     <Link to="/scan?mode=receipt" className="pill-tag cart-card__scan"><Icon name="receipt" size={16} />Scan a receipt</Link>
@@ -123,7 +125,7 @@ export function ShoppingList() {
           <>
             {groups.map((g) => (
               <section key={g.category?.id ?? 'other'} className="group" aria-labelledby={`g-${g.category?.id ?? 'other'}`}>
-                <div className="group__head"><h2 id={`g-${g.category?.id ?? 'other'}`}>{g.category?.name ?? 'Other'}</h2><span>{peso(g.subtotal)}</span></div>
+                <div className="group__head"><h2 id={`g-${g.category?.id ?? 'other'}`}>{g.category?.name ?? 'Other'}</h2><span>{g.entries.length}</span></div>
                 <div className="group__body">
                   {g.entries.map((e) => (
                     <EntryRow key={e.id} entry={e} color={g.category?.color} onToggle={() => void toggle(e)} onEdit={() => setEditing(e)} />
@@ -175,7 +177,6 @@ function EntryRow({ entry, color, onToggle, onEdit, listLabel }: {
         <span className={`row__title${entry.checked_at ? ' done' : ''}`}>{entry.name}</span>
         {sub && <span className="row__sub">{sub}</span>}
       </span>
-      {entry.est_price != null && <span className="row__price">{peso(entry.est_price)}</span>}
       <button type="button" className="icon-btn row__edit vh-until-focus" aria-label={`Edit ${entry.name}`} onClick={(ev) => { ev.stopPropagation(); onEdit(); }}>
         <Icon name="more" size={20} />
       </button>

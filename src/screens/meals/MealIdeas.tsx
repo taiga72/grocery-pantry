@@ -45,12 +45,12 @@ export function MealIdeas({ dayName, onPlan }: { dayName: string; onPlan: (prese
   return (
     <section className="ideas" aria-label="Meal ideas">
       <div className="ideas__head">
-        <h2 className="section-title" style={{ margin: 0 }}>Ideas from what you bought</h2>
+        <h2 className="section-title" style={{ margin: 0 }}>Ideas from your pantry</h2>
         {saved && <button type="button" className="btn text" onClick={clear} disabled={busy}>Clear</button>}
       </div>
       {!saved && (
         <p className="sheet-note" style={{ margin: 0 }}>
-          Get dinner ideas that use what you bought recently ({pantry.length} food item{pantry.length === 1 ? '' : 's'}).
+          Get dinner ideas that use what you have in your Pantry ({pantry.length} food item{pantry.length === 1 ? '' : 's'}).
         </p>
       )}
       <div className="field-row" style={{ alignItems: 'center' }}>

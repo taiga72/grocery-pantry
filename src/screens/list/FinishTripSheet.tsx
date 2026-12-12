@@ -4,7 +4,6 @@ import { useSnackbar } from '../../components/Snackbar';
 import { useActions } from '../../data/actions';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import type { ListKind } from '../../data/types';
-import { peso } from '../../lib/format';
 
 /** Finishes one shopping trip for everything checked off (older Weekly / Every 2 weeks entries fold into the same trip). */
 export function FinishTripSheet({ onClose }: { onClose: () => void }) {
@@ -16,7 +15,6 @@ export function FinishTripSheet({ onClose }: { onClose: () => void }) {
 
   const checked = entries.filter((e) => e.checked_at);
   const repeating = checked.filter((e) => e.item_id && items.some((i) => i.id === e.item_id && i.repeat_list === e.list)).length;
-  const total = checked.reduce((s, e) => s + (e.est_price ?? 0), 0);
   const left = entries.filter((e) => !e.checked_at).length;
 
   async function finish() {
@@ -42,7 +40,7 @@ export function FinishTripSheet({ onClose }: { onClose: () => void }) {
   return (
     <BottomSheet title="Finish this trip?" onClose={onClose}>
       <p style={{ fontSize: 16, lineHeight: 1.5, color: 'var(--md-on-surface-variant)' }}>
-        You checked off {checked.length} item{checked.length === 1 ? '' : 's'} (about {peso(total)}).
+        You checked off {checked.length} item{checked.length === 1 ? '' : 's'}.
         {repeating > 0 && ` ${repeating} go${repeating === 1 ? 'es' : ''} back on the list unchecked for next time.`}
         {checked.length - repeating > 0 && ` ${checked.length - repeating} come${checked.length - repeating === 1 ? 's' : ''} off the list.`}
         {' Everything you bought is added to the pantry count.'}

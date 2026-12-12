@@ -19,7 +19,8 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
 
   const [name, setName] = useState(initialName);
   const [qtyInput, setQtyInput] = useState('');
-  const [priceInput, setPriceInput] = useState('');
+  // The list is a plain checklist (Kim scans receipts for prices); a known item's usual price is still kept quietly.
+  const priceInput = '';
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [categoryTouched, setCategoryTouched] = useState(false);
   const [repeatChoice, setRepeat] = useState<boolean | null>(null);
@@ -154,11 +155,6 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
           <label className="ofield">
             <span>Quantity</span>
             <input value={qtyInput} onChange={(e) => setQtyInput(e.target.value)} placeholder={known?.default_qty != null ? qtyText({ qty: known.default_qty, unit: known.unit }) : '1 kg'} autoComplete="off" />
-          </label>
-          <label className="ofield">
-            <span>Est. price (₱)</span>
-            <input value={priceInput} onChange={(e) => setPriceInput(e.target.value)} inputMode="decimal" autoComplete="off"
-              placeholder={suggestedPrice != null ? String(suggestedPrice) : ''} aria-invalid={!priceValid} />
           </label>
         </div>
 

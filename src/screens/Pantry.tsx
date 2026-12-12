@@ -7,7 +7,7 @@ import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { useMonthSpending } from '../data/history';
 import { expiringSoon, inPantry, isLow, needsCategory, notificationSettings, levelOf, levelText, pendingEntry } from '../data/pantry';
-import type { Item } from '../data/types';
+import type { Item, ListEntry } from '../data/types';
 import { peso } from '../lib/format';
 import { stockText } from './pantry/stockText';
 import { AddPantryItemSheet } from './pantry/AddPantryItemSheet';
@@ -48,9 +48,13 @@ export function Pantry() {
   const close = () => (location.key !== 'default' ? navigate(-1) : navigate('/'));
   useKeyboardInset();
   const closeItem = () => setParams((p) => { const n = new URLSearchParams(p); n.delete('item'); return n; }, { replace: true });
-  const isHousehold = active?.kind === 'household';
-  const here = items.filter((i) => inPantry(i) && i.location_id === active?.id).sort((a, b) => a.name.localeCompare(b.name));
-  const useSoon = expiringSoon(here, notificationSettings(household).expiryDaysBefore);
+  // "Running low" is a view across every spot, opened from the first tab.
+  const lowAll = items.filter(isLow).sort((a, b) => a.name.localeCompare(b.name));
+  const showingLow = !searching && params.get('view') === 'low';
+  const isHousehold = !showingLow && active?.kind === 'household';
+  const here = showingLow ? lowAll : items.filter((i) => inPantry(i) && i.location_id === active?.id).sort((a, b) => a.name.localeCompare(b.name));
+  const useSoon = showingLow ? [] : expiringSoon(here, notificationSettings(household).expiryDaysBefore);
+  const lowToAdd = lowAll.filter((i) => !pendingEntry(entries, i.id));
 
   const selecting = picked != null;
   const pickedItems = here.filter((i) => picked?.has(i.id));
@@ -78,6 +82,22 @@ export function Pantry() {
     }
   }
 
+  async function addLowToList() {
+    const list = lowToAdd;
+    const added: ListEntry[] = [];
+    try {
+      for (const i of list) {
+        const e = await actions.addItemToList(i);
+        if (e) added.push(e);
+      }
+      snack(`Added ${added.length} to your list`, {
+        action: { label: 'Undo', onClick: () => void Promise.all(added.map((e) => actions.removeEntry(e))) },
+      });
+    } catch {
+      snack(`Added ${added.length}, then lost the connection.`);
+    }
+  }
+
   async function addPickedToList() {
     const list = pickedItems;
     setPicked(null);
@@ -94,7 +114,7 @@ export function Pantry() {
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     tabsRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [active?.id]);
+  }, [active?.id, showingLow]);
 
   const sections = new Map<string, Item[]>();
   // Household sections in the mockup's order (Cleaning, then Bathroom), others alphabetically after.
@@ -115,10 +135,10 @@ export function Pantry() {
   const found = searching
     ? items.filter((i) => inPantry(i) && [i.name, cat(i)?.name, i.section].some((t) => t && norm(t).includes(q))).sort((a, b) => a.name.localeCompare(b.name))
     : [];
-  if (searching) {
+  if (searching || showingLow) {
     sections.clear();
     for (const l of visible) {
-      const list = found.filter((i) => i.location_id === l.id);
+      const list = (searching ? found : lowAll).filter((i) => i.location_id === l.id);
       if (list.length) sections.set(l.name, list);
     }
   }
@@ -170,14 +190,17 @@ export function Pantry() {
       )}
       {!searching && (
         <div ref={tabsRef} className="tabs" role="tablist" aria-label="Locations">
+          <button role="tab" className="tab--low" aria-selected={showingLow} onClick={() => { setParams({ view: 'low' }, { replace: true }); if (selecting) setPicked(new Set()); }}>
+            Running low<span className="count">{lowAll.length}</span>
+          </button>
           {visible.map((l) => (
-            <button key={l.id} role="tab" aria-selected={l.id === active?.id} onClick={() => { setParams({ tab: l.name }, { replace: true }); if (selecting) setPicked(new Set()); }}>
+            <button key={l.id} role="tab" aria-selected={!showingLow && l.id === active?.id} onClick={() => { setParams({ tab: l.name }, { replace: true }); if (selecting) setPicked(new Set()); }}>
               {l.name}<span className="count">{items.filter((i) => inPantry(i) && i.location_id === l.id).length}</span>
             </button>
           ))}
         </div>
       )}
-      <div className="scroll with-bottom-bar" role="tabpanel" aria-label={active?.name} style={{ paddingTop: 16, gap: 16 }}>
+      <div className="scroll with-bottom-bar" role="tabpanel" aria-label={showingLow ? 'Running low' : active?.name} style={{ paddingTop: 16, gap: 16 }}>
         {searching && (
           <p className="search-note" role="status">
             {found.length ? `${found.length} match${found.length === 1 ? '' : 'es'} across all your spots` : `Nothing matching "${query.trim()}" in your pantry.`}
@@ -189,11 +212,22 @@ export function Pantry() {
             <span>Add "{query.trim()}"</span>
           </button>
         )}
+        {showingLow && lowAll.length > 0 && !selecting && (
+          <div className="low-card">
+            <span className="low-card__text">
+              <b>{lowAll.length} running low</b>
+              <small>{lowAll.length - lowToAdd.length ? `${lowAll.length - lowToAdd.length} already on your list` : 'Across all your spots'}</small>
+            </span>
+            <button type="button" className="btn filled" onClick={() => void addLowToList()} disabled={!lowToAdd.length}>
+              <Icon name={lowToAdd.length ? 'cart' : 'cartCheck'} size={18} />{lowToAdd.length ? `Add ${lowToAdd.length} to list` : 'All on your list'}
+            </button>
+          </div>
+        )}
         {!searching && isHousehold && <HouseholdSpendingCard budget={household.monthly_budget} />}
 
-        {!selecting && !searching && <AislesCard />}
+        {!selecting && !searching && !showingLow && <AislesCard />}
 
-        {uncategorized.length > 0 && !selecting && !searching && (
+        {uncategorized.length > 0 && !selecting && !searching && !showingLow && (
           <button type="button" className="needs-cat" onClick={() => setAssigning(true)}>
             <Icon name="tag" size={18} />
             <span>
@@ -276,7 +310,10 @@ export function Pantry() {
           </section>
         ))}
 
-        {here.length === 0 && (
+        {showingLow && here.length === 0 && (
+          <p className="placeholder">Nothing is running low. Tap Low on an item when it's nearly out, and it shows up here.</p>
+        )}
+        {!showingLow && here.length === 0 && (
           <p className="placeholder">
             Nothing in {active?.name ?? 'here'} yet. Items you check off land here when you finish a trip, or tap + below.
           </p>

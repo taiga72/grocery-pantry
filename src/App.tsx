@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppSkeleton } from './components/Skeleton';
 import { BottomNav } from './components/BottomNav';
+import { Dishes } from './screens/meals/Dishes';
 import { Intro } from './lib/intro';
 import { SnackbarProvider } from './components/Snackbar';
 import { PullToRefresh } from './components/PullToRefresh';
@@ -58,6 +59,7 @@ function Gate() {
             <Route path="/pantry/buy/:key" element={<Intro><BuyDetails /></Intro>} />
             <Route path="/pantry/item/:id" element={<Intro><ItemDetails /></Intro>} />
             <Route path="/meals" element={<Intro><Meals /></Intro>} />
+            <Route path="/meals/dishes" element={<Intro><Dishes /></Intro>} />
             <Route path="/budget" element={<Intro><Budget /></Intro>} />
             <Route path="/scan" element={<Intro><Scan /></Intro>} />
             <Route path="/scan/review" element={<Intro><ReceiptReview /></Intro>} />

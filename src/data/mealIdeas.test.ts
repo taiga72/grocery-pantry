@@ -12,7 +12,7 @@ const locations = [{ id: 'Cupboard', kind: 'food' }, { id: 'Fridge', kind: 'food
 const categories = [{ id: 'hh', kind: 'household' }] as Category[];
 
 describe('pantryForIdeas', () => {
-  it('sends food in stock, soonest expiry first, with amounts', () => {
+  it('sends Pantry food you have (not running low), soonest expiry first, with amounts', () => {
     const out = pantryForIdeas([
       item({ name: 'Rice', stock_qty: 2, stock_unit: 'kg' }),
       item({ name: 'Chicken', location_id: 'Fridge', stock_qty: 1.1, stock_unit: 'kg', best_before: '2026-12-13' }),
@@ -21,10 +21,13 @@ describe('pantryForIdeas', () => {
       item({ name: 'Dish soap', category_id: 'hh', stock_qty: 1 }),
       item({ name: 'Old', archived: true, stock_qty: 1 }),
       item({ name: 'Garlic' }),
+      item({ name: 'Eggs', stock_qty: 100, stock_unit: '%' }),
+      item({ name: 'Soy sauce', stock_qty: 0, stock_unit: '%' }),
     ], categories, locations);
-    expect(out.map((p) => p.name)).toEqual(['Chicken', 'Garlic', 'Rice']);
+    expect(out.map((p) => p.name)).toEqual(['Chicken', 'Eggs', 'Garlic', 'Rice']);
     expect(out[0]).toEqual({ name: 'Chicken', qty: '1.1 kg', expires: '2026-12-13' });
     expect(out[1].qty).toBeNull();
+    expect(out[2].qty).toBeNull();
   });
 });
 

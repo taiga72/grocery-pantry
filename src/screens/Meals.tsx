@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { PantryButton } from '../components/PantryButton';
 import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
@@ -254,7 +254,8 @@ export function Meals() {
         {selected !== today && (
           <button type="button" className="today-chip" style={{ marginLeft: 'auto' }} onClick={() => select(today, selected > today ? 'prev' : 'next')}>Today</button>
         )}
-        <span style={{ marginLeft: selected !== today ? 0 : 'auto' }}><PantryButton /></span>
+        <Link to="/meals/dishes" className="icon-btn" style={{ marginLeft: selected !== today ? 0 : 'auto' }} aria-label="Your dishes" title="Your dishes"><Icon name="book" /></Link>
+        <PantryButton />
       </header>
       <div ref={scrollRef} className="scroll" style={{ gap: 16 }}>
         <div className="day-scroll-wrap">

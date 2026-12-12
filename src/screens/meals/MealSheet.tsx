@@ -3,7 +3,7 @@ import { BottomSheet } from '../../components/BottomSheet';
 import { Icon } from '../../components/Icon';
 import { useSnackbar } from '../../components/Snackbar';
 import { useReadyHousehold } from '../../data/HouseholdContext';
-import { dayLabel, linkIngredients, pastTitles, useMealActions } from '../../data/meals';
+import { dayLabel, linkIngredients, useAllDishes, useMealActions } from '../../data/meals';
 import type { Meal, MealIngredient } from '../../data/types';
 import { bestMatches } from '../../lib/match';
 
@@ -15,7 +15,7 @@ export interface MealPreset {
 }
 
 export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: Meal; preset?: MealPreset; onClose: () => void }) {
-  const { items, meals } = useReadyHousehold();
+  const { items } = useReadyHousehold();
   const actions = useMealActions();
   const snack = useSnackbar();
   const [title, setTitle] = useState(preset?.title ?? meal?.title ?? '');
@@ -26,7 +26,16 @@ export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const past = useMemo(() => (meal || preset ? [] : pastTitles(meals.filter((m) => m.date !== day), 6)), [meal, meals, day]);
+  // Make again: your 6 latest dishes, or, once you type a name, matches from every dish you've ever planned.
+  // Picking one copies its most complete version (steps and ingredients).
+  const everyDish = useAllDishes();
+  const dishes = useMemo(() => (meal || preset ? [] : everyDish.filter((d) => !(d.best.date === day && d.times === 1))), [meal, preset, everyDish, day]);
+  const picked = dishes.some((d) => d.title === title);
+  const past = useMemo(() => {
+    const t = title.trim();
+    if (t.length >= 2 && !picked) return bestMatches(t, dishes, (d) => d.title, 0.4).slice(0, 6).map((d) => d.best);
+    return dishes.slice(0, 6).map((d) => d.best);
+  }, [dishes, title, picked]);
   const live = useMemo(() => items.filter((i) => !i.archived), [items]);
   const suggestions = useMemo(() => {
     const have = new Set(ingredients.map((i) => i.name.toLowerCase()));
@@ -42,7 +51,7 @@ export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: 
   }
 
   function pick(m: Meal) {
-    setTitle(m.title);
+    setTitle(m.title.trim());
     setNotes(m.notes ?? '');
     setServings(m.servings ? String(m.servings) : '');
     setIngredients(m.ingredients);
@@ -86,12 +95,12 @@ export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: 
       <form onSubmit={(e) => void save(e)} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {past.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span className="chip-label">Make again</span>
+            <span className="chip-label">{title.trim().length >= 2 && !picked ? 'From your past dishes' : 'Make again'}</span>
             <div className="again-list">
               {past.map((m) => (
-                <button key={m.id} type="button" aria-pressed={title === m.title} onClick={() => pick(m)}>
+                <button key={m.id} type="button" aria-pressed={title === m.title.trim()} onClick={() => pick(m)}>
                   <span>{m.title}</span>
-                  {title === m.title && <Icon name="check" size={18} />}
+                  {title === m.title.trim() && <Icon name="check" size={18} />}
                 </button>
               ))}
             </div>

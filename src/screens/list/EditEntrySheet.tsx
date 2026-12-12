@@ -14,7 +14,7 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
   const snack = useSnackbar();
   const [name, setName] = useState(entry.name);
   const [qty, setQty] = useState<Qty>({ qty: entry.qty, unit: entry.unit });
-  const [priceInput, setPriceInput] = useState(entry.est_price != null ? String(entry.est_price) : '');
+  const priceInput = entry.est_price != null ? String(entry.est_price) : '';
   const [categoryId, setCategoryId] = useState(entry.category_id);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,7 +60,6 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
       <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <label className="ofield"><span>Item</span><input data-autofocus value={name} onChange={(e) => setName(e.target.value)} required /></label>
         <QtyPicker label="Quantity" name={name} value={qty} onChange={setQty} emptyText={entry.qty_note || 'Any amount'} />
-        <label className="ofield"><span>Est. price (₱)</span><input value={priceInput} inputMode="decimal" onChange={(e) => setPriceInput(e.target.value)} aria-invalid={!priceValid} /></label>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="chip-label" id="edit-cat">Category</span>
           <div className="chips" role="group" aria-labelledby="edit-cat">
