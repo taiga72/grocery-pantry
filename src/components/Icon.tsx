@@ -30,6 +30,7 @@ const PATHS = {
   tag: 'M3 12V4a1 1 0 011-1h8l9 9-9 9zM7.5 7.5h.01',
   arrow: 'M7 17L17 7M8 7h9v9',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   moon: 'M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z',
   sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
 } as const;
@@ -45,7 +46,7 @@ export function Icon({ name, size = 22, strokeWidth = 2 }: { name: IconName; siz
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === "more" ? 3 : name === "cart" || name === "cartCheck" ? 1.8 : strokeWidth}
+      strokeWidth={name === "more" || name === "grip" ? 3.2 : name === "cart" || name === "cartCheck" ? 1.8 : strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
