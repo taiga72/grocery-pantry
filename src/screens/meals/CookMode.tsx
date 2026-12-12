@@ -5,6 +5,7 @@ import { useReadyHousehold } from '../../data/HouseholdContext';
 import { ingredientState, useMealActions } from '../../data/meals';
 import { clock, findTimers, parseSteps, shortDuration, stepsToNotes, type CookTimer } from '../../lib/cooking';
 import { writeRecipeSteps } from '../../lib/scanApi';
+import { useSwipeToClose } from '../../lib/useSwipeToClose';
 
 interface RunningTimer {
   id: string;
@@ -46,6 +47,9 @@ export function CookMode({ mealId, onClose, onCooked }: { mealId: string; onClos
   const audio = useRef<AudioContext | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const page = pages[Math.min(at, pages.length - 1)];
+  const drawer = useRef<HTMLElement>(null);
+  const drawerScrim = useRef<HTMLDivElement>(null);
+  const closeDrawer = useCallback(() => setShowIngs(false), []);
 
   // Keep the screen on while cooking.
   useEffect(() => {
@@ -296,8 +300,10 @@ export function CookMode({ mealId, onClose, onCooked }: { mealId: string; onClos
 
       {showIngs && (
         <div className="cook__drawer-layer">
-          <div className="sheet-scrim" aria-hidden="true" onClick={() => setShowIngs(false)} />
-          <section className="cook__drawer" aria-label="Ingredients">
+          <div ref={drawerScrim} className="sheet-scrim" aria-hidden="true" onClick={closeDrawer} />
+          <CookDrawer panel={drawer} scrim={drawerScrim} onClose={closeDrawer} />
+          <section ref={drawer} className="cook__drawer" aria-label="Ingredients">
+            <span className="sheet__handle" aria-hidden="true" />
             <h3>Ingredients</h3>
             <ul>
               {meal.ingredients.map((ing, i) => <li key={i}>{ing.name}</li>)}
@@ -308,4 +314,10 @@ export function CookMode({ mealId, onClose, onCooked }: { mealId: string; onClos
       )}
     </div>
   );
+}
+
+/** Hooks swipe-down onto the ingredients drawer only while it's open. */
+function CookDrawer({ panel, scrim, onClose }: { panel: React.RefObject<HTMLElement | null>; scrim: React.RefObject<HTMLElement | null>; onClose: () => void }) {
+  useSwipeToClose(panel, scrim, onClose);
+  return null;
 }

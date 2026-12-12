@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useSwipeToClose } from '../lib/useSwipeToClose';
 
-/** Modal bottom sheet (M3). Closes on scrim tap or Escape; focus moves in and is restored on close. */
+/** Modal bottom sheet (M3). Closes on scrim tap, Escape or a swipe down; focus moves in and is restored on close. */
 export function BottomSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const titleId = useId();
+  const scrim = useRef<HTMLDivElement>(null);
+  useSwipeToClose(ref, scrim, onClose);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -27,7 +30,7 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
 
   return (
     <div className="sheet-layer">
-      <div className="sheet-scrim" aria-hidden="true" onClick={onClose} />
+      <div ref={scrim} className="sheet-scrim" aria-hidden="true" onClick={onClose} />
       <section ref={ref} className="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <span aria-hidden="true" className="sheet__handle" />
         <h1 id={titleId} className="sheet__title">{title}</h1>
