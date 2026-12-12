@@ -24,6 +24,8 @@ describe('amount picker helpers', () => {
     expect(moreAmounts('pcs').find((a) => a.qty === 30)?.label).toBe('30 pcs (1 tray)');
     expect(moreAmounts('dozen').map((a) => a.label)).toEqual(['½ dozen', '1 dozen', '2½ dozens (1 tray)']);
     expect(moreAmounts('pack').map((a) => a.label)[0]).toBe('6 packs');
+    expect(moreAmounts('pcs', 'Dishwashing liquid').map((a) => a.qty)).toEqual([5, 10, 20]);
+    expect(moreAmounts('pcs', 'Large eggs').find((a) => a.qty === 30)?.label).toBe('30 pcs (1 tray)');
     expect(isCountUnit('pcs')).toBe(true);
     expect(isCountUnit('kg')).toBe(false);
   });

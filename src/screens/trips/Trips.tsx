@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { SubScreenBar } from '../../components/SubScreenBar';
 import { useTrips, type TripView } from '../../data/history';
-import { LIST_LABELS } from '../../data/types';
 import { peso } from '../../lib/format';
 
 export function tripDate(iso: string, now = new Date()) {
@@ -9,11 +8,10 @@ export function tripDate(iso: string, now = new Date()) {
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
 }
 
-export function tripSub(t: TripView) {
+export function tripSub(t: TripView, withStore = true) {
   const items = t.lines.filter((l) => (l.line_total ?? 0) >= 0).length;
   return [
-    t.trip.list ? LIST_LABELS[t.trip.list] : null,
-    t.receipt?.store ?? t.trip.store,
+    withStore ? t.receipt?.store ?? t.trip.store : null,
     items ? `${items} item${items === 1 ? '' : 's'}` : null,
     t.fromReceipt ? 'from receipt' : t.receipt ? 'from your list' : null,
   ]
@@ -32,7 +30,7 @@ export function Trips() {
         {trips.status === 'ready' &&
           (trips.data.length ? (
             <>
-              <p className="muted" style={{ fontSize: 14, padding: '0 4px' }}>Newest first. Scan a receipt to get real prices on a trip.</p>
+              <p className="muted" style={{ fontSize: 14, padding: '0 4px' }}>Newest first. Open a trip to see what you bought and what each thing cost.</p>
               <div className="white-card">
                 {trips.data.map((t) => (
                   <Link key={t.trip.id} to={`/trips/${t.trip.id}`} className="trip-card">

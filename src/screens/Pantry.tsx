@@ -321,10 +321,10 @@ function HouseholdSpendingCard({ budget }: { budget: number }) {
     <section className="card" aria-label="Household spending" style={{ gap: 4 }}>
       <span className="muted" style={{ fontSize: 14 }}>Household spending, {month}</span>
       {spend && spend.receipts > 0 ? (
-        <span style={{ fontSize: 22 }}>
-          {peso(Math.round(spend.household))}
-          {spend.names.length > 0 && <span className="muted" style={{ fontSize: 14 }}> · {spend.names.slice(0, 3).join(', ').toLowerCase()}</span>}
-        </span>
+        <>
+          <span style={{ fontSize: 22 }}>{peso(Math.round(spend.household))}</span>
+          {spend.names.length > 0 && <span style={{ fontSize: 14 }}>{spend.names.slice(0, 3).join(', ')}{spend.names.length > 3 ? ` and ${spend.names.length - 3} more` : ''}</span>}
+        </>
       ) : (
         <span style={{ fontSize: 16 }}>
           Shows here once you <Link to="/scan?mode=receipt">scan receipts</Link>

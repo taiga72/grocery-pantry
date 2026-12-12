@@ -15,7 +15,8 @@ export function isCountUnit(unit: string | null | undefined): boolean {
  * Bigger amounts for the "More amounts" dropdown; − / + already covers small steps.
  * Counts get dozens and an egg tray (30); weights and volumes get common pack sizes.
  */
-export function moreAmounts(unit: string | null): { qty: number; label: string }[] {
+/** `name` lets eggs get dozen/tray amounts; other counted things get plain counts. */
+export function moreAmounts(unit: string | null, name?: string): { qty: number; label: string }[] {
   const u = unit?.toLowerCase() ?? null;
   const plain = (ns: number[]) => ns.map((qty) => ({ qty, label: amountText(qty, unit) }));
   if (u === 'kg') return plain([0.5, 1, 2, 5]);
@@ -24,6 +25,7 @@ export function moreAmounts(unit: string | null): { qty: number; label: string }
   if (u === 'ml') return plain([250, 500, 1000]);
   if (u === 'dozen') return plain([0.5, 1, 2.5]).map((a) => (a.qty === 2.5 ? { ...a, label: `${a.label} (1 tray)` } : a));
   if (isCountUnit(u)) {
+    if (name != null && !/\begg|itlog/i.test(name)) return plain([5, 10, 20]);
     return [
       { qty: 6, label: '6 pcs (half dozen)' },
       { qty: 12, label: '12 pcs (1 dozen)' },
@@ -73,6 +75,7 @@ export function QtyPicker({
   clearLabel,
   zeroLabel,
   badge,
+  name,
 }: {
   label: string;
   value: Qty;
@@ -85,6 +88,8 @@ export function QtyPicker({
   /** Adds an option for 0, e.g. "Out". */
   zeroLabel?: string;
   badge?: ReactNode;
+  /** The item's name, so only eggs offer dozens and trays. */
+  name?: string;
 }) {
   const [typing, setTyping] = useState<string | null>(null);
   const unit = value.unit;
@@ -121,7 +126,7 @@ export function QtyPicker({
   const units: string[] = [...UNIT_CHOICES];
   if (unit && !units.some((u) => sameUnit(u, unit))) units.unshift(unit);
   const unitValue = units.find((u) => sameUnit(u, unit)) ?? 'pcs';
-  const amounts = moreAmounts(unit);
+  const amounts = moreAmounts(unit, name);
   const amountValue =
     value.qty == null ? (clearLabel ? 'clear' : '')
     : value.qty === 0 && zeroLabel ? 'zero'

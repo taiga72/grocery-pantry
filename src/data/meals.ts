@@ -194,7 +194,7 @@ export function useMealActions() {
       }
     }
 
-    /** Puts every missing ingredient on the Weekly list. Returns how many were added. */
+    /** Puts every missing ingredient on the shopping list. Returns how many were added. */
     async function addMissingToList(meal: Meal): Promise<number> {
       let added = 0;
       for (const ing of meal.ingredients) {

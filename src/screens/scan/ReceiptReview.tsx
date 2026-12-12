@@ -6,7 +6,7 @@ import { Switch } from '../../components/Switch';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { buildDraft, dateWarning, defaultAction, isPastReceipt, localDay, placeForNew, priceChange, spendingTag, summarize, tripMatchesReceipt, type PricePoint, type ReceiptDraft, type ReviewLine } from '../../data/receipts';
 import { useScanActions } from '../../data/scanActions';
-import { LIST_LABELS, type Category, type Item, type ListEntry, type Location, type Trip } from '../../data/types';
+import { type Category, type Item, type ListEntry, type Location, type Trip } from '../../data/types';
 import { peso, pesoExact, shortDate } from '../../lib/format';
 import { clearReceiptRead, loadReceiptRead, saveReceiptRead, type ReceiptRead } from './receiptStore';
 import { ReviewLineSheet } from './ReviewLineSheet';
@@ -160,7 +160,7 @@ export function ReceiptReview() {
           <div className="card" style={{ padding: '4px 16px' }}>
             <Switch
               label="Add to the trip you already finished"
-              supporting={`${recentTrip.list ? LIST_LABELS[recentTrip.list] : 'Trip'} · ${new Date(recentTrip.completed_at!).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Stock was already added then.`}
+              supporting={`Trip at ${new Date(recentTrip.completed_at!).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Stock was already added then.`}
               checked={d.attachTrip != null}
               onChange={setAttach}
             />

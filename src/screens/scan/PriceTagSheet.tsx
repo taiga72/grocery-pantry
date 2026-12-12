@@ -5,7 +5,7 @@ import { useActions } from '../../data/actions';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { findItem, newEstimate, referencePrice, type Per, type PricePoint } from '../../data/receipts';
 import { useScanActions } from '../../data/scanActions';
-import { LIST_LABELS, type Item } from '../../data/types';
+import { type Item } from '../../data/types';
 import { peso } from '../../lib/format';
 import { bestMatches } from '../../lib/match';
 import type { ParsedPriceTag } from '../../lib/scanApi';
@@ -96,7 +96,7 @@ export function PriceTagSheet({ tag, onClose }: { tag: ParsedPriceTag; onClose: 
           {options.map((i) => (
             <button key={i.id} type="button" aria-pressed={itemId === i.id} onClick={() => setItemId(itemId === i.id ? null : i.id)}>
               <span>{i.name}</span>
-              <small>{itemId === i.id ? 'This one' : i.repeat_list ? LIST_LABELS[i.repeat_list] : ''}</small>
+              <small>{itemId === i.id ? 'This one' : i.repeat_list ? 'Repeats' : ''}</small>
             </button>
           ))}
         </div>
@@ -116,7 +116,7 @@ export function PriceTagSheet({ tag, onClose }: { tag: ParsedPriceTag; onClose: 
               const it = await ensureItem();
               await savePrice(it);
               const e = await actions.addItemToList({ ...it, est_price: newEstimate(it, { perUnit: value, per }) ?? it.est_price });
-              return e ? `${it.name} added to the ${LIST_LABELS[e.list]} list.` : `${it.name} is already on your list. Price saved.`;
+              return e ? `${it.name} added to your shopping list.` : `${it.name} is already on your list. Price saved.`;
             })
           }
         >

@@ -125,7 +125,7 @@ export function Reminders() {
               </select>
             </label>
           )}
-          <Switch label="Low stock alerts" supporting="Items below their minimum that aren't on a list yet" checked={n.lowStock} onChange={(v) => void setPref({ lowStock: v })} />
+          <Switch label="Low stock alerts" supporting="Items below their minimum that aren't on your list yet" checked={n.lowStock} onChange={(v) => void setPref({ lowStock: v })} />
           <Switch label="Tonight's meal" supporting="What's planned for dinner" checked={n.dailySummary} onChange={(v) => void setPref({ dailySummary: v })} />
           <Switch label="Shopping day nudge" supporting={`On ${WEEKDAYS[n.shoppingWeekday]}s, with how much is on your list`} checked={n.shoppingDay} onChange={(v) => void setPref({ shoppingDay: v })} />
           {n.shoppingDay && (

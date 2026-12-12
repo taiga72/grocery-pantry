@@ -106,7 +106,7 @@ export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: 
           <div className="stepper" role="group" aria-labelledby="servings-label">
             <button type="button" className="step-btn" aria-label="Fewer servings" disabled={!Number(servings)}
               onClick={() => setServings((s) => (Number(s) > 1 ? String(Number(s) - 1) : ''))}><Icon name="minus" size={20} /></button>
-            <output aria-live="polite">{servings || '–'}</output>
+            <output aria-live="polite">{servings || <span className="muted" style={{ fontSize: 14, fontWeight: 500 }}>Not set</span>}</output>
             <button type="button" className="step-btn" aria-label="More servings"
               onClick={() => setServings((s) => String((Number(s) || 0) + 1))}><Icon name="plus" size={20} /></button>
           </div>
@@ -131,8 +131,7 @@ export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: 
           )}
           <div className="field-row" style={{ alignItems: 'center' }}>
             <label className="ofield" style={{ flex: 1 }}>
-              <span>Add an ingredient</span>
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="sentences"
+              <input aria-label="Add an ingredient" placeholder="Add an ingredient" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="sentences"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addIngredient(typed); } }} />
             </label>
             <button type="button" className="btn tonal" disabled={!typed.trim()} onClick={() => addIngredient(typed)}>Add</button>

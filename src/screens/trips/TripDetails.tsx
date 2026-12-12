@@ -8,6 +8,8 @@ import { useReadyHousehold } from '../../data/HouseholdContext';
 import { changeTripDate, deleteTrip, useTrip } from '../../data/history';
 import { localDay, matchSavedLine, placeForNew } from '../../data/receipts';
 import { useScanActions } from '../../data/scanActions';
+import { spendGroup } from '../../data/budget';
+import { nameKey } from '../../data/aisles';
 import type { ReceiptLine } from '../../data/types';
 import { peso, pesoExact, shortDate } from '../../lib/format';
 import { tripDate, tripSub } from './Trips';
@@ -40,12 +42,9 @@ export function TripDetails() {
   const t = state.data;
   const r = t.receipt;
   const total = Number(r?.total ?? t.trip.total ?? 0);
-  // Group by category, then tags (Snack, Processed meat...), in category order.
+  // Same groups as Budget: category, else the aisle its receipt tag belongs to; in category order.
   const groups = new Map<string, ReceiptLine[]>();
-  const order = (l: ReceiptLine) => {
-    const c = categories.find((x) => x.id === l.category_id);
-    return c ? c.name : l.tag ?? 'Other';
-  };
+  const order = (l: ReceiptLine) => spendGroup(l.category_id, l.tag, categories)[1];
   for (const l of t.lines) groups.set(order(l), [...(groups.get(order(l)) ?? []), l]);
   const sorted = [...groups].sort((a, b) => {
     const ia = categories.findIndex((c) => c.name === a[0]);
@@ -81,7 +80,8 @@ export function TripDetails() {
     }
   }
 
-  const meta = [r?.store ?? t.trip.store, r?.branch, r?.purchased_on ? shortDate(r.purchased_on) : tripDate(t.trip.completed_at!)].filter(Boolean).join(' · ');
+  // The title already has the date, and tripSub repeats the store, so the top line is just where.
+  const meta = [r?.store ?? t.trip.store, r?.branch].filter(Boolean).join(' · ');
 
   return (
     <div className="screen">
@@ -90,7 +90,7 @@ export function TripDetails() {
         <section className="receipt-head">
           <span className="meta">{meta}</span>
           <span className="amount">{t.fromReceipt ? pesoExact(total) : peso(total)}</span>
-          <span className="meta">{tripSub(t)}</span>
+          <span className="meta">{tripSub(t, !meta)}</span>
           {t.fromReceipt && r && (
             <label className="date-fix">
               <span>Receipt date</span>
@@ -123,7 +123,7 @@ export function TripDetails() {
                 <div key={l.id} className="tline">
                   <span>
                     {l.name}
-                    {l.raw_text && <small>{l.raw_text}</small>}
+                    {l.raw_text && nameKey(l.raw_text) !== nameKey(l.name ?? '') && <small>{l.raw_text}</small>}
                   </span>
                   <b>{l.line_total == null ? '' : t.fromReceipt ? pesoExact(Number(l.line_total)) : peso(Number(l.line_total))}</b>
                 </div>

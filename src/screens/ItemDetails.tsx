@@ -165,7 +165,7 @@ function ItemForm({ item }: { item: Item }) {
           ))}
         </div>
 
-        <QtyPicker label="In stock" value={{ qty: stockQty, unit: stockUnit }} onChange={changeStock} zeroLabel="Out"
+        <QtyPicker label="In stock" name={item.name} value={{ qty: stockQty, unit: stockUnit }} onChange={changeStock} zeroLabel="Out"
           />
 
         {isHouseholdSpot ? (
@@ -209,7 +209,7 @@ function ItemForm({ item }: { item: Item }) {
         </label>
 
         <h2 className="section-title" style={{ margin: 0 }}>Low stock</h2>
-        <QtyPicker label="Alert when below" value={{ qty: minQty, unit: stockUnit }} onChange={(q) => setMinQty(q.qty)}
+        <QtyPicker label="Alert when below" name={item.name} value={{ qty: minQty, unit: stockUnit }} onChange={(q) => setMinQty(q.qty)}
           lockUnit emptyText="Not set" clearLabel="Off" />
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Switch label="Add to list automatically"

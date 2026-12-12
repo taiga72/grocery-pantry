@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { pendingFor, TAGS, type LineAction, type ReviewLine } from '../../data/receipts';
-import { LIST_LABELS } from '../../data/types';
 import { bestMatches } from '../../lib/match';
 
 type Choice = 'item' | 'new' | 'tag' | 'skip';
@@ -34,7 +33,7 @@ export function ReviewLineSheet({ line, attached, onClose, onSave }: { line: Rev
 
   function where(id: string) {
     const e = attached ? undefined : pendingFor(entries, id);
-    if (e && !e.checked_at) return `On ${LIST_LABELS[e.list]} list`;
+    if (e && !e.checked_at) return 'On your list';
     const it = live.find((i) => i.id === id);
     const loc = locations.find((l) => l.id === it?.location_id);
     return loc ? `Pantry · ${loc.name}` : 'Pantry';

@@ -176,6 +176,8 @@ body { background: var(--canvas); }
 /* Amount picker */
 .qty-card { background: var(--paper); border-radius: 28px; padding: 16px 18px 18px; }
 .qty-card__number { font-size: 34px; font-weight: 800; letter-spacing: -0.04em; border-bottom: none; }
+/* "Not counted" / "Not set" stay on one line in narrow sheets. */
+.qty-card__number .muted { font-size: 26px; white-space: nowrap; }
 .qty-card input { font-size: 28px; font-weight: 700; }
 .qty-select select { border-radius: 999px; border-color: var(--md-outline-variant); font-weight: 600; height: 44px; background-color: var(--paper); }
 .qty-select > span { background: var(--paper); border-radius: 6px; }
@@ -204,7 +206,7 @@ body { background: var(--canvas); }
 .week-strip__day .dot { width: 5px; height: 5px; background: var(--accent); }
 .week-strip__day .dot.done { background: #B5B5B0; }
 .week-strip__day[aria-selected='true'], .week-strip__day.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-.week-strip__day[aria-selected='true'] span, .week-strip__day.on span { color: #B8B8BD; }
+.week-strip__day[aria-selected='true'] span, .week-strip__day.on span { color: var(--on-ink); opacity: .6; }
 .week-strip__day[aria-selected='true'] b, .week-strip__day.on b { color: var(--on-ink); }
 .week-strip__day[aria-selected='true'] .dot, .week-strip__day.on .dot { background: var(--on-ink); }
 .week-strip__day[aria-selected='true'] .dot.none, .week-strip__day.on .dot.none { background: transparent; }

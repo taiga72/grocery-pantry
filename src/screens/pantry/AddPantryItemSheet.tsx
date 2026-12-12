@@ -135,8 +135,8 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
             </span>
           </div>
         )}
-        <QtyPicker label="In stock" value={stock} onChange={setStock} />
-        <QtyPicker label="Alert when below" value={{ qty: min, unit: stock.unit }} onChange={(q) => setMin(q.qty)} lockUnit emptyText="Not set" clearLabel="Off" />
+        <QtyPicker label="In stock" name={name} value={stock} onChange={setStock} />
+        <QtyPicker label="Alert when below" name={name} value={{ qty: min, unit: stock.unit }} onChange={(q) => setMin(q.qty)} lockUnit emptyText="Not set" clearLabel="Off" />
         {!isHousehold && (
           <label className="ofield"><span>Best before (optional)</span><input type="date" value={bestBefore} onChange={(e) => setBestBefore(e.target.value)} /></label>
         )}

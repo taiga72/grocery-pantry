@@ -232,7 +232,7 @@ export function Meals() {
             )}
             {meal.ingredients.some((ing) => ingredientState(ing, items, entries).state === 'missing') && (
               <button className="btn tonal" disabled={busy} style={{ alignSelf: 'flex-start' }}
-                onClick={() => void run(async () => { const n = await mealActions.addMissingToList(meal); return n ? `${n} added to the Weekly list.` : 'Already on your list.'; })}>
+                onClick={() => void run(async () => { const n = await mealActions.addMissingToList(meal); return n ? `${n} added to your shopping list.` : 'Already on your list.'; })}>
                 <Icon name="cart" size={18} />Add missing to list
               </button>
             )}

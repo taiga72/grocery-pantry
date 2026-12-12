@@ -43,7 +43,7 @@ export function HouseholdSetup() {
           <div className="field">
             <label htmlFor="hh">Household name</label>
             <input id="hh" value={householdName} onChange={(e) => setHouseholdName(e.target.value)} />
-            <span className="supporting">Your starter Weekly and Every 2 weeks lists are added automatically.</span>
+            <span className="supporting">A starter shopping list is added for you.</span>
           </div>
         ) : (
           <div className="field">

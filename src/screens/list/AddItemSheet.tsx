@@ -6,12 +6,11 @@ import { Switch } from '../../components/Switch';
 import { useActions } from '../../data/actions';
 import { smartDefaults } from '../../data/aisles';
 import { useReadyHousehold } from '../../data/HouseholdContext';
-import { LIST_LABELS, type ListEntry, type ListKind } from '../../data/types';
+import { type ListEntry, type ListKind } from '../../data/types';
 import { qtyLabel } from '../../lib/format';
 import { bestMatches } from '../../lib/match';
 import { parseQty, qtyText, addQty, scalePrice } from '../../lib/qty';
 
-const LIST_PHRASE: Record<ListKind, string> = { weekly: "this week's list", biweekly: 'the Every 2 weeks list' };
 
 export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKind; initialName?: string; onClose: () => void }) {
   const { entries, items, categories, locations } = useReadyHousehold();
@@ -139,7 +138,7 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
               <span>
                 <strong style={{ fontWeight: 500 }}>
                   {showDup.checked_at ? 'Already in the cart on ' : 'Already on '}
-                  {showDup.list === list ? LIST_PHRASE[list] : LIST_PHRASE[showDup.list]}:
+                  your list:
                 </strong>{' '}
                 {showDup.name}{qtyLabel(showDup) ? `, ${qtyLabel(showDup)}` : ''}
               </span>
@@ -199,7 +198,7 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
         </div>
 
         {error && <p className="error-text" role="alert">{error}</p>}
-        <p className="vh" aria-live="polite">Adding to {LIST_LABELS[list]}</p>
+        <p className="vh" aria-live="polite">Adding to your shopping list</p>
         <div className="sheet__actions">
           <button type="button" className="btn text" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn filled" disabled={busy || !name.trim() || !priceValid}>Add</button>

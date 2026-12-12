@@ -13,6 +13,20 @@ export const SNACK_TAGS = new Set(['Snack', 'Processed meat']);
 /** Which store aisle a receipt tag belongs to when the line has no category of its own. */
 const TAG_AISLE: Record<string, string> = { Snack: 'Snacks & Sweets', 'Processed meat': 'Meat & Seafood', Drinks: 'Beverages' };
 
+/** The Budget row a purchase counts under: its category, else the aisle its receipt tag belongs to. Trip details uses the same groups. */
+export function spendGroup(categoryId: string | null, tag: string | null, categories: Category[], hh = householdIds(categories)): [string, string] {
+  if (categoryId && hh.has(categoryId)) return ['household', 'Household'];
+  if (tag === 'Household' || tag === 'Personal care') return ['household', 'Household'];
+  const c = categoryId ? categories.find((x) => x.id === categoryId) : undefined;
+  if (c) return [c.id, c.name];
+  // Tagged receipt lines join their store aisle, so Budget never shows "Snacks" next to "Snacks & Sweets".
+  const aisle = tag ? TAG_AISLE[tag] : undefined;
+  const home = aisle ? categories.find((x) => !x.archived && x.kind === 'food' && nameKey(x.name) === nameKey(aisle)) : undefined;
+  if (home) return [home.id, home.name];
+  if (tag && SNACK_TAGS.has(tag)) return ['snacks', 'Snacks'];
+  return ['other', 'Other'];
+}
+
 export interface PeriodRange {
   from: string; // inclusive YYYY-MM-DD
   to: string; // inclusive
@@ -100,18 +114,7 @@ export function categoryRows(
     if (!r) rows.set(key, (r = { key, name, planned: 0, spent: 0, names: [], bought: [], plannedItems: [] }));
     return r;
   };
-  const keyFor = (categoryId: string | null, tag: string | null = null): [string, string] => {
-    if (categoryId && hh.has(categoryId)) return ['household', 'Household'];
-    if (tag === 'Household' || tag === 'Personal care') return ['household', 'Household'];
-    const c = categoryId ? categories.find((x) => x.id === categoryId) : undefined;
-    if (c) return [c.id, c.name];
-    // Tagged receipt lines join their store aisle, so Budget never shows "Snacks" next to "Snacks & Sweets".
-    const aisle = tag ? TAG_AISLE[tag] : undefined;
-    const home = aisle ? categories.find((x) => !x.archived && x.kind === 'food' && nameKey(x.name) === nameKey(aisle)) : undefined;
-    if (home) return [home.id, home.name];
-    if (tag && SNACK_TAGS.has(tag)) return ['snacks', 'Snacks'];
-    return ['other', 'Other'];
-  };
+  const keyFor = (categoryId: string | null, tag: string | null = null) => spendGroup(categoryId, tag, categories, hh);
 
   const r = runs(period);
   for (const list of Object.keys(r) as ListKind[]) {

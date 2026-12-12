@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon';
 import { useSnackbar } from '../../components/Snackbar';
 import { useActions } from '../../data/actions';
 import { useReadyHousehold } from '../../data/HouseholdContext';
-import { LIST_LABELS, type ListEntry, type ListKind } from '../../data/types';
+import { type ListEntry } from '../../data/types';
 import { QtyPicker } from '../../components/QtyPicker';
 import type { Qty } from '../../lib/qty';
 
@@ -16,7 +16,6 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
   const [qty, setQty] = useState<Qty>({ qty: entry.qty, unit: entry.unit });
   const [priceInput, setPriceInput] = useState(entry.est_price != null ? String(entry.est_price) : '');
   const [categoryId, setCategoryId] = useState(entry.category_id);
-  const [list, setList] = useState<ListKind>(entry.list);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,7 +35,6 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
         qty_note: q.qty == null ? entry.qty_note : entry.qty == null ? null : entry.qty_note,
         est_price: price,
         category_id: categoryId,
-        list,
       });
       onClose();
     } catch (err) {
@@ -61,7 +59,7 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
     <BottomSheet title="Edit item" onClose={onClose}>
       <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <label className="ofield"><span>Item</span><input data-autofocus value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <QtyPicker label="Quantity" value={qty} onChange={setQty} emptyText={entry.qty_note || 'Any amount'} />
+        <QtyPicker label="Quantity" name={name} value={qty} onChange={setQty} emptyText={entry.qty_note || 'Any amount'} />
         <label className="ofield"><span>Est. price (₱)</span><input value={priceInput} inputMode="decimal" onChange={(e) => setPriceInput(e.target.value)} aria-invalid={!priceValid} /></label>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="chip-label" id="edit-cat">Category</span>
@@ -70,14 +68,6 @@ export function EditEntrySheet({ entry, onClose }: { entry: ListEntry; onClose: 
               <button key={c.id} type="button" className="fchip" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(categoryId === c.id ? null : c.id)}>
                 {categoryId === c.id && <Icon name="check" size={18} strokeWidth={2.4} />}{c.name}
               </button>
-            ))}
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span className="chip-label" id="edit-list">List</span>
-          <div className="segmented" role="group" aria-labelledby="edit-list">
-            {(Object.keys(LIST_LABELS) as ListKind[]).map((k) => (
-              <button key={k} type="button" aria-pressed={list === k} onClick={() => setList(k)}>{LIST_LABELS[k]}</button>
             ))}
           </div>
         </div>
