@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppSkeleton } from './components/Skeleton';
 import { BottomNav } from './components/BottomNav';
 import { SnackbarProvider } from './components/Snackbar';
+import { PullToRefresh } from './components/PullToRefresh';
 import { useHousehold } from './data/HouseholdContext';
 import { supabase } from './lib/supabase';
 import { Budget } from './screens/Budget';
@@ -67,6 +68,7 @@ function Gate() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <BottomNav />
+          <PullToRefresh />
         </>
       );
   }

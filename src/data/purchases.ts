@@ -1,3 +1,4 @@
+import { useRefreshTick } from '../lib/refresh';
 /** "What I buy": every item from scanned receipts with what you paid, where, how often, and whether the price moved. No stock counting. */
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
@@ -157,6 +158,7 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 /** Every receipt from the last 12 months with its lines (a household has a few hundred lines a year). */
 export function usePurchaseData(): { data: PurchaseData | null; error: string | null } {
   const { household } = useReadyHousehold();
+  const tick = useRefreshTick();
   const [state, setState] = useState<{ data: PurchaseData | null; error: string | null }>({ data: null, error: null });
   useEffect(() => {
     let live = true;
@@ -174,6 +176,6 @@ export function usePurchaseData(): { data: PurchaseData | null; error: string | 
     return () => {
       live = false;
     };
-  }, [household.id]);
+  }, [household.id, tick]);
   return state;
 }

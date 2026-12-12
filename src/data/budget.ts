@@ -1,3 +1,4 @@
+import { useRefreshTick } from '../lib/refresh';
 /** Budget: one combined monthly budget for food and household, planned from the lists, spent from receipts. */
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
@@ -247,6 +248,7 @@ export interface SpendingData {
 /** Receipts (scanned, and list snapshots for trips without one) from the start of last month, with their lines and price history. */
 export function useSpendingData(): { data: SpendingData | null; error: string | null } {
   const { household } = useReadyHousehold();
+  const tick = useRefreshTick();
   const [state, setState] = useState<{ data: SpendingData | null; error: string | null }>({ data: null, error: null });
   useEffect(() => {
     let live = true;
@@ -265,7 +267,7 @@ export function useSpendingData(): { data: SpendingData | null; error: string | 
     return () => {
       live = false;
     };
-  }, [household.id]);
+  }, [household.id, tick]);
   return state;
 }
 

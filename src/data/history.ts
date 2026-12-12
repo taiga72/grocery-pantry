@@ -1,3 +1,4 @@
+import { useRefreshTick } from '../lib/refresh';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useReadyHousehold } from './HouseholdContext';
@@ -58,6 +59,7 @@ type Load<T> = { status: 'loading' } | { status: 'error'; error: string } | { st
 
 export function useTrips(days: number | null = null) {
   const [state, setState] = useState<Load<TripView[]>>({ status: 'loading' });
+  const tick = useRefreshTick();
   const reload = useCallback(async () => {
     try {
       const since = days == null ? '1970-01-01T00:00:00Z' : new Date(Date.now() - days * 86400_000).toISOString();
@@ -66,13 +68,14 @@ export function useTrips(days: number | null = null) {
       setState({ status: 'error', error: (e as Error).message });
     }
   }, [days]);
-  useEffect(() => void reload(), [reload]);
+  useEffect(() => void reload(), [reload, tick]);
   return { ...state, reload };
 }
 
 export function useTrip(id: string) {
   const [state, setState] = useState<Load<TripView | null>>({ status: 'loading' });
   const [version, setVersion] = useState(0);
+  const tick = useRefreshTick();
   useEffect(() => {
     let live = true;
     loadTrips('', id)
@@ -81,7 +84,7 @@ export function useTrip(id: string) {
     return () => {
       live = false;
     };
-  }, [id, version]);
+  }, [id, version, tick]);
   return { ...state, reload: () => setVersion((v) => v + 1) };
 }
 
@@ -134,6 +137,7 @@ export function householdSpend(lines: ReceiptLine[], categories: Category[]): { 
 
 export function useMonthSpending() {
   const { categories } = useReadyHousehold();
+  const tick = useRefreshTick();
   const [state, setState] = useState<{ household: number; names: string[]; receipts: number } | null>(null);
   useEffect(() => {
     let live = true;
@@ -148,6 +152,6 @@ export function useMonthSpending() {
     return () => {
       live = false;
     };
-  }, [categories]);
+  }, [categories, tick]);
   return state;
 }

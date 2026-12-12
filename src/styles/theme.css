@@ -858,3 +858,16 @@ body.cooking .bottom-nav { visibility: hidden; }
   .cook__ring, .cook-timer--rang { animation: none; }
 }
 .cook__empty .cook__text--head { font-size: 32px; font-weight: 700; color: #fff; }
+
+/* Pull to refresh */
+.ptr {
+  position: absolute; left: 50%; top: calc(var(--safe-top) + 8px); z-index: 45; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--paper); color: var(--md-on-surface-variant); box-shadow: 0 6px 18px rgba(20, 20, 22, 0.18);
+  display: flex; align-items: center; justify-content: center; pointer-events: none; transition: transform .12s ease;
+}
+.ptr--ready, .ptr--busy { color: var(--accent); }
+.ptr__icon { display: flex; }
+.ptr--busy .ptr__icon { animation: ptr-spin .8s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .ptr--busy .ptr__icon { animation-duration: 2.4s; } }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
