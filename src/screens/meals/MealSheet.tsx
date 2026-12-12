@@ -87,9 +87,12 @@ export function MealSheet({ day, meal, preset, onClose }: { day: string; meal?: 
         {past.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span className="chip-label">Make again</span>
-            <div className="chips">
+            <div className="again-list">
               {past.map((m) => (
-                <button key={m.id} type="button" className="fchip" aria-pressed={title === m.title} onClick={() => pick(m)}>{m.title}</button>
+                <button key={m.id} type="button" aria-pressed={title === m.title} onClick={() => pick(m)}>
+                  <span>{m.title}</span>
+                  {title === m.title && <Icon name="check" size={18} />}
+                </button>
               ))}
             </div>
           </div>

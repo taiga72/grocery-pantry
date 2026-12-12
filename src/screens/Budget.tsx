@@ -24,7 +24,7 @@ import { peso, pesoExact, shortDate } from '../lib/format';
 
 export function Budget() {
   const { household, entries, categories, items } = useReadyHousehold();
-  const [period, setPeriod] = useState<Period>('month');
+  const period: Period = 'month';
   const [limitOpen, setLimitOpen] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const spending = useSpendingData();
@@ -38,6 +38,7 @@ export function Budget() {
   const trips = new Set(now.receipts.map((r) => r.trip_id ?? r.id)).size;
   const receiptDates = useMemo(() => new Map(now.receipts.map((r) => [r.id, r.purchased_on])), [now.receipts]);
   const rows = categoryRows(period, range, entries, categories, household, now.lines, items, receiptDates);
+  const spentRows = rows.filter((r) => r.spent > 0).sort((a, b) => b.spent - a.spent);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const moves = data ? priceMoves(data.history, items) : [];
 
@@ -45,7 +46,7 @@ export function Budget() {
   const snacks: SnackSpend | null = useMemo(() => {
     if (!data) return null;
     const cur = snackSpend(data.receipts, data.lines, range);
-    if (cur.total > 0 || period === 'week') return cur;
+    if (cur.total > 0) return cur;
     const last = snackSpend(data.receipts, data.lines, previousMonth());
     return last.total > 0 ? last : cur;
   }, [data, range.from, period]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -60,17 +61,13 @@ export function Budget() {
     <div className="screen">
       <header className="small-bar" style={{ paddingLeft: 16 }}>
         <h1>Budget</h1>
-        <div className="seg" role="group" aria-label="Period">
-          <button aria-pressed={period === 'week'} onClick={() => setPeriod('week')}>Week</button>
-          <button aria-pressed={period === 'month'} onClick={() => setPeriod('month')}>Month</button>
-        </div>
         <button type="button" className="icon-btn" aria-label="Set spending limit" onClick={() => setBudgetOpen(true)}><Icon name="edit" /></button>
       </header>
       <div className="scroll" style={{ gap: 16 }}>
         <section className="card ring-card" aria-label="Spending">
           <BudgetRing rows={rows.filter((r) => r.spent > 0)} total={Math.max(plan.budget, spent)} categories={categories} />
           <div className="ring-card__center">
-            <span className="muted">Spent {period === 'week' ? 'this week' : `in ${month.label}`}</span>
+            <span className="muted">Spent in {month.label}</span>
             <b>{data ? peso(spent) : '…'}</b>
             <button type="button" className="ring-card__budget" onClick={() => setBudgetOpen(true)}>of {peso(plan.budget)} limit <Icon name="edit" size={14} /></button>
           </div>
@@ -86,21 +83,18 @@ export function Budget() {
               'Loading spending…'
             )}
           </span>
-          <span className={`ring-card__plan${plan.over > 0 ? ' ring-card__plan--over' : ''}`}>
-            Lists plan <b>{peso(plan.planned)}</b>{plan.over > 0 ? ` · ${peso(plan.over)} over limit` : ' · within limit'}
-          </span>
         </section>
 
         <div className="stack-cards" aria-label="By category">
-          {rows.length === 0 && <p className="placeholder">Add items to your lists to see the plan by category.</p>}
-          {rows.map((r, i) => (
+          {spentRows.length === 0 && <p className="placeholder">{data ? 'Scan a receipt and your spending shows up here by category.' : 'Loading…'}</p>}
+          {spentRows.map((r, i) => (
             <CategoryCard key={r.key} row={r} index={i} categories={categories}
-              open={openKey === r.key} onToggle={() => setOpenKey((k) => (k === r.key ? null : r.key))} periodLabel={period === 'week' ? 'this week' : `in ${month.label}`} />
+              open={openKey === r.key} onToggle={() => setOpenKey((k) => (k === r.key ? null : r.key))} periodLabel={`in ${month.label}`} />
           ))}
         </div>
 
         {snacks && (snacks.total > 0 || limit) && (
-          <SnackCard snacks={snacks} limit={limit} over={plan.over} onLimit={() => setLimitOpen(true)} />
+          <SnackCard snacks={snacks} limit={limit} over={Math.max(0, spent - plan.budget)} onLimit={() => setLimitOpen(true)} />
         )}
 
         <h2 className="section-title">Price changes from your receipts</h2>
@@ -214,7 +208,7 @@ function CategoryCard({ row: r, index: i, categories, open, onToggle, periodLabe
         </span>
         <span className="stack-card__sub">
           {[
-            r.planned ? `${peso(r.planned)} planned` : 'Not on your lists',
+            `${r.bought.length} purchase${r.bought.length === 1 ? '' : 's'}`,
             !open && r.key === 'household' && r.names.length ? r.names.slice(0, 3).join(', ').toLowerCase() : null,
           ].filter(Boolean).join(' · ')}
           <span className="stack-card__chev" aria-hidden="true" />
@@ -238,19 +232,6 @@ function CategoryCard({ row: r, index: i, categories, open, onToggle, periodLabe
               </ul>
             )}
           </section>
-          {r.planned > 0 && (() => {
-            const listed = r.plannedItems.filter((p) => p.name !== 'Supplies estimate');
-            const estimate = r.plannedItems.find((p) => p.name === 'Supplies estimate');
-            const parts = [
-              listed.length ? `${listed.length === 1 ? listed[0].name : `${listed.length} items`} on your shopping lists` : null,
-              estimate ? `your ${peso(estimate.amount)} supplies estimate` : null,
-            ].filter(Boolean).join(' plus ');
-            return (
-              <p className="cat-detail__plan">
-                The {peso(r.planned)} plan comes from {parts}. {listed.length > 0 && <Link to="/list">Edit lists</Link>}
-              </p>
-            );
-          })()}
         </div>
       </div>
     </div>
@@ -262,7 +243,7 @@ function SnackCard({ snacks, limit, over, onLimit }: { snacks: SnackSpend; limit
   const alarm = overLimit || (limit == null && over > 0);
   let line: string | null = null;
   if (limit != null) line = overLimit ? `${peso(snacks.total - limit)} over your ${peso(limit)} limit.` : `${peso(limit - snacks.total)} left of your ${peso(limit)} limit.`;
-  else if (over > 0) line = snacks.total / 2 >= over ? "Halving these would bring your plan back under your limit." : snacks.total >= over ? 'Cutting these would bring your plan back under your limit.' : `Cutting these would cover ${Math.round((snacks.total / over) * 100)}% of the ${peso(over)} your plan is over.`;
+  else if (over > 0) line = snacks.total / 2 >= over ? "Halving these would have kept you under your limit." : snacks.total >= over ? 'Skipping these would have kept you under your limit.' : `These make up ${Math.round((snacks.total / over) * 100)}% of the ${peso(over)} you're over.`;
   return (
     <section className={`card snack-card${alarm ? ' snack-card--alarm' : ''}`} aria-label="Snacks and processed meat">
       <span style={{ fontSize: 14, fontWeight: 500 }}>Snacks and processed meat, {snacks.label}</span>
@@ -280,8 +261,6 @@ export function BudgetSheet({ onClose }: { onClose: () => void }) {
   const actions = useActions();
   const snack = useSnackbar();
   const [value, setValue] = useState(String(Math.round(Number(household.monthly_budget)) || ''));
-  const supplies0 = Number(household.settings?.household_monthly_estimate ?? 0);
-  const [supplies, setSupplies] = useState(supplies0 ? String(Math.round(supplies0)) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -289,10 +268,9 @@ export function BudgetSheet({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     const n = Number(value);
     if (!Number.isFinite(n) || n <= 0) return setError('Enter your monthly limit in pesos.');
-    const s = supplies === '' ? 0 : Number(supplies);
     setBusy(true);
     try {
-      await actions.updateBudget(Math.round(n), s !== supplies0 ? { household_monthly_estimate: Math.round(s) } : {});
+      await actions.updateBudget(Math.round(n), {});
       onClose();
       snack(`Spending limit set to ${peso(Math.round(n))} a month.`);
     } catch (err) {
@@ -304,16 +282,11 @@ export function BudgetSheet({ onClose }: { onClose: () => void }) {
   return (
     <BottomSheet title="Monthly spending limit" onClose={onClose}>
       <form onSubmit={(e) => void save(e)} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <p className="sheet-note">The most you want to spend in a month, food and household together. Budget shows what you've spent against it; the Week view uses a week's share.</p>
+        <p className="sheet-note">The most you want to spend in a month, food and household together. Budget shows what you've spent against it.</p>
         <label className="ofield">
           <span>Limit per month (₱)</span>
           <input data-autofocus inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ''))} placeholder="e.g. 10000" />
         </label>
-        <label className="ofield">
-          <span>Household supplies estimate (₱ a month)</span>
-          <input inputMode="numeric" value={supplies} onChange={(e) => setSupplies(e.target.value.replace(/[^\d]/g, ''))} placeholder="e.g. 600" />
-        </label>
-        <p className="sheet-note" style={{ marginTop: -6 }}>Added to your planned spending for soap, detergent and other supplies that aren't on your lists.</p>
         {error && <p className="error-text" role="alert">{error}</p>}
         <div className="sheet__actions">
           <button type="button" className="btn text" onClick={onClose}>Cancel</button>

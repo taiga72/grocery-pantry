@@ -4,7 +4,7 @@ import { Icon, type IconName } from './Icon';
 type Tab = { to: string; label: string; icon: IconName };
 const LEFT: Tab[] = [
   { to: '/', label: 'Home', icon: 'home' },
-  { to: '/list', label: 'List', icon: 'list' },
+  { to: '/meals', label: 'Meals', icon: 'meals' },
 ];
 const RIGHT: Tab[] = [
   { to: '/pantry', label: 'Pantry', icon: 'pantry' },
@@ -21,7 +21,7 @@ function TabLink({ t }: { t: Tab }) {
   );
 }
 
-/** Floating dark menu. Meals is reached from Home (week strip and Tonight card). */
+/** Floating dark menu: Home, Meals, Scan, Pantry, Budget. */
 export function BottomNav() {
   // Item details has its own bottom action bar (Used it up / Save).
   // Scan is full-screen; Receipt review has Retake / Save instead.

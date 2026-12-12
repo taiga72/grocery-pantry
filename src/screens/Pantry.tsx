@@ -6,12 +6,11 @@ import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { useMonthSpending } from '../data/history';
 import { expiringSoon, inPantry, isLow, needsCategory, notificationSettings, pendingEntry, stockStep } from '../data/pantry';
-import { LIST_LABELS, type Item } from '../data/types';
+import type { Item } from '../data/types';
 import { formatQty, peso } from '../lib/format';
 import { stockText } from './pantry/stockText';
 import { AddPantryItemSheet } from './pantry/AddPantryItemSheet';
 import { EditLocationsSheet } from './pantry/EditLocationsSheet';
-import { LocationArt, artKind } from './pantry/LocationArt';
 import { AssignCategorySheet } from './pantry/AssignCategorySheet';
 import { BatchSheet } from './pantry/BatchSheet';
 import { AislesCard } from './settings/AislesCard';
@@ -28,6 +27,10 @@ export function Pantry() {
   // Batch edit: null when not selecting, otherwise the picked item ids.
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [batch, setBatch] = useState<'category' | 'move' | null>(null);
+  const [query, setQuery] = useState('');
+  const toBuy = entries.filter((e) => !e.checked_at).length;
+  const q = norm(query.trim());
+  const searching = q.length > 0;
 
   const visible = locations.filter((l) => !l.archived);
   const active = visible.find((l) => l.name === params.get('tab')) ?? visible[0];
@@ -94,6 +97,18 @@ export function Pantry() {
     sections.set(key, [...(sections.get(key) ?? []), i]);
   }
 
+  // Searching looks through every spot at once: item name, category, or household section.
+  const found = searching
+    ? items.filter((i) => inPantry(i) && [i.name, cat(i)?.name, i.section].some((t) => t && norm(t).includes(q))).sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+  if (searching) {
+    sections.clear();
+    for (const l of visible) {
+      const list = found.filter((i) => i.location_id === l.id);
+      if (list.length) sections.set(l.name, list);
+    }
+  }
+
   /** Takes one step (1 pc, ½ kg, 100 g…) off an item's stock, with undo. */
   async function useOne(i: Item) {
     if (i.stock_qty == null || i.stock_qty <= 0) return;
@@ -102,7 +117,7 @@ export function Pantry() {
     try {
       const added = await actions.updateItem(i, { stock_qty: qty });
       const left = qty === 0 ? 'used up' : stockText(next);
-      snack(`${i.name}: ${left}${added ? ` · added to ${LIST_LABELS[added.list]}` : ''}`, {
+      snack(`${i.name}: ${left}${added ? ' · added to your list' : ''}`, {
         action: { label: 'Undo', onClick: () => void actions.updateItem(next, { stock_qty: i.stock_qty }) },
       });
     } catch {
@@ -127,12 +142,12 @@ export function Pantry() {
   async function addToList(i: Item) {
     const waiting = pendingEntry(entries, i.id);
     if (waiting) {
-      snack(`${i.name} is already on the ${LIST_LABELS[waiting.list]} list`);
+      snack(`${i.name} is already on your list`);
       return;
     }
     try {
       const e = await actions.addItemToList(i);
-      if (e) snack(`Added ${i.name} to ${LIST_LABELS[e.list]}`, { action: { label: 'Undo', onClick: () => void actions.removeEntry(e) } });
+      if (e) snack(`Added ${i.name} to your list`, { action: { label: 'Undo', onClick: () => void actions.removeEntry(e) } });
     } catch {
       snack(`Couldn't add ${i.name}. Check your connection.`);
     }
@@ -151,36 +166,40 @@ export function Pantry() {
       ) : (
         <header className="small-bar" style={{ paddingLeft: 16 }}>
           <h1>Pantry</h1>
-          <button className="icon-btn" aria-label="Select items" onClick={() => setPicked(new Set())} disabled={!here.length}><Icon name="select" /></button>
+          <button className="icon-btn" aria-label="Select items" onClick={() => setPicked(new Set())} disabled={!here.length || searching}><Icon name="select" /></button>
           <button className="icon-btn" aria-label="Edit locations" onClick={() => setEditingLocations(true)}><Icon name="edit" /></button>
-          <Link to="/reminders" className="icon-btn" aria-label="Reminders"><Icon name="bell" /></Link>
+          <Link to="/list" className="icon-btn" aria-label={toBuy ? `Shopping list, ${toBuy} to buy` : 'Shopping list'}>
+            <Icon name="cart" />
+            {toBuy > 0 && <span aria-hidden="true" className="badge">{toBuy}</span>}
+          </Link>
         </header>
       )}
-      <div ref={tabsRef} className="loc-strip" role="tablist" aria-label="Locations">
-        {visible.map((l) => {
-          const inHere = items.filter((i) => inPantry(i) && i.location_id === l.id);
-          const colors = [...inHere]
-            .sort((x, y) => catRank(x) - catRank(y))
-            .map((i) => categories.find((c) => c.id === i.category_id)?.color ?? 'neutral');
-          const soon = expiringSoon(inHere, notificationSettings(household).expiryDaysBefore).length;
-          return (
-            <button key={l.id} role="tab" aria-selected={l.id === active?.id}
-              aria-label={`${l.name}, ${inHere.length} item${inHere.length === 1 ? '' : 's'}${soon ? `, ${soon} to use soon` : ''}`}
-              className="loc-card" onClick={() => { setParams({ tab: l.name }, { replace: true }); if (selecting) setPicked(new Set()); }}>
-              <LocationArt kind={artKind(l.name, l.kind)} colors={colors} />
-              <span className="loc-card__name">{l.name}</span>
-              <span className="loc-card__count">{inHere.length}</span>
-              {soon > 0 && <span className="loc-card__soon" aria-hidden="true" />}
-            </button>
-          );
-        })}
+      <div className="pantry-search">
+        <Icon name="search" size={20} />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search everything you have"
+          aria-label="Search the pantry" enterKeyHint="search" autoComplete="off" />
+        {query && <button type="button" className="pantry-search__clear" aria-label="Clear search" onClick={() => setQuery('')}><Icon name="close" size={18} /></button>}
       </div>
+      {!searching && (
+        <div ref={tabsRef} className="tabs" role="tablist" aria-label="Locations">
+          {visible.map((l) => (
+            <button key={l.id} role="tab" aria-selected={l.id === active?.id} onClick={() => { setParams({ tab: l.name }, { replace: true }); if (selecting) setPicked(new Set()); }}>
+              {l.name}<span className="count">{items.filter((i) => inPantry(i) && i.location_id === l.id).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="scroll with-fab" role="tabpanel" aria-label={active?.name} style={{ paddingTop: 16, gap: 16 }}>
-        {isHousehold && <HouseholdSpendingCard budget={household.monthly_budget} planned={Number(household.settings?.household_monthly_estimate ?? 0)} />}
+        {searching && (
+          <p className="search-note" role="status">
+            {found.length ? `${found.length} match${found.length === 1 ? '' : 'es'} across all your spots` : `Nothing matching "${query.trim()}" in your pantry.`}
+          </p>
+        )}
+        {!searching && isHousehold && <HouseholdSpendingCard budget={household.monthly_budget} />}
 
-        {!selecting && <AislesCard />}
+        {!selecting && !searching && <AislesCard />}
 
-        {uncategorized.length > 0 && !selecting && (
+        {uncategorized.length > 0 && !selecting && !searching && (
           <button type="button" className="needs-cat" onClick={() => setAssigning(true)}>
             <Icon name="tag" size={18} />
             <span>
@@ -191,7 +210,7 @@ export function Pantry() {
           </button>
         )}
 
-        {useSoon.length > 0 && (
+        {useSoon.length > 0 && !searching && (
           <section className="use-soon" aria-labelledby="use-soon-title">
             <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span id="use-soon-title" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 500 }}><Icon name="clock" size={18} />Use soon</span>
@@ -295,7 +314,7 @@ export function Pantry() {
   );
 }
 
-function HouseholdSpendingCard({ budget, planned }: { budget: number; planned: number }) {
+function HouseholdSpendingCard({ budget }: { budget: number }) {
   const month = new Date().toLocaleDateString('en-US', { month: 'long' });
   const spend = useMonthSpending();
   return (
@@ -311,7 +330,12 @@ function HouseholdSpendingCard({ budget, planned }: { budget: number; planned: n
           Shows here once you <Link to="/scan?mode=receipt">scan receipts</Link>
         </span>
       )}
-      <span className="muted" style={{ fontSize: 14 }}>Part of your {peso(budget)} monthly limit · about {peso(planned)} planned</span>
+      <span className="muted" style={{ fontSize: 14 }}>Part of your {peso(budget)} monthly limit</span>
     </section>
   );
+}
+
+/** Lower case without accents, so "pina" finds "Piña". */
+function norm(s: string): string {
+  return s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
 }

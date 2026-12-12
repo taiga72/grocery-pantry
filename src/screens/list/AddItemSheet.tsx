@@ -192,7 +192,7 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <Switch label={list === 'weekly' ? 'Repeat every week' : 'Repeat every 2 weeks'} supporting="Adds it back after each trip"
+          <Switch label="Keep it on the list" supporting="Comes back after each trip"
             checked={repeat} onChange={setRepeat} />
           <Switch label="Remind me when it runs low" supporting="Notifies you from the pantry count"
             checked={remindLow} onChange={setRemindLow} />

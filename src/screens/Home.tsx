@@ -3,20 +3,21 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { linesIn, periodRange, previousMonth, snackSpend, useSpendingData } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
-import { dayKey, ingredientState, mealOn, readinessLine } from '../data/meals';
+import { addDays, dayKey, dayLabel, ingredientState, mealOn, readinessLine } from '../data/meals';
 import { expiringSoon, notificationSettings, runningLow, type Expiring } from '../data/pantry';
-import { listEntries, listProgress, plannedMonthly } from '../data/selectors';
+import { plannedMonthly } from '../data/selectors';
 import { greeting, initial, longDate, peso } from '../lib/format';
 import { isIOS, isStandalone } from '../lib/push';
 
 export function Home() {
   const { me, household, entries, items, meals } = useReadyHousehold();
-  const tonight = mealOn(meals, dayKey(new Date()));
+  const today = dayKey(new Date());
+  const tonight = mealOn(meals, today);
+  const upcoming = [1, 2, 3].map((n) => addDays(today, n)).map((day) => ({ day, meal: mealOn(meals, day) }));
   const spending = useSpendingData();
   // Same numbers as the Budget snack card: this month, or last month while this one has none yet.
   const thisSnacks = spending.data ? snackSpend(spending.data.receipts, spending.data.lines, periodRange('month')) : null;
   const lastSnacks = spending.data && !thisSnacks?.total ? snackSpend(spending.data.receipts, spending.data.lines, previousMonth()) : null;
-  const week = listProgress(listEntries(entries, 'weekly'));
   const budget = plannedMonthly(entries, household);
   const monthSpent = spending.data ? Math.round(linesIn(spending.data, periodRange('month')).receipts.reduce((s, r) => s + Number(r.total ?? 0), 0)) : null;
   const limit = budget.budget;
@@ -25,7 +26,7 @@ export function Home() {
   const n = notificationSettings(household);
   const expiring = expiringSoon(items, n.expiryDaysBefore);
   const low = runningLow(items);
-  const reminderCount = expiring.length + low.length;
+  const toBuy = entries.filter((e) => !e.checked_at).length;
 
   const tonightIngs = tonight?.ingredients.map((ing) => ({ name: ing.name, state: ingredientState(ing, items, entries).state })) ?? [];
 
@@ -37,9 +38,9 @@ export function Home() {
           <h1>{greeting()},<br />{me.display_name}</h1>
         </div>
         <div style={{ display: 'flex', gap: 8, alignSelf: 'flex-start' }}>
-          <Link to="/reminders" className="icon-btn" aria-label={reminderCount ? `Reminders, ${reminderCount} active` : 'Reminders'}>
-            <Icon name="bell" size={22} />
-            {reminderCount > 0 && <span aria-hidden="true" className="badge">{reminderCount}</span>}
+          <Link to="/list" className="icon-btn" aria-label={toBuy ? `Shopping list, ${toBuy} to buy` : 'Shopping list'}>
+            <Icon name="cart" size={22} />
+            {toBuy > 0 && <span aria-hidden="true" className="badge">{toBuy}</span>}
           </Link>
           <Link to="/settings" className="icon-btn avatar-btn" aria-label="Settings and household">
             <span aria-hidden="true">{initial(me.display_name)}</span>
@@ -81,18 +82,17 @@ export function Home() {
           </div>
         </div>
 
-        <Link to="/list" className="card">
-          <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span className="muted" style={{ fontSize: 13 }}>This week's grocery run</span>
-              <span className="money">{peso(week.inCart)} <small>of {peso(week.estimate)}</small></span>
-            </span>
-            <span className="pill-tag">{week.checked} of {week.total}</span>
-          </span>
-          <span role="progressbar" aria-label="Grocery run progress" aria-valuenow={week.percent} aria-valuemin={0} aria-valuemax={100} className="progress">
-            <span style={{ width: `${week.percent}%` }} />
-          </span>
-        </Link>
+        {upcoming.some((u) => u.meal) && (
+          <section className="card coming-up" aria-labelledby="coming-up-title">
+            <span id="coming-up-title" className="muted" style={{ fontSize: 13 }}>Coming up</span>
+            {upcoming.map(({ day, meal: m }) => (
+              <Link key={day} to={`/meals?day=${day}`} className="coming-up__row">
+                <span className="coming-up__day">{day === addDays(today, 1) ? 'Tomorrow' : dayLabel(day, { weekday: 'short', day: 'numeric' })}</span>
+                <span className={m ? undefined : 'muted'}>{m ? m.title : 'Nothing planned'}</span>
+              </Link>
+            ))}
+          </section>
+        )}
 
         <Link to="/budget" className="card dark">
           <span className="open-arrow" aria-hidden="true"><Icon name="arrow" size={20} /></span>
@@ -112,13 +112,6 @@ export function Home() {
           </span>
         </Link>
 
-        <h2 className="section-title">Quick actions</h2>
-        <div className="quick-actions">
-          <Link to="/scan?mode=receipt" className="quick-action"><span className="tile"><Icon name="receipt" size={24} /></span>Scan receipt</Link>
-          <Link to="/list?add=" className="quick-action"><span className="tile"><Icon name="plus" size={24} /></span>Add item</Link>
-          <Link to="/meals" className="quick-action"><span className="tile"><Icon name="meals" size={24} /></span>Meals</Link>
-          <Link to="/pantry?tab=Household" className="quick-action"><span className="tile"><Icon name="household" size={24} /></span>Household</Link>
-        </div>
       </div>
     </div>
   );

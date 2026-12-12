@@ -7,7 +7,7 @@ import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { QtyPicker } from '../components/QtyPicker';
 import { isLow, listFor, notificationSettings, pendingEntry } from '../data/pantry';
-import { LIST_LABELS, type Item, type ListKind } from '../data/types';
+import type { Item, ListKind } from '../data/types';
 import { peso } from '../lib/format';
 
 const REMIND_OPTIONS = [0, 1, 2, 3, 5, 7, 14];
@@ -46,7 +46,7 @@ function ItemForm({ item }: { item: Item }) {
   const [remindDays, setRemindDays] = useState<number>(item.remind_days_before ?? defaultRemind);
   const [minQty, setMinQty] = useState<number | null>(item.min_qty);
   const [autoAdd, setAutoAdd] = useState(item.auto_add_when_low);
-  const [autoList, setAutoList] = useState<ListKind>(listFor(item));
+  const [autoList] = useState<ListKind>(listFor(item));
   const [busy, setBusy] = useState(false);
 
   // Keep the stock in sync when the other phone changes the count.
@@ -96,7 +96,7 @@ function ItemForm({ item }: { item: Item }) {
       // Auto-add goes to the chosen list when the item has no repeat list of its own.
       if (added && added.list !== autoList && !item.repeat_list) await actions.updateEntry(added, { list: autoList });
       navigate(-1);
-      if (added) snack(`${patch.name} is low, so it's on the ${LIST_LABELS[item.repeat_list ?? autoList]} list`);
+      if (added) snack(`${patch.name} is low, so it's on your list`);
       else if (message) snack(message);
     } catch (e) {
       snack(e instanceof Error ? e.message : "Couldn't save");
@@ -145,7 +145,7 @@ function ItemForm({ item }: { item: Item }) {
           {(low || waiting) && (
             <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {low && <span className="pill-tag item-title__low">Running low</span>}
-              {waiting && <span className="pill-tag">On the {LIST_LABELS[waiting.list]} list</span>}
+              {waiting && <span className="pill-tag">On your list</span>}
             </span>
           )}
         </div>
@@ -186,15 +186,8 @@ function ItemForm({ item }: { item: Item }) {
           lockUnit emptyText="Not set" clearLabel="Off" />
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Switch label="Add to list automatically"
-            supporting={`Goes on the ${LIST_LABELS[item.repeat_list ?? autoList]} list when low`}
+            supporting="Goes on your shopping list when it runs low"
             checked={autoAdd} onChange={setAutoAdd} />
-          {autoAdd && !item.repeat_list && (
-            <div className="segmented" role="group" aria-label="Which list">
-              {(Object.keys(LIST_LABELS) as ListKind[]).map((k) => (
-                <button key={k} type="button" aria-pressed={autoList === k} onClick={() => setAutoList(k)}>{LIST_LABELS[k]}</button>
-              ))}
-            </div>
-          )}
         </section>
 
         <div className="mini-cards">
@@ -205,7 +198,7 @@ function ItemForm({ item }: { item: Item }) {
           <section className="card mini-card">
             <span className="muted">Last bought</span>
             <b>{lastBought ?? '–'}</b>
-            {item.repeat_list && <span className="muted">{item.repeat_list === 'weekly' ? 'Every week' : 'Every 2 weeks'}</span>}
+            {item.repeat_list && <span className="muted">Back on the list after each trip</span>}
           </section>
         </div>
 

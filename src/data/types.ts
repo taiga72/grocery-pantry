@@ -9,8 +9,8 @@ export const CATEGORY_COLORS: CategoryColor[] = ['red', 'green', 'orange', 'blue
 export const BASE_COLORS: CategoryColor[] = ['red', 'green', 'orange', 'blue', 'purple', 'neutral'];
 
 export const LIST_LABELS: Record<ListKind, string> = {
-  weekly: 'Weekly',
-  biweekly: 'Every 2 weeks',
+  weekly: 'Shopping',
+  biweekly: 'Shopping',
 };
 
 export interface Household {

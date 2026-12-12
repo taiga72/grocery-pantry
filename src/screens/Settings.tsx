@@ -37,7 +37,6 @@ export function Settings() {
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [theme, setTheme] = useState<ThemePref>(themePref);
   const solo = members.length < 2;
-  const supplies = Number(household.settings?.household_monthly_estimate ?? 0);
   const shownCats = categories.filter((c) => !c.archived).length;
 
   async function copy() {
@@ -83,7 +82,7 @@ export function Settings() {
         <section className="set-group" aria-labelledby="set-money">
           <h2 id="set-money">Money</h2>
           <div className="set-list">
-            <Row icon="budget" label="Spending limit" sub={`Per month, food and household${supplies ? ` (${peso(supplies)} supplies)` : ''}`}
+            <Row icon="budget" label="Spending limit" sub="Per month, food and household"
               value={peso(Number(household.monthly_budget))} onClick={() => setBudgetOpen(true)} />
           </div>
         </section>

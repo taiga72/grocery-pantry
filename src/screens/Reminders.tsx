@@ -6,7 +6,7 @@ import { Switch } from '../components/Switch';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { dueLabel, expiringSoon, kindLabel, notificationSettings, pendingEntry, runningLow, type Expiring, type NotificationSettings } from '../data/pantry';
-import { LIST_LABELS, type Item, type ListEntry } from '../data/types';
+import type { Item, ListEntry } from '../data/types';
 import { formatQty } from '../lib/format';
 import { stockText } from './pantry/stockText';
 import { PhoneNotifications } from './settings/PhoneNotifications';
@@ -27,7 +27,7 @@ export function Reminders() {
   async function add(i: Item) {
     try {
       const e = await actions.addItemToList(i);
-      if (e) snack(`Added ${i.name} to ${LIST_LABELS[e.list]}`, { action: { label: 'Undo', onClick: () => void actions.removeEntry(e) } });
+      if (e) snack(`Added ${i.name} to your list`, { action: { label: 'Undo', onClick: () => void actions.removeEntry(e) } });
     } catch {
       snack(`Couldn't add ${i.name}`);
     }
@@ -97,7 +97,7 @@ export function Reminders() {
                     <span className="row__sub">{[kind, stockText(i) + (min != null ? `, alert below ${formatQty(min)}` : '')].join(' · ')}</span>
                   </Link>
                   {waiting ? (
-                    <span className="muted" style={{ fontSize: 13, flex: 'none' }}>On {LIST_LABELS[waiting.list]}</span>
+                    <span className="muted" style={{ fontSize: 13, flex: 'none' }}>On your list</span>
                   ) : (
                     <button className="btn tonal small" onClick={() => void add(i)} aria-label={`Add ${i.name} to list`}>Add</button>
                   )}

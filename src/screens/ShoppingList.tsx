@@ -5,15 +5,13 @@ import { LetterAvatar } from '../components/LetterAvatar';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
-import { groupByCategory, listEntries, listProgress } from '../data/selectors';
-import { LIST_LABELS, type Category, type Item, type ListEntry, type ListKind } from '../data/types';
+import { groupByCategory, listProgress } from '../data/selectors';
+import type { Category, Item, ListEntry } from '../data/types';
 import { formatQty, peso, qtyLabel } from '../lib/format';
 import { bestMatches } from '../lib/match';
 import { AddItemSheet } from './list/AddItemSheet';
 import { EditEntrySheet } from './list/EditEntrySheet';
 import { FinishTripSheet } from './list/FinishTripSheet';
-
-const LIST_KEY = 'gp.list';
 
 export function ShoppingList() {
   const { entries, categories, items, locations } = useReadyHousehold();
@@ -22,8 +20,6 @@ export function ShoppingList() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
-  const [list, setListState] = useState<ListKind>(() => (localStorage.getItem(LIST_KEY) as ListKind) || 'weekly');
-  const setList = (l: ListKind) => { setListState(l); localStorage.setItem(LIST_KEY, l); };
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<ListEntry | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -32,7 +28,8 @@ export function ShoppingList() {
   const openAdd = (name = '') => setParams({ add: name }, { replace: false });
   const closeAdd = () => setParams({}, { replace: true });
 
-  const current = listEntries(entries, list);
+  // One list: older entries may still be filed as Weekly or Every 2 weeks; they all show together.
+  const current = entries;
   const progress = listProgress(current);
   const groups = groupByCategory(current, categories);
 
@@ -55,7 +52,8 @@ export function ShoppingList() {
   const R = 31, C = 2 * Math.PI * R;
   return (
     <div className="screen">
-      <header className="small-bar" style={{ paddingLeft: 16 }}>
+      <header className="small-bar">
+        <button className="icon-btn" aria-label="Back" onClick={() => (history.length > 1 ? navigate(-1) : navigate('/pantry'))}><Icon name="back" /></button>
         <h1>Shopping list</h1>
         <button className="icon-btn" style={{ marginLeft: 'auto' }} aria-label={searching ? 'Close search' : 'Search list and pantry'} aria-expanded={searching}
           onClick={() => { setSearching((v) => !v); setQuery(''); }}>
@@ -73,13 +71,6 @@ export function ShoppingList() {
         )}
         {!q && (
           <>
-            <div className="seg seg--wide" role="group" aria-label="List">
-              {(Object.keys(LIST_LABELS) as ListKind[]).map((k) => (
-                <button key={k} type="button" aria-pressed={list === k} onClick={() => setList(k)}>
-                  {LIST_LABELS[k]}<span className="count">{listEntries(entries, k).length}</span>
-                </button>
-              ))}
-            </div>
             <section className="card dark cart-card" aria-label="Cart summary">
               <span className="cart-card__text">
                 <span className="muted" style={{ fontSize: 13 }}>In your cart</span>
@@ -123,7 +114,7 @@ export function ShoppingList() {
               </section>
             ))}
             {current.length === 0 && (
-              <div className="search-empty"><p>The {LIST_LABELS[list]} list is empty.</p></div>
+              <div className="search-empty"><p>Your shopping list is empty. Add what's running out, or tap the cart on a pantry item.</p></div>
             )}
             {current.length > 0 && <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>Tip: press and hold an item to edit or remove it.</p>}
             <Link to="/trips" className="btn text" style={{ alignSelf: 'center' }}><Icon name="history" size={18} />Past trips</Link>
@@ -142,9 +133,9 @@ export function ShoppingList() {
         <button className="fab" onClick={() => openAdd(q)}><Icon name="plus" size={24} /><span>Add item</span></button>
       )}
 
-      {adding && <AddItemSheet list={list} initialName={addName} onClose={() => { closeAdd(); setQuery(''); }} />}
+      {adding && <AddItemSheet list="weekly" initialName={addName} onClose={() => { closeAdd(); setQuery(''); }} />}
       {editing && <EditEntrySheet entry={editing} onClose={() => setEditing(null)} />}
-      {finishing && <FinishTripSheet list={list} onClose={() => setFinishing(false)} />}
+      {finishing && <FinishTripSheet onClose={() => setFinishing(false)} />}
     </div>
   );
 }
@@ -188,10 +179,10 @@ function SearchResults({ query, entries, items, categories, locationName, onTogg
     <>
       {listHits.length > 0 && (
         <section className="group">
-          <div className="group__head"><h2>On your lists</h2></div>
+          <div className="group__head"><h2>On your list</h2></div>
           <div className="group__body">
             {listHits.map((e) => (
-              <EntryRow key={e.id} entry={e} color={color(e.category_id)} listLabel={LIST_LABELS[e.list]} onToggle={() => onToggle(e)} onEdit={() => onEdit(e)} />
+              <EntryRow key={e.id} entry={e} color={color(e.category_id)} onToggle={() => onToggle(e)} onEdit={() => onEdit(e)} />
             ))}
           </div>
         </section>
