@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useKeyboardInset } from '../lib/useKeyboardInset';
 import { Icon } from '../components/Icon';
-import { usePanelClose } from '../components/Panel';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
@@ -43,11 +42,6 @@ export function Pantry() {
     next.set('item', id);
     return `?${next}`;
   };
-  // Pantry opens full screen from the fridge button; Done goes back where you came from.
-  const navigate = useNavigate();
-  const location = useLocation();
-  const panelClose = usePanelClose();
-  const close = panelClose ?? (() => (location.key !== 'default' ? navigate(-1) : navigate('/')));
   useKeyboardInset();
   const closeItem = () => setParams((p) => { const n = new URLSearchParams(p); n.delete('item'); return n; }, { replace: true });
   // "Running low" is a view across every spot, opened from the first tab.
@@ -187,7 +181,6 @@ export function Pantry() {
           <h1>Pantry</h1>
           <button className="icon-btn" aria-label="Select items" onClick={() => setPicked(new Set())} disabled={!here.length || searching}><Icon name="select" /></button>
           <button className="icon-btn" aria-label="Edit locations" onClick={() => setEditingLocations(true)}><Icon name="edit" /></button>
-          <button type="button" className="done-btn" onClick={close}>Done</button>
         </header>
       )}
       {!searching && (

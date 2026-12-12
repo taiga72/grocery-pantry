@@ -50,7 +50,6 @@ export function Dishes() {
       {panelClose ? (
         <header className="small-bar sheet-grab" style={{ paddingLeft: 16 }}>
           <h1>Your dishes</h1>
-          <button type="button" className="done-btn" style={{ marginLeft: 'auto' }} onClick={panelClose}>Done</button>
         </header>
       ) : <SubScreenBar title="Your dishes" />}
       <div className="scroll with-bottom-bar" style={{ gap: 12, paddingTop: 8 }}>
