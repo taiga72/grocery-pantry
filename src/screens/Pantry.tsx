@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useKeyboardInset } from '../lib/useKeyboardInset';
 import { Icon } from '../components/Icon';
+import { usePanelClose } from '../components/Panel';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
@@ -45,7 +46,8 @@ export function Pantry() {
   // Pantry opens full screen from the fridge button; Done goes back where you came from.
   const navigate = useNavigate();
   const location = useLocation();
-  const close = () => (location.key !== 'default' ? navigate(-1) : navigate('/'));
+  const panelClose = usePanelClose();
+  const close = panelClose ?? (() => (location.key !== 'default' ? navigate(-1) : navigate('/')));
   useKeyboardInset();
   const closeItem = () => setParams((p) => { const n = new URLSearchParams(p); n.delete('item'); return n; }, { replace: true });
   // "Running low" is a view across every spot, opened from the first tab.
@@ -173,7 +175,7 @@ export function Pantry() {
   return (
     <div className="screen">
       {selecting ? (
-        <header className="small-bar select-bar-top">
+        <header className="small-bar select-bar-top sheet-grab">
           <button className="icon-btn" aria-label="Stop selecting" onClick={() => setPicked(null)}><Icon name="close" /></button>
           <h1>{pickedItems.length ? `${pickedItems.length} selected` : 'Select items'}</h1>
           <button type="button" className="btn text" onClick={() => setPicked(allPicked ? new Set() : new Set(here.map((i) => i.id)))}>
@@ -181,7 +183,7 @@ export function Pantry() {
           </button>
         </header>
       ) : (
-        <header className="small-bar" style={{ paddingLeft: 16 }}>
+        <header className="small-bar sheet-grab" style={{ paddingLeft: 16 }}>
           <h1>Pantry</h1>
           <button className="icon-btn" aria-label="Select items" onClick={() => setPicked(new Set())} disabled={!here.length || searching}><Icon name="select" /></button>
           <button className="icon-btn" aria-label="Edit locations" onClick={() => setEditingLocations(true)}><Icon name="edit" /></button>

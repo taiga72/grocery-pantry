@@ -1026,3 +1026,31 @@ body.cooking .bottom-nav { visibility: hidden; }
 .low-card__text b { font-size: 17px; font-weight: 700; }
 .low-card__text small { font-size: 13px; color: var(--md-on-surface-variant); }
 .low-card .btn { flex: 0 0 auto; min-height: 44px; }
+
+/* ---------- Shopping list: compact cart strip ---------- */
+.cart-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 12px 12px 18px;
+  background: var(--paper); border-radius: 22px;
+}
+.cart-strip__text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.cart-strip__text b { font-size: 18px; font-weight: 700; }
+.cart-strip__text small { font-size: 13px; color: var(--md-on-surface-variant); }
+.cart-strip__btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: none;
+  background: var(--canvas); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.cart-strip__bar { flex-basis: 100%; height: 6px; border-radius: 999px; background: var(--canvas); overflow: hidden; }
+.cart-strip__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s ease; }
+
+/* ---------- Slide-up panels (Pantry, Your dishes) ---------- */
+.panel-layer { position: absolute; inset: 0; z-index: 45; }
+.panel {
+  position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--safe-top) + 26px);
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 28px 28px 0 0;
+  background: linear-gradient(180deg, var(--glow-1) 0px, var(--glow-2) 140px, var(--canvas) 300px) no-repeat, var(--canvas);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, .18); animation: panel-in .34s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes panel-in { from { transform: translateY(100%); } }
+.panel__handle { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; z-index: 2; }
+.panel .screen { padding-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } }

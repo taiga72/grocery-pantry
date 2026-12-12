@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { PantryButton } from '../components/PantryButton';
 import { Icon } from '../components/Icon';
 import { useSnackbar } from '../components/Snackbar';
@@ -19,6 +19,7 @@ export function Meals() {
   const mealActions = useMealActions();
   const snack = useSnackbar();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const today = dayKey(new Date());
   const selected = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day')! : today;
   const days = weekDays(selected);
@@ -254,7 +255,7 @@ export function Meals() {
         {selected !== today && (
           <button type="button" className="today-chip" style={{ marginLeft: 'auto' }} onClick={() => select(today, selected > today ? 'prev' : 'next')}>Today</button>
         )}
-        <Link to="/meals/dishes" className="icon-btn" style={{ marginLeft: selected !== today ? 0 : 'auto' }} aria-label="Your dishes" title="Your dishes"><Icon name="book" /></Link>
+        <Link to="/meals/dishes" state={{ background: location }} className="icon-btn" style={{ marginLeft: selected !== today ? 0 : 'auto' }} aria-label="Your dishes" title="Your dishes"><Icon name="book" /></Link>
         <PantryButton />
       </header>
       <div ref={scrollRef} className="scroll" style={{ gap: 16 }}>

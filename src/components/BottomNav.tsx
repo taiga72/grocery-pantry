@@ -30,7 +30,7 @@ export function BottomNav() {
   const path = useLocation().pathname;
   const { entries } = useReadyHousehold();
   const toBuy = entries.filter((e) => !e.checked_at).length;
-  if (path === '/pantry' || path.startsWith('/pantry/item/') || path.startsWith('/scan')) return null;
+  if (path === '/pantry' || path === '/meals/dishes' || path.startsWith('/pantry/item/') || path.startsWith('/scan')) return null;
   return (
     <nav aria-label="Main" className="bottom-nav">
       {LEFT.map((t) => <TabLink key={t.to} t={t} />)}

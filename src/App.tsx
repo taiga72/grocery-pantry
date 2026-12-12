@@ -1,4 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useRef } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate, type Location } from 'react-router-dom';
+import { Panel } from './components/Panel';
 import { AppSkeleton } from './components/Skeleton';
 import { BottomNav } from './components/BottomNav';
 import { Dishes } from './screens/meals/Dishes';
@@ -32,8 +34,28 @@ export function App() {
   );
 }
 
+/** Pages that slide up as a card over the page you opened them from. */
+const PANELS: Record<string, { label: string; fallback: string }> = {
+  '/pantry': { label: 'Pantry', fallback: '/' },
+  '/meals/dishes': { label: 'Your dishes', fallback: '/meals' },
+};
+
 function Gate() {
   const { status, error, reload } = useHousehold();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The page under a panel: the one it was opened from (kept while the panel changes its own URL), or a sensible default.
+  const panel = PANELS[location.pathname];
+  const under = useRef<Location | null>(null);
+  const opener = (location.state as { background?: Location } | null)?.background;
+  if (!panel) under.current = null;
+  else if (opener) under.current = opener;
+  const background = panel ? (under.current ?? { ...location, pathname: panel.fallback, search: '', hash: '', state: null, key: 'panel-under' }) : null;
+  const closePanel = () => {
+    if (under.current && location.key !== 'default') navigate(-1);
+    else navigate(panel?.fallback ?? '/', { replace: true });
+  };
+
   switch (status) {
     case 'loading':
       return <AppSkeleton />;
@@ -52,7 +74,7 @@ function Gate() {
     case 'ready':
       return (
         <>
-          <Routes>
+          <Routes location={background ?? location}>
             <Route path="/" element={<Intro><Home /></Intro>} />
             <Route path="/list" element={<Intro><ShoppingList /></Intro>} />
             <Route path="/pantry" element={<Intro><Pantry /></Intro>} />
@@ -70,6 +92,12 @@ function Gate() {
             <Route path="/settings/categories" element={<Intro><CategorySettings /></Intro>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          {panel && (
+            <Routes>
+              <Route path="/pantry" element={<Panel label={panel.label} onClose={closePanel}><Pantry /></Panel>} />
+              <Route path="/meals/dishes" element={<Panel label={panel.label} onClose={closePanel}><Dishes /></Panel>} />
+            </Routes>
+          )}
           <BottomNav />
           <PullToRefresh />
         </>

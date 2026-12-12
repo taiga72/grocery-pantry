@@ -64,7 +64,6 @@ export function ShoppingList() {
 
   const q = query.trim();
   const [searching, setSearching] = useState(false);
-  const R = 31, C = 2 * Math.PI * R;
   return (
     <div className="screen">
       <header className="small-bar" style={{ paddingLeft: 16 }}>
@@ -86,29 +85,20 @@ export function ShoppingList() {
         )}
         {!q && (
           <>
-            <section className="card dark cart-card" aria-label="Cart summary">
-              <span className="cart-card__text">
-                <span className="muted" style={{ fontSize: 13 }}>In your cart</span>
-                <span className="money">{progress.checked} <small>of {progress.total} item{progress.total === 1 ? '' : 's'}</small></span>
-                <span className="muted" style={{ fontSize: 13 }}>{progress.total === 0 ? 'Nothing on your list' : progress.checked === progress.total ? 'Got everything' : `${progress.total - progress.checked} to go`}</span>
-                <span className="cart-card__pills">
-                  {progress.checked === 0 && (
-                    <Link to="/scan?mode=receipt" className="pill-tag cart-card__scan"><Icon name="receipt" size={16} />Scan a receipt</Link>
-                  )}
-                  {current.length > 0 && (
-                    <button type="button" className="pill-tag cart-card__scan clear-list-btn" onClick={() => void clearAll()}><Icon name="trash" size={16} />Clear list</button>
-                  )}
-                </span>
+            <section className="cart-strip" aria-label="Cart summary">
+              <span className="cart-strip__text">
+                <b>{progress.checked} of {progress.total}</b>
+                <small>{progress.total === 0 ? 'Nothing on your list' : progress.checked === progress.total ? 'Got everything' : `in your cart · ${progress.total - progress.checked} to go`}</small>
               </span>
-              <svg role="progressbar" aria-label="Cart progress" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}
-                width="78" height="78" viewBox="0 0 78 78" className="cart-card__ring">
-                <circle cx="39" cy="39" r={R} fill="none" stroke="#3A3A3E" strokeWidth="9" />
-                {progress.percent > 0 && (
-                  <circle className="ring-fill" cx="39" cy="39" r={R} fill="none" style={{ stroke: "var(--lime)" }} strokeWidth="9" strokeLinecap="round"
-                    strokeDasharray={`${(C * progress.percent) / 100} 999`} transform="rotate(-90 39 39)" />
-                )}
-                <text x="39" y="44" textAnchor="middle" fill="#fff" fontSize="15" fontWeight="700" fontFamily="inherit">{progress.percent}%</text>
-              </svg>
+              {progress.checked === 0 && (
+                <Link to="/scan?mode=receipt" className="cart-strip__btn"><Icon name="receipt" size={16} />Scan</Link>
+              )}
+              {current.length > 0 && (
+                <button type="button" className="cart-strip__btn clear-list-btn" onClick={() => void clearAll()}><Icon name="trash" size={16} />Clear</button>
+              )}
+              <span className="cart-strip__bar" role="progressbar" aria-label="Cart progress" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}>
+                <span style={{ width: `${progress.percent}%` }} />
+              </span>
             </section>
           </>
         )}

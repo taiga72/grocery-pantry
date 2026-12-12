@@ -33,6 +33,8 @@ export function useSwipeToClose(panel: RefObject<HTMLElement | null>, scrim: Ref
     const start = (e: TouchEvent) => {
       if (closing || e.touches.length !== 1) return;
       const t = e.target as HTMLElement;
+      // A sheet open inside a panel handles its own drags.
+      if (t.closest('.sheet-layer, .panel-layer') !== el.closest('.sheet-layer, .panel-layer')) return;
       const grab = !!t.closest('.sheet__handle, .sheet__title, .sheet-grab');
       if (!grab && (t.closest('input, textarea, select, [data-no-swipe]') || scrolledAbove(t))) return;
       g = { y0: e.touches[0].clientY, x0: e.touches[0].clientX, t0: performance.now(), on: false, dy: 0 };
