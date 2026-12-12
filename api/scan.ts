@@ -12,6 +12,7 @@
  *   { mode: 'price_tag', images: [{ media_type, data }], items?: string[] }
  *   { mode: 'product',   images: [{ media_type, data }], items?: string[] }
  *   { mode: 'barcode',   code: string }
+ *   { mode: 'recipe_steps', title, ingredients?: string[], servings? }  -> { minutes, steps[] }
  *   { mode: 'meal_ideas', pantry: [{ name, qty?, expires? }], recent?: string[], wish?: string }
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -91,7 +92,13 @@ export const MealIdeasSchema = z.object({
   ),
 });
 
+export const RecipeStepsSchema = z.object({
+  minutes: z.number().nullable().describe('Rough total time in minutes, prep included'),
+  steps: z.array(z.string()).describe('4 to 8 short steps in order. Put cooking times in the step as numbers, e.g. "Simmer for 15 minutes".'),
+});
+
 export type ParsedReceipt = z.infer<typeof ReceiptSchema>;
+export type RecipeSteps = z.infer<typeof RecipeStepsSchema>;
 export type MealIdeas = z.infer<typeof MealIdeasSchema>;
 export type ParsedPriceTag = z.infer<typeof PriceTagSchema>;
 export type ParsedProduct = z.infer<typeof ProductSchema>;
@@ -124,6 +131,21 @@ The Marketplace and S&R. Suggest dishes that mainly use what is already in their
 they don't have, and use up items that expire soon first. Basic seasonings (salt, pepper, oil, soy sauce, vinegar, garlic,
 onion) can be assumed only if they are on the pantry list; otherwise count them as missing. Keep dishes realistic for a
 weeknight. Don't repeat the meals they cooked recently. Write in plain, friendly English.`;
+
+const RECIPE_SYSTEM = `You write short, clear home-cooking steps for a two-person household in Cebu, Philippines.
+Write each step as one or two plain sentences a home cook can follow at the stove. Whenever a step involves waiting
+(boiling, simmering, frying, resting, baking, marinating), say how long as a number with a unit, e.g. "Simmer for 15 minutes"
+or "Fry 3 to 4 minutes per side". Use the ingredients given; you may add basic seasonings. Keep it to a weeknight-friendly method.`;
+
+export function recipeStepsText(title: string, ingredients: string[] = [], servings: number | null = null): string {
+  const ings = ingredients.filter((x) => typeof x === 'string' && x.trim()).slice(0, 40).map((x) => `- ${x.trim().slice(0, 80)}`);
+  return [
+    `Dish: ${title.trim().slice(0, 120)}`,
+    servings ? `Servings: ${Math.round(servings)}` : 'Servings: 2',
+    ings.length ? `Ingredients they have planned:\n${ings.join('\n')}` : '',
+    'Write the cooking steps.',
+  ].filter(Boolean).join('\n\n');
+}
 
 const MAX_PANTRY = 150;
 
@@ -309,6 +331,37 @@ export async function mealIdeasGemini(ai: GeminiLike, text: string, model = GEMI
   return parsed.data;
 }
 
+export async function recipeStepsClaude(client: ClaudeLike, text: string): Promise<RecipeSteps> {
+  const response = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: 4000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: betaZodOutputFormat(RecipeStepsSchema) },
+    system: RECIPE_SYSTEM,
+    messages: [{ role: 'user', content: text }],
+  });
+  if (response.stop_reason === 'refusal' || !response.parsed_output) throw new ScanError(502, "Couldn't write the steps. Try again.");
+  return response.parsed_output as RecipeSteps;
+}
+
+export async function recipeStepsGemini(ai: GeminiLike, text: string, model = GEMINI_MODEL): Promise<RecipeSteps> {
+  const response = await ai.models.generateContent({
+    model,
+    contents: [{ role: 'user', parts: [{ text }] }],
+    config: { systemInstruction: RECIPE_SYSTEM, responseMimeType: 'application/json', responseJsonSchema: geminiSchema(RecipeStepsSchema) },
+  });
+  let json: unknown;
+  try {
+    json = JSON.parse(response.text ?? '');
+  } catch {
+    throw new ScanError(502, "Couldn't write the steps. Try again.");
+  }
+  const parsed = RecipeStepsSchema.safeParse(json);
+  if (!parsed.success || !parsed.data.steps.length) throw new ScanError(502, "Couldn't write the steps. Try again.");
+  return parsed.data;
+}
+
 // ---------------------------------------------------------------- Open Food Facts
 
 export async function lookupBarcode(code: string, fetchImpl: typeof fetch = fetch) {
@@ -369,10 +422,21 @@ export async function POST(request: Request): Promise<Response> {
     if (mode === 'barcode') {
       return json(await lookupBarcode(String(body.code ?? '').trim()));
     }
-    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'product' && mode !== 'meal_ideas') throw new ScanError(400, 'Unknown scan mode.');
+    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'product' && mode !== 'meal_ideas' && mode !== 'recipe_steps') throw new ScanError(400, 'Unknown scan mode.');
     const geminiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
     if (!geminiKey && !process.env.ANTHROPIC_API_KEY) {
       throw new ScanError(503, 'Receipt reading is not set up yet: add GEMINI_API_KEY in Vercel and redeploy.');
+    }
+    if (mode === 'recipe_steps') {
+      const title = typeof body.title === 'string' ? body.title.trim() : '';
+      if (!title) throw new ScanError(400, 'Which dish?');
+      const ingredients = Array.isArray(body.ingredients) ? (body.ingredients as string[]) : [];
+      const servings = typeof body.servings === 'number' ? body.servings : null;
+      const text = recipeStepsText(title, ingredients, servings);
+      const result = geminiKey
+        ? await recipeStepsGemini(new GoogleGenAI({ apiKey: geminiKey }), text, process.env.GEMINI_MODEL || GEMINI_MODEL)
+        : await recipeStepsClaude(new Anthropic(), text);
+      return json({ mode, result });
     }
     if (mode === 'meal_ideas') {
       const pantry = Array.isArray(body.pantry) ? (body.pantry as PantryInput[]) : [];

@@ -106,3 +106,13 @@ export async function suggestMeals(pantry: PantryForIdeas[], recent: string[], w
   const r = await post<{ result: { ideas: MealIdea[] } }>({ mode: 'meal_ideas', pantry, recent, wish, today });
   return r.result.ideas ?? [];
 }
+
+export interface RecipeSteps {
+  minutes: number | null;
+  steps: string[];
+}
+
+/** Cooking steps for a planned dish that has none (Gemini, only when asked). */
+export async function writeRecipeSteps(title: string, ingredients: string[], servings: number | null): Promise<RecipeSteps> {
+  return (await post<{ result: RecipeSteps }>({ mode: 'recipe_steps', title, ingredients, servings })).result;
+}

@@ -698,3 +698,160 @@ body { background: var(--canvas); }
 .sk-row { display: flex; align-items: center; gap: 12px; padding: 14px; min-height: 64px; }
 .sk-row + .sk-row { border-top: 1px solid var(--md-outline-variant); }
 .sk-inline { display: inline-block; vertical-align: middle; }
+
+/* Meals: scrollable days, compact card (Dec 2026) */
+.today-chip {
+  height: 36px; padding: 0 16px; border-radius: 999px; border: none; background: var(--slab); color: #fff;
+  font: 700 14px var(--md-font); cursor: pointer;
+}
+.day-scroll-wrap { display: flex; flex-direction: column; gap: 6px; margin: 0 -16px; }
+.day-scroll__month { padding: 0 20px; font-size: 14px; font-weight: 700; color: var(--md-on-surface-variant); }
+.day-scroll {
+  display: flex; gap: 6px; overflow-x: auto; padding: 2px 16px 4px; scroll-snap-type: x proximity;
+  scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+}
+.day-scroll::-webkit-scrollbar { display: none; }
+.day-scroll .week-strip__day { flex: 0 0 52px; scroll-snap-align: center; min-height: 70px; }
+.day-scroll .week-strip__day.first { margin-left: 10px; position: relative; }
+.day-scroll .week-strip__day.first::before {
+  content: ''; position: absolute; left: -9px; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: #DCDCD8;
+}
+[data-theme='dark'] .day-scroll .week-strip__day.first::before { background: #2E2E33; }
+
+.day-swipe { touch-action: pan-y; }
+.meal-mini, .day-swipe .meal-empty { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.meal-mini { padding: 8px; gap: 8px; border-radius: 30px; user-select: none; -webkit-user-select: none; }
+.meal-mini__open {
+  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 52px 6px 12px; border: none; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 22px;
+}
+.meal-mini__eyebrow { color: #B8B8BD; font-size: 13px; font-weight: 600; }
+.meal-mini__title {
+  font-size: 24px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.meal-mini__meta { color: #B8B8BD; font-size: 13px; }
+.meal-mini__more {
+  position: absolute; top: 8px; right: 6px; width: 40px; height: 40px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12); display: flex; align-items: center; justify-content: center;
+}
+.meal-mini__actions { display: grid; grid-template-columns: 2.3fr 1fr 1fr 1fr; gap: 6px; }
+.meal-mini__cook {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; border: none; border-radius: 22px;
+  background: var(--accent); color: #fff; font: 700 15px var(--md-font); cursor: pointer; padding: 0 8px; white-space: nowrap;
+}
+.meal-mini__act {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; border: none;
+  border-radius: 20px; background: rgba(255, 255, 255, 0.1); color: #fff; font: 600 12px var(--md-font); cursor: pointer; padding: 0;
+}
+.meal-mini__act span { opacity: .85; }
+.meal-mini__act--on { background: var(--lime); color: var(--ink-fixed); }
+.meal-mini__act--on span { opacity: 1; }
+.meal-mini__act:disabled { opacity: .6; }
+.meal-mini__cook:active, .meal-mini__act:active { transform: scale(.97); }
+@keyframes mini-from-next { from { transform: translateX(36px); opacity: 0; } }
+@keyframes mini-from-prev { from { transform: translateX(-36px); opacity: 0; } }
+.meal-mini--from-next { animation: mini-from-next .22s cubic-bezier(.2, .8, .2, 1); }
+.meal-mini--from-prev { animation: mini-from-prev .22s cubic-bezier(.2, .8, .2, 1); }
+
+/* Meal details sheet */
+.meal-details__meta { margin: -6px 0 0; font-size: 14px; line-height: 1.45; color: var(--md-on-surface-variant); }
+.btn.cook-start { background: var(--accent); color: #fff; min-height: 54px; font-size: 16px; font-weight: 700; gap: 8px; }
+.meal-details__section { display: flex; flex-direction: column; gap: 10px; }
+.meal-details__section h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.meal-details__ings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-radius: 20px; background: var(--canvas); }
+.ing-line { display: flex; align-items: center; gap: 12px; padding: 11px 14px; font-size: 15px; }
+.ing-line + .ing-line { border-top: 1px solid rgba(127, 127, 127, 0.14); }
+.ing-line__name { flex: 1; min-width: 0; }
+.ing-line small { font-size: 13px; color: var(--md-on-surface-variant); flex: none; }
+.ing-line__mark { width: 24px; height: 24px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; background: var(--lime); color: var(--ink-fixed); }
+.ing-line--list .ing-line__mark { background: var(--lilac); }
+.ing-line--missing .ing-line__mark { background: var(--accent); color: #fff; }
+.ing-line--missing small { color: var(--accent); font-weight: 600; }
+.meal-details__steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45; }
+.meal-details__steps li::marker { font-weight: 700; color: var(--accent); }
+.meal-details__actions { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; padding-top: 4px; }
+.meal-details__actions .btn { padding: 0 10px; gap: 6px; font-size: 14px; }
+
+/* Cook mode: always dark, big type, made to read from the counter */
+body.cooking .bottom-nav { visibility: hidden; }
+.cook {
+  position: absolute; inset: 0; z-index: 35; display: flex; flex-direction: column; background: #141416; color: #fff;
+  padding: calc(var(--safe-top) + 8px) 16px calc(var(--safe-bottom) + 16px); overflow: hidden;
+}
+.cook__bar { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.cook__title { flex: 1; min-width: 0; text-align: center; font-weight: 700; font-size: 15px; color: #B8B8BD; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cook__round {
+  width: 44px; height: 44px; flex: none; border-radius: 50%; border: none; background: rgba(255, 255, 255, 0.1); color: #fff;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.cook__round:disabled { opacity: .3; cursor: default; }
+.cook__round--big { width: 60px; height: 60px; }
+.cook__progress { display: flex; gap: 4px; margin: 8px 0 4px; }
+.cook__progress i { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); }
+.cook__progress i.done { background: rgba(255, 255, 255, 0.55); }
+.cook__progress i.on { background: var(--accent); }
+.cook__ring {
+  display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 10px 10px 16px; border-radius: 20px;
+  background: var(--accent); color: #fff; font-size: 14px; animation: cook-pulse 1s ease-in-out infinite alternate;
+}
+.cook__ring span { flex: 1; }
+.cook__ring .btn { min-height: 40px; background: #fff; color: var(--ink-fixed); padding: 0 18px; }
+@keyframes cook-pulse { to { box-shadow: 0 0 0 6px rgba(232, 100, 60, 0.35); } }
+@keyframes cook-in { from { opacity: 0; transform: translateY(10px); } }
+.cook__page {
+  flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 28px 4px 16px;
+  touch-action: pan-y; animation: cook-in .25s ease-out; transition: transform .2s ease;
+}
+.cook__kicker { font-size: 14px; font-weight: 700; color: var(--accent); }
+.cook__text { margin: 0; font-size: 28px; line-height: 1.3; font-weight: 600; letter-spacing: -0.015em; }
+.cook__text--head { font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+.cook__empty { display: flex; flex-direction: column; gap: 18px; margin: auto 0; }
+.cook__empty .cook__text { font-size: 20px; font-weight: 500; color: #D8D8DC; }
+.cook__note { color: #8E8E93; font-size: 13px; }
+.cook__ings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cook__ings button {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 0 16px; border: none; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.07); color: #fff; font: 600 17px var(--md-font); text-align: left; cursor: pointer;
+}
+.cook__ings button span:nth-child(2) { flex: 1; }
+.cook__ings button[aria-pressed='true'] span:nth-child(2) { color: #8E8E93; text-decoration: line-through; }
+.cook__ings small { font-size: 13px; color: var(--accent); }
+.cook__tick { width: 26px; height: 26px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4); display: flex; align-items: center; justify-content: center; }
+[aria-pressed='true'] > .cook__tick { background: var(--lime); box-shadow: none; color: var(--ink-fixed); }
+.cook__timers { display: flex; flex-direction: column; gap: 10px; }
+.cook-timer {
+  display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 0 20px; border: none; border-radius: 22px;
+  background: #fff; color: var(--ink-fixed); font: 700 17px var(--md-font); cursor: pointer; align-self: flex-start;
+}
+.cook-timer--on {
+  align-self: stretch; padding: 0 8px 0 22px; cursor: default; color: #fff;
+  background: linear-gradient(90deg, rgba(232, 100, 60, 0.45) var(--pct), rgba(255, 255, 255, 0.1) var(--pct));
+}
+.cook-timer__clock { flex: 1; font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.cook-timer--on button {
+  width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(255, 255, 255, 0.16); color: #fff;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.cook-timer--rang { background: var(--accent); animation: cook-pulse 1s ease-in-out infinite alternate; }
+.cook__tray { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 10px; scrollbar-width: none; }
+.cook-chip {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; height: 38px; padding: 0 14px; border-radius: 999px; border: none;
+  background: rgba(255, 255, 255, 0.12); color: #fff; font: 700 14px var(--md-font); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.cook-chip--rang { background: var(--accent); }
+.cook__foot { display: flex; gap: 12px; align-items: center; }
+.btn.cook-next { flex: 1; min-height: 60px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 700; gap: 10px; }
+.cook__drawer-layer { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; }
+.cook__drawer {
+  position: relative; background: #232326; border-radius: 30px 30px 0 0; padding: 22px 20px calc(var(--safe-bottom) + 20px);
+  display: flex; flex-direction: column; gap: 12px; max-height: 70%; overflow-y: auto; animation: cook-in .2s ease-out;
+}
+.cook__drawer h3 { margin: 0; font-size: 20px; }
+.cook__drawer ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 17px; }
+.cook__drawer .btn.tonal { background: rgba(255, 255, 255, 0.12); color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .meal-mini--from-next, .meal-mini--from-prev, .cook__page, .cook__drawer { animation: none; }
+  .cook__ring, .cook-timer--rang { animation: none; }
+}
+.cook__empty .cook__text--head { font-size: 32px; font-weight: 700; color: #fff; }

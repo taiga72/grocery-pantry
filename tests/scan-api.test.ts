@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GEMINI_MODEL, geminiSchema, lookupBarcode, mealIdeasGemini, mealIdeasText, MODEL, PriceTagSchema, readImages, readImagesGemini, ReceiptSchema, ScanError, validateImages, type ClaudeLike, type GeminiLike } from '../api/scan';
+import { GEMINI_MODEL, geminiSchema, lookupBarcode, mealIdeasGemini, mealIdeasText, MODEL, recipeStepsGemini, recipeStepsText, PriceTagSchema, readImages, readImagesGemini, ReceiptSchema, ScanError, validateImages, type ClaudeLike, type GeminiLike } from '../api/scan';
 
 const fake = (response: object) => {
   const parse = vi.fn().mockResolvedValue(response);
@@ -96,5 +96,22 @@ describe('meal ideas', () => {
     expect(generateContent.mock.calls[0][0].config.responseJsonSchema.properties.ideas.type).toBe('array');
     const bad = { models: { generateContent: vi.fn().mockResolvedValue({ text: 'nope' }) } } as unknown as GeminiLike;
     await expect(mealIdeasGemini(bad, 'x')).rejects.toBeInstanceOf(ScanError);
+  });
+});
+
+describe('recipe steps', () => {
+  it('describes the dish and asks for timed steps', () => {
+    const text = recipeStepsText('Chicken tinola', ['Chicken', 'Sayote', ' '], 2);
+    expect(text).toContain('Dish: Chicken tinola');
+    expect(text).toContain('Servings: 2');
+    expect(text).toContain('- Sayote');
+    expect(text).not.toContain('-  ');
+  });
+  it('reads steps from Gemini and rejects empty ones', async () => {
+    const steps = { minutes: 45, steps: ['Saute ginger.', 'Simmer for 20 minutes.'] };
+    const ai = { models: { generateContent: vi.fn().mockResolvedValue({ text: JSON.stringify(steps) }) } } as unknown as GeminiLike;
+    expect(await recipeStepsGemini(ai, 'x')).toEqual(steps);
+    const empty = { models: { generateContent: vi.fn().mockResolvedValue({ text: JSON.stringify({ minutes: null, steps: [] }) }) } } as unknown as GeminiLike;
+    await expect(recipeStepsGemini(empty, 'x')).rejects.toBeInstanceOf(ScanError);
   });
 });
