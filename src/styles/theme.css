@@ -1063,3 +1063,13 @@ body.cooking .bottom-nav { visibility: hidden; }
 }
 .cook__handle { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 36px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .28); }
 @media (prefers-reduced-motion: reduce) { .cook-layer .cook { animation: none; } }
+
+/* ---------- Back up and restore ---------- */
+.backup-step { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 14px; }
+.backup-step + .backup-step { border-top: 1px solid var(--md-outline-variant); padding-top: 16px; }
+.backup-step h3 { margin: 0; font-size: 17px; }
+.backup-step__summary { margin: 0; font-weight: 600; font-size: 15px; }
+.backup-step__summary small { font-weight: 500; color: var(--md-on-surface-variant); font-size: 13px; }
+.backup-pick { position: relative; overflow: hidden; cursor: pointer; }
+.backup-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.btn.danger-fill { background: #C62828; color: #fff; }

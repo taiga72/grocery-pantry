@@ -1,3 +1,4 @@
+import { BackupSheet } from './settings/BackupSheet';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { SubScreenBar } from '../components/SubScreenBar';
@@ -36,6 +37,7 @@ export function Settings() {
   const { household, members, me, session, signOut, categories } = useReadyHousehold();
   const [copied, setCopied] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   const [theme, setTheme] = useState<ThemePref>(themePref);
   const [scheme, setScheme] = useState<SchemeId>(schemePref);
   const [muted, setMuted] = useState(mutedPref);
@@ -132,6 +134,13 @@ export function Settings() {
           </div>
         </section>
 
+        <section className="set-group" aria-labelledby="set-data">
+          <h2 id="set-data">Your data</h2>
+          <div className="set-list">
+            <Row icon="save" label="Back up and restore" sub="Save everything to a file, or put a backup back" onClick={() => setBackupOpen(true)} />
+          </div>
+        </section>
+
         <section className="set-group" aria-labelledby="set-account">
           <h2 id="set-account">Account</h2>
           <div className="set-list">
@@ -140,6 +149,7 @@ export function Settings() {
         </section>
       </div>
       {budgetOpen && <BudgetSheet onClose={() => setBudgetOpen(false)} />}
+      {backupOpen && <BackupSheet onClose={() => setBackupOpen(false)} />}
     </div>
   );
 }
