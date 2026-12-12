@@ -92,10 +92,14 @@ function ItemForm({ item, onClose }: { item: Item; onClose: () => void }) {
     try {
       const patch = buildPatch(overrides);
       const added = await actions.updateItem(item, patch);
+      // Back to Have it: it no longer needs to be on the shopping list.
+      const waiting = isLow(item) && !isLow({ ...item, ...patch }) ? pendingEntry(entries, item.id) : undefined;
+      if (waiting) await actions.removeEntry(waiting);
       // Auto-add goes to the chosen list when the item has no repeat list of its own.
       if (added && added.list !== autoList && !item.repeat_list) await actions.updateEntry(added, { list: autoList });
       onClose();
       if (added) snack(`${patch.name} is low, so it's on your list`);
+      else if (waiting) snack(`${patch.name ?? item.name} is back to Have it, so it's off your list`, { action: { label: 'Undo', onClick: () => void actions.restoreEntry(waiting) } });
       else if (message) snack(message);
     } catch (e) {
       snack(e instanceof Error ? e.message : "Couldn't save");

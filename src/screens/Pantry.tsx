@@ -144,8 +144,14 @@ export function Pantry() {
     const next = { ...i, stock_qty: to, stock_unit: '%', stock_note: null, track_stock: true };
     try {
       const added = await actions.updateItem(i, { stock_qty: to, stock_unit: '%', stock_note: null, track_stock: true });
-      snack(`${i.name}: ${levelText(to).toLowerCase()}${added ? ' · added to your list' : ''}`, {
-        action: { label: 'Undo', onClick: () => void actions.updateItem(next, { stock_qty: i.stock_qty, stock_unit: i.stock_unit, stock_note: i.stock_note }) },
+      // Got it means you have it again, so it comes off the shopping list too.
+      const waiting = to > 0 ? pendingEntry(entries, i.id) : undefined;
+      if (waiting) await actions.removeEntry(waiting);
+      snack(`${i.name}: ${levelText(to).toLowerCase()}${added ? ' · added to your list' : waiting ? ' · taken off your list' : ''}`, {
+        action: { label: 'Undo', onClick: () => {
+          void actions.updateItem(next, { stock_qty: i.stock_qty, stock_unit: i.stock_unit, stock_note: i.stock_note });
+          if (waiting) void actions.restoreEntry(waiting);
+        } },
       });
     } catch {
       snack(`Couldn't update ${i.name}. Check your connection.`);
