@@ -9,7 +9,7 @@ import { Home } from './screens/Home';
 import { ItemDetails } from './screens/ItemDetails';
 import { HouseholdSetup } from './screens/HouseholdSetup';
 import { Meals } from './screens/Meals';
-import { Buys } from './screens/Buys';
+import { Pantry } from './screens/Pantry';
 import { BuyDetails } from './screens/BuyDetails';
 import { Reminders } from './screens/Reminders';
 import { Scan } from './screens/Scan';
@@ -52,7 +52,7 @@ function Gate() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/list" element={<ShoppingList />} />
-            <Route path="/pantry" element={<Buys />} />
+            <Route path="/pantry" element={<Pantry />} />
             <Route path="/pantry/buy/:key" element={<BuyDetails />} />
             <Route path="/pantry/item/:id" element={<ItemDetails />} />
             <Route path="/meals" element={<Meals />} />

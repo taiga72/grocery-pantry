@@ -7,7 +7,7 @@ const LEFT: Tab[] = [
   { to: '/meals', label: 'Meals', icon: 'meals' },
 ];
 const RIGHT: Tab[] = [
-  { to: '/pantry', label: 'What I buy', icon: 'receipt' },
+  { to: '/pantry', label: 'Pantry', icon: 'pantry' },
   { to: '/budget', label: 'Budget', icon: 'budget' },
 ];
 
@@ -21,7 +21,7 @@ function TabLink({ t }: { t: Tab }) {
   );
 }
 
-/** Floating dark menu: Home, Meals, Scan, What I buy, Budget. */
+/** Floating dark menu: Home, Meals, Scan, Pantry, Budget. */
 export function BottomNav() {
   // Item details has its own bottom action bar (Used it up / Save).
   // Scan is full-screen; Receipt review has Retake / Save instead.

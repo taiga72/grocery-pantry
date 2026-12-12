@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import type { Receipt, ReceiptLine, Trip } from './types';
+import { useReadyHousehold } from './HouseholdContext';
+import type { Category, Receipt, ReceiptLine, Trip } from './types';
 
 export interface TripView {
   trip: Trip;
@@ -120,3 +121,33 @@ export async function changeTripDate(t: TripView, day: string) {
 }
 
 /** Household (cleaning, bathroom, personal care) spending this month, from scanned receipts. */
+export function householdSpend(lines: ReceiptLine[], categories: Category[]): { total: number; names: string[] } {
+  const household = new Set(categories.filter((c) => c.kind === 'household').map((c) => c.id));
+  const mine = lines.filter((l) => (l.category_id && household.has(l.category_id)) || l.tag === 'Household' || l.tag === 'Personal care');
+  const byName = new Map<string, number>();
+  for (const l of mine) if (l.name) byName.set(l.name, (byName.get(l.name) ?? 0) + Number(l.line_total ?? 0));
+  return {
+    total: Math.round(mine.reduce((s, l) => s + Number(l.line_total ?? 0), 0) * 100) / 100,
+    names: [...byName].sort((a, b) => b[1] - a[1]).map(([n]) => n),
+  };
+}
+
+export function useMonthSpending() {
+  const { categories } = useReadyHousehold();
+  const [state, setState] = useState<{ household: number; names: string[]; receipts: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const now = new Date();
+      const first = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+      const receipts = (check(await db().from('receipts').select('*').gte('purchased_on', first)) as Receipt[]).filter(isScanned);
+      const lines = receipts.length ? await linesFor(receipts.map((r) => r.id)) : [];
+      const spend = householdSpend(lines, categories);
+      if (live) setState({ household: spend.total, names: spend.names, receipts: receipts.length });
+    })().catch(() => live && setState(null));
+    return () => {
+      live = false;
+    };
+  }, [categories]);
+  return state;
+}

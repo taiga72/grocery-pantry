@@ -70,7 +70,7 @@ export function Home() {
               {purchases.data ? <span className="big-num bento__money">{lastTrip ? peso(Math.round(Number(lastTrip.total ?? 0))) : '–'}</span> : <Bone w="75%" h={28} r={10} style={{ marginTop: 'auto', '--sk-a': 'rgba(0,0,0,.08)', '--sk-b': 'rgba(255,255,255,.35)' } as CSSProperties} />}
               <span className="bento__foot">{lastTrip ? [lastTrip.store, shortDate(lastTrip.purchased_on!)].filter(Boolean).join(' · ') : purchases.data ? 'Scan a receipt' : ''}</span>
             </Link>
-            <Link to="/pantry?show=up" className="card error bento__tile">
+            <Link to="/budget" className="card error bento__tile">
               <span className="bento__label">Prices up</span>
               {purchases.data ? <span className="big-num">{wentUp.length}</span> : <Bone w={40} h={36} r={10} style={{ marginTop: 'auto', '--sk-a': 'rgba(0,0,0,.08)', '--sk-b': 'rgba(255,255,255,.35)' } as CSSProperties} />}
               <span className="bento__foot">{wentUp.length ? names(wentUp.map((b) => b.name)) : purchases.data ? 'Nothing went up' : ''}</span>
