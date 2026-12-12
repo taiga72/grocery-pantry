@@ -48,9 +48,35 @@ export function effectiveMin(i: Item): number | null {
   return i.notify_low || i.auto_add_when_low ? 1 : null;
 }
 
+/** Pantry amounts are levels now: 100, 75, 50, 25 or 0 (low), stored as stock_unit '%'. */
+export const LEVELS = [100, 75, 50, 25, 0] as const;
+export const FULL: Pick<Item, 'stock_qty' | 'stock_unit'> = { stock_qty: 100, stock_unit: '%' };
+
+export function snapLevel(n: number): number {
+  return Math.max(0, Math.min(100, Math.round(n / 25) * 25));
+}
+
+/**
+ * How full an item is. Older counted amounts read as 100 (has some), 25 (below its alert) or 0 (none)
+ * until the level is changed. Null when it was never set.
+ */
+export function levelOf(i: Pick<Item, 'stock_qty' | 'stock_unit' | 'min_qty' | 'notify_low' | 'auto_add_when_low'>): number | null {
+  if (i.stock_qty == null) return null;
+  if (i.stock_unit === '%') return snapLevel(i.stock_qty);
+  if (i.stock_qty <= 0) return 0;
+  const min = i.min_qty != null ? i.min_qty : null;
+  return min != null && i.stock_qty < min ? 25 : 100;
+}
+
+/** "75%", "0% · low". */
+export function levelText(level: number): string {
+  return level <= 0 ? '0% · low' : `${level}%`;
+}
+
 export function isLow(i: Item): boolean {
   if (!inPantry(i) || i.stock_qty == null) return false;
   if (i.stock_qty <= 0) return true;
+  if (i.stock_unit === '%') return false;
   const min = effectiveMin(i);
   return min != null && i.stock_qty < min;
 }
@@ -107,7 +133,8 @@ export function cookChanges(itemIds: (string | null)[], items: Item[], dir: 1 | 
   const out: { item: Item; qty: number; used: number }[] = [];
   for (const id of ids) {
     const item = items.find((i) => i.id === id);
-    if (!item || item.archived || item.stock_qty == null || item.stock_note) continue;
+    // Levels (%) aren't guessed from cooking; Kim sets them by eye.
+    if (!item || item.archived || item.stock_qty == null || item.stock_note || item.stock_unit === '%') continue;
     const use = cookUse(item.stock_unit);
     const qty = Math.max(0, Math.round((item.stock_qty + dir * use) * 1000) / 1000);
     if (qty === item.stock_qty) continue;

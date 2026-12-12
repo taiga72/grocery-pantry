@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { LevelBar } from '../components/LevelPicker';
 import { useSnackbar } from '../components/Snackbar';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { useMonthSpending } from '../data/history';
-import { expiringSoon, inPantry, isLow, needsCategory, notificationSettings, pendingEntry, stockStep } from '../data/pantry';
+import { expiringSoon, inPantry, isLow, needsCategory, notificationSettings, levelOf, levelText, pendingEntry } from '../data/pantry';
 import type { Item } from '../data/types';
-import { formatQty, peso } from '../lib/format';
+import { peso } from '../lib/format';
 import { stockText } from './pantry/stockText';
 import { AddPantryItemSheet } from './pantry/AddPantryItemSheet';
 import { EditLocationsSheet } from './pantry/EditLocationsSheet';
@@ -109,30 +110,16 @@ export function Pantry() {
     }
   }
 
-  /** Takes one step (1 pc, ½ kg, 100 g…) off an item's stock, with undo. */
-  async function useOne(i: Item) {
-    if (i.stock_qty == null || i.stock_qty <= 0) return;
-    const qty = Math.max(0, Math.round((i.stock_qty - stockStep(i.stock_unit)) * 1000) / 1000);
-    const next = { ...i, stock_qty: qty };
+  /** Moves an item one level (25%) down or up, with undo. 0% counts as low. */
+  async function stepLevel(i: Item, dir: 1 | -1) {
+    const from = levelOf(i) ?? (dir > 0 ? 75 : 100);
+    const to = Math.max(0, Math.min(100, from + dir * 25));
+    if (to === from && i.stock_unit === '%') return;
+    const next = { ...i, stock_qty: to, stock_unit: '%', stock_note: null, track_stock: true };
     try {
-      const added = await actions.updateItem(i, { stock_qty: qty });
-      const left = qty === 0 ? 'used up' : stockText(next);
-      snack(`${i.name}: ${left}${added ? ' · added to your list' : ''}`, {
-        action: { label: 'Undo', onClick: () => void actions.updateItem(next, { stock_qty: i.stock_qty }) },
-      });
-    } catch {
-      snack(`Couldn't update ${i.name}. Check your connection.`);
-    }
-  }
-
-  /** Adds one step to a counted item (the + on a tile). */
-  async function addOne(i: Item) {
-    const from = i.stock_qty ?? 0;
-    const qty = Math.round((from + stockStep(i.stock_unit)) * 1000) / 1000;
-    try {
-      await actions.updateItem(i, { stock_qty: qty });
-      snack(`${i.name}: ${stockText({ ...i, stock_qty: qty })}`, {
-        action: { label: 'Undo', onClick: () => void actions.updateItem({ ...i, stock_qty: qty }, { stock_qty: i.stock_qty }) },
+      const added = await actions.updateItem(i, { stock_qty: to, stock_unit: '%', stock_note: null, track_stock: true });
+      snack(`${i.name}: ${levelText(to)}${added ? ' · added to your list' : ''}`, {
+        action: { label: 'Undo', onClick: () => void actions.updateItem(next, { stock_qty: i.stock_qty, stock_unit: i.stock_unit, stock_note: i.stock_note }) },
       });
     } catch {
       snack(`Couldn't update ${i.name}. Check your connection.`);
@@ -231,9 +218,10 @@ export function Pantry() {
               {list.map((i) => {
                 const low = isLow(i);
                 const waiting = !!pendingEntry(entries, i.id);
-                const counted = i.stock_qty != null && !i.stock_note;
+                const level = i.stock_note ? null : levelOf(i);
+                const counted = level != null;
                 const amount = counted ? (
-                  <span className="ptile__amt">{formatQty(i.stock_qty!)}<small> {i.stock_unit ?? 'left'}</small></span>
+                  <span className="ptile__level"><LevelBar level={level} /><b>{level}%</b></span>
                 ) : (
                   <span className="ptile__note">{stockText(i)}</span>
                 );
@@ -265,10 +253,10 @@ export function Pantry() {
                     <span className="ptile__ctl">
                       {counted && (
                         <>
-                          <button type="button" className="round-btn" aria-label={`Use one ${i.name}`} disabled={(i.stock_qty ?? 0) <= 0} onClick={() => void useOne(i)}>
+                          <button type="button" className="round-btn" aria-label={`Less ${i.name}`} disabled={level <= 0} onClick={() => void stepLevel(i, -1)}>
                             <Icon name="minus" size={18} />
                           </button>
-                          <button type="button" className="round-btn" aria-label={`Add one ${i.name}`} onClick={() => void addOne(i)}>
+                          <button type="button" className="round-btn" aria-label={`More ${i.name}`} disabled={level >= 100} onClick={() => void stepLevel(i, 1)}>
                             <Icon name="plus" size={18} />
                           </button>
                         </>

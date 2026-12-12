@@ -8,12 +8,10 @@ import { useReadyHousehold } from '../../data/HouseholdContext';
 import { locationFor, smartDefaults } from '../../data/aisles';
 import { prepareFile } from '../../lib/image';
 import { readProduct } from '../../lib/scanApi';
-import { inPantry, stockStep } from '../../data/pantry';
-import { addQty, qtyText } from '../../lib/qty';
+import { inPantry, levelText } from '../../data/pantry';
 import type { Location } from '../../data/types';
 import { bestMatches } from '../../lib/match';
-import { QtyPicker } from '../../components/QtyPicker';
-import type { Qty } from '../../lib/qty';
+import { LevelPicker } from '../../components/LevelPicker';
 
 export function AddPantryItemSheet({ location, onClose }: { location: Location; onClose: () => void }) {
   const { items, categories, locations } = useReadyHousehold();
@@ -24,8 +22,7 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
   const sections = [...new Set(items.filter((i) => i.location_id === location.id && i.section).map((i) => i.section!))];
 
   const [name, setName] = useState('');
-  const [stock, setStock] = useState<Qty>({ qty: null, unit: null });
-  const [min, setMin] = useState<number | null>(null);
+  const [level, setLevel] = useState<number>(100);
   const [bestBefore, setBestBefore] = useState('');
   const [locationChoice, setLocationId] = useState<string | null>(null);
   const [categoryChoice, setCategoryId] = useState<string | null | undefined>(isHousehold ? householdCat?.id ?? null : undefined);
@@ -51,7 +48,6 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
       const p = await readProduct(image, items.filter((i) => !i.archived).map((i) => i.name));
       const known = p.matched_item ? items.find((i) => !i.archived && i.name.toLowerCase() === p.matched_item!.toLowerCase()) : undefined;
       setName(known?.name ?? p.name);
-      if (p.count && p.count > 0) setStock({ qty: p.count, unit: 'pcs' });
       if (p.best_before && /^\d{4}-\d{2}-\d{2}$/.test(p.best_before) && !isHousehold) setBestBefore(p.best_before);
       if (!isHousehold && locationChoice == null && !known) {
         const loc = p.storage === 'household' ? locations.find((l) => l.kind === 'household' && !l.archived) : locationFor(p.storage, locations);
@@ -67,19 +63,15 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
 
   const existing = useMemo(() => (name.trim().length < 3 ? null : bestMatches(name, items.filter((i) => !i.archived), (i) => i.name)[0] ?? null), [name, items]);
 
-  // Already in the pantry: add what's in hand to its count instead of making a second item.
-  const extra = stock.qty != null ? stock : existing ? { qty: stockStep(existing.stock_unit), unit: existing.stock_unit } : null;
-  const nextStock = existing && extra
-    ? existing.stock_qty == null ? extra : addQty({ qty: existing.stock_qty, unit: existing.stock_unit }, extra)
-    : null;
+  // Already in the pantry: set it back to the chosen level (usually full) instead of making a second item.
   async function addToExisting() {
-    if (!existing || !nextStock) return;
+    if (!existing) return;
     setBusy(true);
     try {
-      await actions.updateItem(existing, { track_stock: true, stock_qty: nextStock.qty, stock_unit: nextStock.unit });
+      await actions.updateItem(existing, { track_stock: true, stock_qty: level, stock_unit: '%', stock_note: null });
       onClose();
-      snack(`${existing.name}: ${qtyText(nextStock)} now`, {
-        action: { label: 'Undo', onClick: () => void actions.updateItem({ ...existing, stock_qty: nextStock.qty, stock_unit: nextStock.unit }, { stock_qty: existing.stock_qty, stock_unit: existing.stock_unit, track_stock: existing.track_stock }) },
+      snack(`${existing.name}: ${levelText(level)} now`, {
+        action: { label: 'Undo', onClick: () => void actions.updateItem({ ...existing, stock_qty: level, stock_unit: '%' }, { stock_qty: existing.stock_qty, stock_unit: existing.stock_unit, stock_note: existing.stock_note, track_stock: existing.track_stock }) },
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -90,7 +82,6 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    const s = stock;
     setBusy(true);
     try {
       const item = await actions.addPantryItem({
@@ -98,9 +89,9 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
         locationId,
         categoryId,
         section: isHousehold ? (newSection.trim() || section) : null,
-        stockQty: s.qty,
-        stockUnit: s.qty == null ? null : s.unit,
-        minQty: min,
+        stockQty: level,
+        stockUnit: '%',
+        minQty: null,
         bestBefore: bestBefore || null,
       });
       onClose();
@@ -127,16 +118,15 @@ export function AddPantryItemSheet({ location, onClose }: { location: Location; 
           <div className="dup" role="status">
             <span className="dup__head">
               <Icon name="pantry" size={20} />
-              <span><strong style={{ fontWeight: 500 }}>You already have {existing.name}{inPantry(existing) ? ` in ${locations.find((l) => l.id === existing.location_id)?.name}` : ''}.</strong> Add to its count instead?</span>
+              <span><strong style={{ fontWeight: 500 }}>You already have {existing.name}{inPantry(existing) ? ` in ${locations.find((l) => l.id === existing.location_id)?.name}` : ''}.</strong> Set it to {levelText(level)} instead?</span>
             </span>
             <span className="dup__actions">
-              {nextStock && <button type="button" className="btn warn" disabled={busy} onClick={() => void addToExisting()}>Add {['pcs', 'pc', null].includes(extra!.unit) ? extra!.qty : qtyText(extra!)} to it</button>}
+              <button type="button" className="btn warn" disabled={busy} onClick={() => void addToExisting()}>Set to {levelText(level)}</button>
               <Link className="btn warn-outline" to={`/pantry/item/${existing.id}`} onClick={onClose}>Open {existing.name}</Link>
             </span>
           </div>
         )}
-        <QtyPicker label="In stock" name={name} value={stock} onChange={setStock} />
-        <QtyPicker label="Alert when below" name={name} value={{ qty: min, unit: stock.unit }} onChange={(q) => setMin(q.qty)} lockUnit emptyText="Not set" clearLabel="Off" />
+        <LevelPicker value={level} onChange={setLevel} />
         {!isHousehold && (
           <label className="ofield"><span>Best before (optional)</span><input type="date" value={bestBefore} onChange={(e) => setBestBefore(e.target.value)} /></label>
         )}

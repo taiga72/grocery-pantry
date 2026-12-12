@@ -2,7 +2,7 @@
 import { smartDefaults } from './aisles';
 import { barcodeFromLine } from '../lib/barcode';
 import { bestMatches, normalize } from '../lib/match';
-import { addQty, amountIn, type Qty } from '../lib/qty';
+import { amountIn, type Qty } from '../lib/qty';
 import type { ParsedReceipt, ParsedReceiptLine } from '../lib/scanApi';
 import type { Category, Item, ListEntry, Location, Trip } from './types';
 
@@ -284,12 +284,9 @@ export function boughtQty(line: Pick<ReviewLine, 'qty' | 'weight_kg'>, item: Ite
   return { qty: n, unit: item.stock_unit ?? (COUNT_UNITS.has(unit) ? item.unit : null) };
 }
 
-/** Adds bought stock onto an item, keeping the pantry's own unit when it can. */
-export function stockAfter(item: Item, bought: Qty): { stock_qty: number; stock_unit: string | null } {
-  const base: Qty = { qty: item.stock_qty ?? 0, unit: item.stock_unit ?? null };
-  if (!base.qty) return { stock_qty: bought.qty ?? 1, stock_unit: bought.unit };
-  const sum = addQty(base, bought);
-  return sum ? { stock_qty: sum.qty!, stock_unit: sum.unit } : { stock_qty: base.qty, stock_unit: base.unit };
+/** Buying something fills it back up: the pantry shows levels, so a purchase sets it to 100%. */
+export function stockAfter(_item: Item, _bought: Qty): { stock_qty: number; stock_unit: string | null } {
+  return { stock_qty: 100, stock_unit: '%' };
 }
 
 export interface DraftSummary {

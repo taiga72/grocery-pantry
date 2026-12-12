@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysUntil, dueLabel, expiringSoon, isLow, stockStep } from './pantry';
+import { cookChanges, daysUntil, dueLabel, expiringSoon, isLow, levelOf, levelText, snapLevel, stockStep } from './pantry';
 import type { Item } from './types';
 
 const item = (p: Partial<Item>): Item => ({
@@ -76,5 +76,27 @@ describe('cookChanges', () => {
     expect(used.map((c) => [c.item.id, c.qty, c.used])).toEqual([['chicken', 0.75, 0.25], ['cabbage', 0, 1]]);
     const back = cookChanges(['chicken'], [mk('chicken', 0.75, 'kg')], 1);
     expect(back.map((c) => c.qty)).toEqual([1]);
+  });
+});
+
+describe('levels', () => {
+  it('reads levels and older counts', () => {
+    expect(levelOf(item({ stock_qty: 75, stock_unit: '%' }))).toBe(75);
+    expect(levelOf(item({ stock_qty: 60, stock_unit: '%' }))).toBe(50);
+    expect(levelOf(item({ stock_qty: 6, stock_unit: 'pcs' }))).toBe(100);
+    expect(levelOf(item({ stock_qty: 2, stock_unit: 'pcs', min_qty: 5 }))).toBe(25);
+    expect(levelOf(item({ stock_qty: 0, stock_unit: 'pcs' }))).toBe(0);
+    expect(levelOf(item({ stock_qty: null }))).toBeNull();
+    expect(snapLevel(130)).toBe(100);
+    expect(levelText(0)).toBe('0% · low');
+    expect(levelText(50)).toBe('50%');
+  });
+  it('counts only 0% as low', () => {
+    expect(isLow(item({ stock_qty: 25, stock_unit: '%', min_qty: 50 }))).toBe(false);
+    expect(isLow(item({ stock_qty: 0, stock_unit: '%' }))).toBe(true);
+  });
+  it('leaves levels alone when a meal is cooked', () => {
+    const lv = item({ id: 'a', stock_qty: 75, stock_unit: '%' });
+    expect(cookChanges(['a'], [lv], -1)).toEqual([]);
   });
 });

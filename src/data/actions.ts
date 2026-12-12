@@ -3,7 +3,7 @@ import { qtyLabel } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import { addQty, type Qty } from '../lib/qty';
 import { useReadyHousehold } from './HouseholdContext';
-import { isLow, listFor, pendingEntry, type NotificationSettings } from './pantry';
+import { FULL, isLow, listFor, pendingEntry, type NotificationSettings } from './pantry';
 import { locationFor, smartDefaults } from './aisles';
 import { BASE_COLORS, CATEGORY_COLORS, type Category, type CategoryColor, type Household, type Item, type ListEntry, type ListKind, type Location } from './types';
 
@@ -275,18 +275,11 @@ export function useActions() {
       for (const e of checked) {
         const it = e.item_id ? itemById.get(e.item_id) : undefined;
         if (!it) continue;
-        const prev = itemPatches.get(it.id);
-        const counted = prev ?? (it.stock_qty != null && it.stock_qty > 0 ? it : null);
-        const base = counted
-          ? { qty: counted.stock_qty ?? 0, unit: counted.stock_unit ?? null }
-          : { qty: 0, unit: e.unit };
-        const bought = e.qty != null ? { qty: e.qty, unit: e.unit } : { qty: 1, unit: base.unit };
-        const sum = base.qty === 0 ? { qty: bought.qty, unit: bought.unit ?? base.unit } : addQty(base, bought);
         itemPatches.set(it.id, {
           ...(it.location_id ? {} : { location_id: placeFor(it) }),
           track_stock: true,
-          stock_qty: sum ? sum.qty : base.qty,
-          stock_unit: sum ? sum.unit : base.unit,
+          // Bought means full again: the pantry shows levels (100/75/50/25/0).
+          ...FULL,
           last_bought_at: now,
           ...(e.est_price != null && !opts.receiptId ? { last_price: e.est_price } : {}),
         });

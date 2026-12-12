@@ -20,7 +20,7 @@ export function pantryForIdeas(items: Item[], categories: Category[], locations:
       .sort((a, b) => (a.best_before ?? '9999').localeCompare(b.best_before ?? '9999') || a.name.localeCompare(b.name));
   return pick.map((i) => ({
     name: i.name,
-    qty: i.stock_qty != null ? qtyText({ qty: i.stock_qty, unit: i.stock_unit }) : null,
+    qty: i.stock_qty != null ? (i.stock_unit === '%' ? `${Math.round(i.stock_qty)}% left` : qtyText({ qty: i.stock_qty, unit: i.stock_unit })) : null,
     expires: i.best_before,
   }));
 }

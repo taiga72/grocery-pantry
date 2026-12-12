@@ -874,3 +874,30 @@ body.cooking .bottom-nav { visibility: hidden; }
 .cart-card__pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .cart-card__pills .cart-card__scan { margin-top: 0; }
 .clear-list-btn { border: none; cursor: pointer; font-family: inherit; }
+
+/* Pantry levels: 100 / 75 / 50 / 25 / 0 (low) */
+.ptile__level { display: inline-flex; align-items: center; gap: 10px; margin-top: 2px; }
+.ptile__level b { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.level-bar { display: inline-flex; gap: 3px; }
+.level-bar i { width: 12px; height: 16px; border-radius: 4px; background: rgba(127, 127, 127, 0.2); }
+.level-bar i.on { background: var(--lime); box-shadow: inset 0 0 0 1px rgba(20, 20, 22, 0.08); }
+.level-bar--quarter i.on { background: var(--butter); }
+.level-bar--low i { background: rgba(232, 100, 60, 0.22); }
+.ptile--low .ptile__level b { color: var(--accent); }
+.level-pick { display: flex; flex-direction: column; gap: 8px; }
+.level-pick__row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.level-pick__btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 8px; border: none; border-radius: 18px;
+  background: var(--paper); color: var(--ink); font: 600 14px var(--md-font); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.18);
+}
+.sheet .level-pick__btn { background: var(--canvas); box-shadow: none; }
+.level-pick__btn small { font-size: 11px; color: var(--accent); margin-top: -3px; }
+.level-pick__jar {
+  position: relative; width: 22px; height: 30px; border-radius: 6px 6px 7px 7px; overflow: hidden;
+  box-shadow: inset 0 0 0 2px currentColor; opacity: .85;
+}
+.level-pick__jar i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--lime); }
+.level-pick__btn[aria-checked='true'] { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+.level-pick__btn[aria-checked='true'] small { color: var(--accent); }
+.level-pick__btn[aria-checked='true'] .level-pick__jar i { background: var(--lime); }
+.level-pick__btn--low[aria-checked='true'] .level-pick__jar { color: var(--accent); }

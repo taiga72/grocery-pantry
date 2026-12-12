@@ -89,8 +89,9 @@ describe('stock', () => {
     expect(boughtQty({ qty: null, weight_kg: 1.172 }, bananas)).toEqual({ qty: 1.172, unit: 'kg' });
     expect(boughtQty({ qty: 2, weight_kg: null }, parmesan)).toEqual({ qty: 2, unit: null });
     expect(boughtQty({ qty: 1, weight_kg: null }, rice)).toEqual({ qty: 5, unit: 'kg' });
-    expect(stockAfter(item({ stock_qty: 1, stock_unit: 'kg' }), { qty: 500, unit: 'g' })).toEqual({ stock_qty: 1.5, stock_unit: 'kg' });
-    expect(stockAfter(item({ stock_qty: 0 }), { qty: 2, unit: null })).toEqual({ stock_qty: 2, stock_unit: null });
+    // Buying fills an item back up: the pantry shows levels.
+    expect(stockAfter(item({ stock_qty: 25, stock_unit: '%' }), { qty: 500, unit: 'g' })).toEqual({ stock_qty: 100, stock_unit: '%' });
+    expect(stockAfter(item({ stock_qty: 0 }), { qty: 2, unit: null })).toEqual({ stock_qty: 100, stock_unit: '%' });
   });
   it('finds items by exact or near name', () => {
     expect(findItem(items, 'EGGS')?.id).toBe('Eggs');

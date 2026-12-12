@@ -5,8 +5,8 @@ import { useSnackbar } from '../components/Snackbar';
 import { Switch } from '../components/Switch';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
-import { QtyPicker } from '../components/QtyPicker';
-import { isLow, listFor, notificationSettings, pendingEntry } from '../data/pantry';
+import { LevelPicker } from '../components/LevelPicker';
+import { isLow, levelOf, listFor, notificationSettings, pendingEntry } from '../data/pantry';
 import type { Item, ListKind } from '../data/types';
 import { peso } from '../lib/format';
 
@@ -51,7 +51,7 @@ function ItemForm({ item }: { item: Item }) {
   const sectionChoices = [...new Set([...HOUSEHOLD_SECTIONS, ...allItems.filter((i) => i.section).map((i) => i.section!), ...(item.section ? [item.section] : [])])];
   const [bestBefore, setBestBefore] = useState(item.best_before ?? '');
   const [remindDays, setRemindDays] = useState<number>(item.remind_days_before ?? defaultRemind);
-  const [minQty, setMinQty] = useState<number | null>(item.min_qty);
+  const [minQty] = useState<number | null>(item.min_qty);
   const [autoAdd, setAutoAdd] = useState(item.auto_add_when_low);
   const [autoList] = useState<ListKind>(listFor(item));
   const [busy, setBusy] = useState(false);
@@ -61,20 +61,6 @@ function ItemForm({ item }: { item: Item }) {
     setStockQty(item.stock_qty);
     setStockUnit(item.stock_unit ?? (item.stock_qty == null ? item.unit : null));
   }, [item.stock_qty, item.stock_unit, item.unit]);
-
-  function changeStock(q: { qty: number | null; unit: string | null }) {
-    // "Alert when below" follows the stock's unit (500 g → ½ kg).
-    if (q.unit !== stockUnit && minQty != null) {
-      const from = stockUnit?.toLowerCase();
-      const to = q.unit?.toLowerCase();
-      if (from === 'kg' && to === 'g') setMinQty(Math.round(minQty * 1000));
-      else if (from === 'g' && to === 'kg') setMinQty(minQty / 1000);
-      else if (from === 'l' && to === 'ml') setMinQty(Math.round(minQty * 1000));
-      else if (from === 'ml' && to === 'l') setMinQty(minQty / 1000);
-    }
-    setStockQty(q.qty);
-    setStockUnit(q.unit);
-  }
 
   function buildPatch(overrides: Partial<Item> = {}): Partial<Item> {
     const min = minQty;
@@ -113,7 +99,7 @@ function ItemForm({ item }: { item: Item }) {
   }
 
   async function usedItUp() {
-    await save({ stock_qty: 0, best_before: null }, `${item.name} marked as used up`);
+    await save({ stock_qty: 0, stock_unit: '%', best_before: null }, `${item.name}: 0% · low`);
   }
 
   async function removeFromPantry() {
@@ -165,8 +151,8 @@ function ItemForm({ item }: { item: Item }) {
           ))}
         </div>
 
-        <QtyPicker label="In stock" name={item.name} value={{ qty: stockQty, unit: stockUnit }} onChange={changeStock} zeroLabel="Out"
-          />
+        <LevelPicker value={levelOf({ ...item, stock_qty: stockQty, stock_unit: stockUnit, min_qty: minQty })}
+          onChange={(l) => { setStockQty(l); setStockUnit('%'); }} />
 
         {isHouseholdSpot ? (
           <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -209,11 +195,9 @@ function ItemForm({ item }: { item: Item }) {
         </label>
 
         <h2 className="section-title" style={{ margin: 0 }}>Low stock</h2>
-        <QtyPicker label="Alert when below" name={item.name} value={{ qty: minQty, unit: stockUnit }} onChange={(q) => setMinQty(q.qty)}
-          lockUnit emptyText="Not set" clearLabel="Off" />
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Switch label="Add to list automatically"
-            supporting="Goes on your shopping list when it runs low"
+            supporting="Goes on your shopping list when you set it to 0% (low)"
             checked={autoAdd} onChange={setAutoAdd} />
         </section>
 
@@ -238,7 +222,7 @@ function ItemForm({ item }: { item: Item }) {
       </div>
 
       <div className="bottom-actions">
-        <button type="button" className="btn outlined" style={{ minHeight: 48 }} onClick={() => void usedItUp()} disabled={busy}>Used it up</button>
+        <button type="button" className="btn outlined" style={{ minHeight: 48 }} onClick={() => void usedItUp()} disabled={busy}>Set to 0%</button>
         <button type="button" className="btn filled" style={{ flex: 1, minHeight: 48 }} onClick={() => void save()} disabled={busy}>Save</button>
       </div>
     </div>

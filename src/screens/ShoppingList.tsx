@@ -7,7 +7,8 @@ import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { groupByCategory, listProgress } from '../data/selectors';
 import type { Category, Item, ListEntry } from '../data/types';
-import { formatQty, peso, qtyLabel } from '../lib/format';
+import { peso, qtyLabel } from '../lib/format';
+import { stockText } from './pantry/stockText';
 import { bestMatches } from '../lib/match';
 import { AddItemSheet } from './list/AddItemSheet';
 import { EditEntrySheet } from './list/EditEntrySheet';
@@ -212,7 +213,7 @@ function SearchResults({ query, entries, items, categories, locationName, onTogg
                 <LetterAvatar name={i.name} color={color(i.category_id)} />
                 <span className="row__text">
                   <span className="row__title">{i.name}</span>
-                  <span className="row__sub">{[locationName(i.location_id), i.stock_note ?? (i.stock_qty != null ? `${formatQty(i.stock_qty)} left` : null)].filter(Boolean).join(' · ')}</span>
+                  <span className="row__sub">{[locationName(i.location_id), i.stock_note ?? (i.stock_qty != null ? stockText(i) : null)].filter(Boolean).join(' · ')}</span>
                 </span>
               </button>
             ))}
