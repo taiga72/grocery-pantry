@@ -11,6 +11,7 @@ import { formatQty, peso } from '../lib/format';
 import { stockText } from './pantry/stockText';
 import { AddPantryItemSheet } from './pantry/AddPantryItemSheet';
 import { EditLocationsSheet } from './pantry/EditLocationsSheet';
+import { LocationArt, artKind } from './pantry/LocationArt';
 import { AssignCategorySheet } from './pantry/AssignCategorySheet';
 import { BatchSheet } from './pantry/BatchSheet';
 import { AislesCard } from './settings/AislesCard';
@@ -155,12 +156,24 @@ export function Pantry() {
           <Link to="/reminders" className="icon-btn" aria-label="Reminders"><Icon name="bell" /></Link>
         </header>
       )}
-      <div ref={tabsRef} className="tabs" role="tablist" aria-label="Locations">
-        {visible.map((l) => (
-          <button key={l.id} role="tab" aria-selected={l.id === active?.id} onClick={() => { setParams({ tab: l.name }, { replace: true }); if (selecting) setPicked(new Set()); }}>
-            {l.name}<span className="count">{items.filter((i) => inPantry(i) && i.location_id === l.id).length}</span>
-          </button>
-        ))}
+      <div ref={tabsRef} className="loc-strip" role="tablist" aria-label="Locations">
+        {visible.map((l) => {
+          const inHere = items.filter((i) => inPantry(i) && i.location_id === l.id);
+          const colors = [...inHere]
+            .sort((x, y) => catRank(x) - catRank(y))
+            .map((i) => categories.find((c) => c.id === i.category_id)?.color ?? 'neutral');
+          const soon = expiringSoon(inHere, notificationSettings(household).expiryDaysBefore).length;
+          return (
+            <button key={l.id} role="tab" aria-selected={l.id === active?.id}
+              aria-label={`${l.name}, ${inHere.length} item${inHere.length === 1 ? '' : 's'}${soon ? `, ${soon} to use soon` : ''}`}
+              className="loc-card" onClick={() => { setParams({ tab: l.name }, { replace: true }); if (selecting) setPicked(new Set()); }}>
+              <LocationArt kind={artKind(l.name, l.kind)} colors={colors} />
+              <span className="loc-card__name">{l.name}</span>
+              <span className="loc-card__count">{inHere.length}</span>
+              {soon > 0 && <span className="loc-card__soon" aria-hidden="true" />}
+            </button>
+          );
+        })}
       </div>
       <div className="scroll with-fab" role="tabpanel" aria-label={active?.name} style={{ paddingTop: 16, gap: 16 }}>
         {isHousehold && <HouseholdSpendingCard budget={household.monthly_budget} planned={Number(household.settings?.household_monthly_estimate ?? 0)} />}
