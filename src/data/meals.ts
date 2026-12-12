@@ -60,12 +60,19 @@ export function ingredientState(ing: MealIngredient, items: Item[], entries: Lis
   if (item) {
     // In stock wins over "on list": the list entry is for restocking.
     if (item.stock_qty != null && item.stock_qty > 0) return { state: 'pantry', item };
+    // Not counted: bought in the last two weeks counts as having it.
+    if (item.stock_qty == null && boughtWithin(item, 14)) return { state: 'pantry', item };
     if (pendingEntry(entries, item.id)) return { state: 'list', item };
     return { state: 'missing', item };
   }
   const name = ing.name.trim().toLowerCase();
   if (entries.some((e) => !e.checked_at && e.name.toLowerCase() === name)) return { state: 'list' };
   return { state: 'missing' };
+}
+
+/** True when a receipt or finished trip bought the item in the last `days` days. */
+export function boughtWithin(item: Item, days: number, now = Date.now()): boolean {
+  return !!item.last_bought_at && now - Date.parse(item.last_bought_at) <= days * 86_400_000;
 }
 
 /** "You have everything", "You have everything except calamansi", "Missing chicken, rice +1". */

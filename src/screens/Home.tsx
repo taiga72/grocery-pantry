@@ -4,13 +4,13 @@ import { Icon } from '../components/Icon';
 import { linesIn, periodRange, previousMonth, snackSpend, useSpendingData } from '../data/budget';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { addDays, dayKey, dayLabel, ingredientState, mealOn, readinessLine } from '../data/meals';
-import { expiringSoon, notificationSettings, runningLow, type Expiring } from '../data/pantry';
+import { buildBought, isScanned, usePurchaseData } from '../data/purchases';
 import { plannedMonthly } from '../data/selectors';
-import { greeting, initial, longDate, peso } from '../lib/format';
+import { greeting, initial, longDate, peso, shortDate } from '../lib/format';
 import { isIOS, isStandalone } from '../lib/push';
 
 export function Home() {
-  const { me, household, entries, items, meals } = useReadyHousehold();
+  const { me, household, entries, items, meals, categories } = useReadyHousehold();
   const today = dayKey(new Date());
   const tonight = mealOn(meals, today);
   const upcoming = [1, 2, 3].map((n) => addDays(today, n)).map((day) => ({ day, meal: mealOn(meals, day) }));
@@ -23,9 +23,14 @@ export function Home() {
   const limit = budget.budget;
   const monthName = new Date().toLocaleDateString('en-US', { month: 'long' });
 
-  const n = notificationSettings(household);
-  const expiring = expiringSoon(items, n.expiryDaysBefore);
-  const low = runningLow(items);
+  // Receipt-based tiles: nothing here needs counting.
+  const purchases = usePurchaseData();
+  const scanned = purchases.data?.receipts.filter((r) => isScanned(r) && r.purchased_on) ?? [];
+  const lastTrip = scanned[0] ?? null;
+  const monthFrom = periodRange('month').from;
+  const wentUp = purchases.data
+    ? buildBought(purchases.data.receipts, purchases.data.lines, items, categories, monthFrom).filter((b) => b.change != null && b.change > 0 && b.last.on >= monthFrom)
+    : [];
   const toBuy = entries.filter((e) => !e.checked_at).length;
 
   const tonightIngs = tonight?.ingredients.map((ing) => ({ name: ing.name, state: ingredientState(ing, items, entries).state })) ?? [];
@@ -69,15 +74,15 @@ export function Home() {
             </span>
           </Link>
           <div className="bento__stack">
-            <Link to="/reminders" className="card warning bento__tile">
-              <span className="bento__label">Expiring soon</span>
-              <span className="big-num">{expiring.length}</span>
-              <span className="bento__foot">{expiringLine(expiring)}</span>
+            <Link to={lastTrip?.trip_id ? `/trips/${lastTrip.trip_id}` : '/trips'} className="card warning bento__tile">
+              <span className="bento__label">Last receipt</span>
+              <span className="big-num bento__money">{lastTrip ? peso(Math.round(Number(lastTrip.total ?? 0))) : '–'}</span>
+              <span className="bento__foot">{lastTrip ? [lastTrip.store, shortDate(lastTrip.purchased_on!)].filter(Boolean).join(' · ') : 'Scan a receipt'}</span>
             </Link>
-            <Link to="/reminders" className="card error bento__tile">
-              <span className="bento__label">Running low</span>
-              <span className="big-num">{low.length}</span>
-              <span className="bento__foot">{low.length ? names(low.map((i) => i.name)) : 'All stocked'}</span>
+            <Link to="/pantry?show=up" className="card error bento__tile">
+              <span className="bento__label">Prices up</span>
+              <span className="big-num">{wentUp.length}</span>
+              <span className="bento__foot">{wentUp.length ? names(wentUp.map((b) => b.name)) : purchases.data ? 'Nothing went up' : '…'}</span>
             </Link>
           </div>
         </div>
@@ -115,14 +120,6 @@ export function Home() {
       </div>
     </div>
   );
-}
-
-function expiringLine(xs: Expiring[]) {
-  if (!xs.length) return 'Nothing due';
-  const first = xs[0];
-  if (first.days < 0) return `${first.item.name} is past its date`;
-  if (first.days === 0) return `${first.item.name} is due today`;
-  return names(xs.map((x) => x.item.name));
 }
 
 function names(xs: string[]) {

@@ -99,7 +99,7 @@ export function ShoppingList() {
           <SearchResults query={q} entries={entries} items={items} categories={categories}
             locationName={(id) => locations.find((l) => l.id === id)?.name}
             onToggle={(e) => void toggle(e)} onEdit={setEditing}
-            onOpenItem={(i) => navigate(`/pantry?tab=${encodeURIComponent(locations.find((l) => l.id === i.location_id)?.name ?? '')}`)}
+            onOpenItem={(i) => navigate(`/pantry/buy/i-${i.id}`)}
             onAdd={() => openAdd(q)} />
         ) : (
           <>

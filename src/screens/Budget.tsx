@@ -103,7 +103,7 @@ export function Budget() {
             <p className="placeholder">{data ? 'No price changes yet. Scan receipts to track them.' : 'Loading…'}</p>
           ) : (
             moves.map((m) => (
-              <Link key={`${m.itemId}${m.per}`} to={`/pantry/item/${m.itemId}`} className="price-row">
+              <Link key={`${m.itemId}${m.per}`} to={`/pantry/buy/i-${m.itemId}`} className="price-row">
                 <span className={`price-row__icon ${m.now > m.before ? 'up' : 'down'}`} aria-hidden="true">{m.now > m.before ? '↗' : '↘'}</span>
                 <span className="price-row__text">
                   <span>{m.name}</span>

@@ -3,22 +3,26 @@ import type { MealIdea, PantryForIdeas } from '../lib/scanApi';
 import { qtyText } from '../lib/qty';
 import { inPantry } from './pantry';
 import type { Category, Item, Location, Meal, MealIngredient } from './types';
-import { linkIngredients } from './meals';
+import { boughtWithin, linkIngredients } from './meals';
 
-/** Food in the pantry that's in stock (or not counted), soonest expiry first. */
-export function pantryForIdeas(items: Item[], categories: Category[], locations: Location[]): PantryForIdeas[] {
+/** Food bought in the last three weeks, newest first (or, before any receipts, what's in the pantry), for meal ideas. */
+export function pantryForIdeas(items: Item[], categories: Category[], locations: Location[], now = Date.now()): PantryForIdeas[] {
   const householdCat = new Set(categories.filter((c) => c.kind === 'household').map((c) => c.id));
   const householdLoc = new Set(locations.filter((l) => l.kind === 'household').map((l) => l.id));
-  return items
-    .filter((i) => inPantry(i))
-    .filter((i) => !(i.category_id && householdCat.has(i.category_id)) && !(i.location_id && householdLoc.has(i.location_id)))
-    .filter((i) => i.stock_qty == null || i.stock_qty > 0)
-    .sort((a, b) => (a.best_before ?? '9999').localeCompare(b.best_before ?? '9999') || a.name.localeCompare(b.name))
-    .map((i) => ({
-      name: i.name,
-      qty: i.stock_qty != null ? qtyText({ qty: i.stock_qty, unit: i.stock_unit }) : null,
-      expires: i.best_before,
-    }));
+  const food = items
+    .filter((i) => !i.archived)
+    .filter((i) => !(i.category_id && householdCat.has(i.category_id)) && !(i.location_id && householdLoc.has(i.location_id)));
+  const recent = food.filter((i) => boughtWithin(i, 21, now) && (i.stock_qty == null || i.stock_qty > 0));
+  const pick = recent.length
+    ? recent.sort((a, b) => (b.last_bought_at ?? '').localeCompare(a.last_bought_at ?? '') || a.name.localeCompare(b.name))
+    : food
+      .filter((i) => inPantry(i) && (i.stock_qty == null || i.stock_qty > 0))
+      .sort((a, b) => (a.best_before ?? '9999').localeCompare(b.best_before ?? '9999') || a.name.localeCompare(b.name));
+  return pick.map((i) => ({
+    name: i.name,
+    qty: i.stock_qty != null ? qtyText({ qty: i.stock_qty, unit: i.stock_unit }) : null,
+    expires: i.best_before,
+  }));
 }
 
 /** Titles of recent meals, so the ideas don't repeat them. */

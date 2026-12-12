@@ -90,7 +90,7 @@ export function Settings() {
         <section className="set-group" aria-labelledby="set-app">
           <h2 id="set-app">App</h2>
           <div className="set-list">
-            <Row icon="bell" label="Reminders" sub="Expiring, running low, shopping day" to="/reminders" />
+            <Row icon="bell" label="Reminders" sub="Tonight's meal, shopping day" to="/reminders" />
             <Row icon="tag" label="Categories" sub={hasAisles(categories) ? `${shownCats} store aisles and your own` : 'Switch to store aisles'} value={hasAisles(categories) ? undefined : <span className="set-row__dot" aria-label="Needs attention" />} to="/settings/categories" />
             <div className="set-row set-row--stack">
               <span className="set-row__icon"><Icon name="moon" size={20} /></span>

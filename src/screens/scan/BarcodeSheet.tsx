@@ -147,7 +147,7 @@ export function BarcodeSheet({ code: scanned, onClose }: { code: string | null; 
         <PaidLine paid={paid} />
         {error && <p className="error-text" role="alert">{error}</p>}
         <div className="sheet__actions" style={{ flexWrap: 'wrap' }}>
-          <button type="button" className="btn text" onClick={() => navigate(`/pantry/item/${item.id}`)}>Open item</button>
+          <button type="button" className="btn text" onClick={() => navigate(`/pantry/buy/i-${item.id}`)}>Open item</button>
           <button type="button" className="btn tonal" disabled={busy || !!pending} onClick={() => void run(() => toList(item))}>Add to list</button>
           <button type="button" className="btn filled" disabled={busy} onClick={() => void run(() => toPantry(item))}>+1 in pantry</button>
         </div>
