@@ -61,7 +61,7 @@ export function Home() {
             <span className="bento__label">Tonight</span>
             <span className="bento__title">{tonight ? tonight.title : 'Nothing planned yet'}</span>
             <span className="bento__foot">
-              {tonight ? (tonight.status === 'done' ? 'Cooked' : shortReadiness(tonight, items, entries) ?? 'Tap to see the steps') : 'Tap to plan tonight\'s meal'}
+              {tonight ? (shortReadiness(tonight, items, entries) ?? 'Tap to see the steps') : 'Tap to plan tonight\'s meal'}
             </span>
           </Link>
           <div className="bento__stack">

@@ -85,7 +85,7 @@ export function Dishes() {
         </div>
       </div>
       {open && <DishSheet dish={open} onClose={() => setOpen(null)} onCook={() => { setCooking(open.best.id); setOpen(null); }} onPlan={() => { setPlanning(open); setOpen(null); }} />}
-      {cooking && createPortal(<CookMode mealId={cooking} onClose={() => setCooking(null)} onCooked={() => setCooking(null)} />, document.querySelector('.app') ?? document.body)}
+      {cooking && createPortal(<CookMode mealId={cooking} onClose={() => setCooking(null)} />, document.querySelector('.app') ?? document.body)}
       {planning && <PlanDaySheet dish={planning} meals={meals} today={today} onPick={(d) => void planOn(planning, d)} onClose={() => setPlanning(null)} />}
     </div>
   );

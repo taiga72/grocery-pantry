@@ -4,7 +4,7 @@ import { useEffect, useRef, type RefObject } from 'react';
  * Drag a slide-up panel down to close it. Works from the handle or title at any time, and from
  * anywhere else in the panel once its content is scrolled to the top. Lets go back if not far enough.
  */
-export function useSwipeToClose(panel: RefObject<HTMLElement | null>, scrim: RefObject<HTMLElement | null>, onClose: () => void) {
+export function useSwipeToClose(panel: RefObject<HTMLElement | null>, scrim: RefObject<HTMLElement | null>, onClose: () => void, grabOnly?: string) {
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -35,6 +35,8 @@ export function useSwipeToClose(panel: RefObject<HTMLElement | null>, scrim: Ref
       const t = e.target as HTMLElement;
       // A sheet open inside a panel handles its own drags.
       if (t.closest('.sheet-layer, .panel-layer') !== el.closest('.sheet-layer, .panel-layer')) return;
+      // Some panels (cook mode) only drag from their top bar, so swiping through steps never closes them.
+      if (grabOnly && !t.closest(grabOnly)) return;
       const grab = !!t.closest('.sheet__handle, .sheet__title, .sheet-grab');
       if (!grab && (t.closest('input, textarea, select, [data-no-swipe]') || scrolledAbove(t))) return;
       g = { y0: e.touches[0].clientY, x0: e.touches[0].clientX, t0: performance.now(), on: false, dy: 0 };
@@ -77,5 +79,5 @@ export function useSwipeToClose(panel: RefObject<HTMLElement | null>, scrim: Ref
       el.removeEventListener('touchend', end);
       el.removeEventListener('touchcancel', end);
     };
-  }, [panel, scrim]);
+  }, [panel, scrim, grabOnly]);
 }

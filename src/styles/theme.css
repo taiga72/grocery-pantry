@@ -738,7 +738,7 @@ body { background: var(--canvas); }
   position: absolute; top: 8px; right: 6px; width: 40px; height: 40px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.12); display: flex; align-items: center; justify-content: center;
 }
-.meal-mini__actions { display: grid; grid-template-columns: 2.3fr 1fr 1fr 1fr; gap: 6px; }
+.meal-mini__actions { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; }
 .meal-mini__cook {
   display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; border: none; border-radius: 22px;
   background: var(--accent); color: #fff; font: 700 15px var(--md-font); cursor: pointer; padding: 0 8px; white-space: nowrap;
@@ -1055,3 +1055,11 @@ body.cooking .bottom-nav { visibility: hidden; }
 .panel .screen { padding-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
 .tabs .tab--low.tab--none:not([aria-selected='true']) { background: var(--paper); border-color: var(--md-outline-variant); }
+
+/* ---------- Cook mode as a slide-up card ---------- */
+.cook-layer .cook {
+  inset: auto 0 0 0; top: calc(var(--safe-top) + 26px); border-radius: 28px 28px 0 0;
+  padding-top: 18px; animation: panel-in .34s cubic-bezier(.2, .8, .2, 1); box-shadow: 0 -10px 40px rgba(0, 0, 0, .3);
+}
+.cook__handle { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 36px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .28); }
+@media (prefers-reduced-motion: reduce) { .cook-layer .cook { animation: none; } }

@@ -7,7 +7,6 @@ import { useReadyHousehold } from '../data/HouseholdContext';
 import { addDays, dayKey, dayLabel, mealOn, readinessLine, shortReadiness, useMealActions, weekDays, weekStart } from '../data/meals';
 import type { Item, ListEntry, Meal } from '../data/types';
 import { parseSteps } from '../lib/cooking';
-import { formatQty } from '../lib/format';
 import { CookMode } from './meals/CookMode';
 import { MealDetailsSheet } from './meals/MealDetailsSheet';
 import { MealIdeas } from './meals/MealIdeas';
@@ -210,7 +209,7 @@ export function Meals() {
     const target = drag && drag.over === day && drag.from !== day;
     return (
       <div key={day} ref={(el) => { if (el) rowEls.current.set(day, el); else rowEls.current.delete(day); }}
-        className={`meal-row${m?.status === 'done' || day < today ? ' meal-row--past' : ''}${day === selected ? ' meal-row--on' : ''}${lifted ? ' meal-row--lifted' : ''}${target ? ' meal-row--target' : ''}`}
+        className={`meal-row${day < today ? ' meal-row--past' : ''}${day === selected ? ' meal-row--on' : ''}${lifted ? ' meal-row--lifted' : ''}${target ? ' meal-row--target' : ''}`}
         style={lifted ? { transform: `translateY(${drag.dy}px)` } : undefined}>
         <button type="button" className="meal-row__main" aria-current={day === selected ? 'date' : undefined}
           onClick={() => { if (press.current?.fired) { press.current = null; return; } select(day); }}
@@ -221,7 +220,7 @@ export function Meals() {
             <span>{m ? m.title : 'Nothing planned'}</span>
             {target ? (
               <small className="meal-row__drop">{m ? `Swap with ${drag.meal.title}` : `Move ${drag.meal.title} here`}</small>
-            ) : m && <small>{m.status === 'done' ? 'Cooked' : m.status === 'skipped' ? 'Skipped' : readinessLine(m, items, entries)}</small>}
+            ) : m && <small>{m.status === 'skipped' ? 'Skipped' : readinessLine(m, items, entries)}</small>}
           </span>
         </button>
         {m && day >= today && (
@@ -238,11 +237,6 @@ export function Meals() {
 
   const heading = selected === today ? 'Tonight' : selected === addDays(today, 1) ? 'Tomorrow' : dayLabel(selected, { weekday: 'long' });
 
-  const toggleCooked = (m: Meal) => void run(async () => {
-    if (m.status === 'done') { const back = await mealActions.setStatus(m, 'planned'); return back.length ? `Put back ${usedText(back)}.` : `${m.title}: not cooked yet.`; }
-    const used = await mealActions.setStatus(m, 'done');
-    return used.length ? `${m.title}: cooked. Used ${usedText(used)}.` : `${m.title}: cooked.`;
-  });
   const addMissing = (m: Meal) => void run(async () => { const n = await mealActions.addMissingToList(m); return n ? `${n} added to your shopping list.` : 'Already on your list.'; });
   const when = (day: string) => `${day === today ? 'Tonight' : day === addDays(today, 1) ? 'Tomorrow' : dayLabel(day, { weekday: 'long' })} · ${dayLabel(day, { month: 'short', day: 'numeric' })}`;
   const detailsMeal = details ? meals.find((m) => m.id === details) : undefined;
@@ -288,7 +282,7 @@ export function Meals() {
           {meal ? (
             <section key={selected} className={`card dark meal-mini${enter ? ` meal-mini--from-${enter}` : ''}`} style={cardMotion} aria-label={`${heading}'s meal`}>
               <button type="button" className="meal-mini__open" onClick={() => setDetails(meal.id)} aria-label={`${meal.title}: open details`}>
-                <span className="meal-mini__eyebrow">{when(selected)}{meal.status === 'done' ? ' · Cooked' : ''}</span>
+                <span className="meal-mini__eyebrow">{when(selected)}</span>
                 <span className="meal-mini__title">{meal.title}</span>
                 {miniMeta(meal, items, entries) && <span className="meal-mini__meta">{miniMeta(meal, items, entries)}</span>}
                 <span className="meal-mini__more" aria-hidden="true"><Icon name="arrow" size={18} /></span>
@@ -297,10 +291,6 @@ export function Meals() {
                 <button type="button" className="meal-mini__cook" onClick={() => setCooking(meal.id)}><Icon name="play" size={18} />Start cooking</button>
                 <button type="button" className="meal-mini__act" onClick={() => setMoving(meal)}><Icon name="swap" size={20} /><span>Move</span></button>
                 <button type="button" className="meal-mini__act" onClick={() => setEditing({ day: selected, meal })}><Icon name="edit" size={20} /><span>Edit</span></button>
-                <button type="button" className={`meal-mini__act${meal.status === 'done' ? ' meal-mini__act--on' : ''}`} disabled={busy} aria-pressed={meal.status === 'done'}
-                  aria-label={meal.status === 'done' ? 'Cooked. Tap to mark not cooked' : 'Mark cooked'} onClick={() => toggleCooked(meal)}>
-                  <Icon name="check" size={20} /><span>{meal.status === 'done' ? 'Cooked' : 'Cooked?'}</span>
-                </button>
               </div>
             </section>
           ) : (
@@ -348,12 +338,10 @@ export function Meals() {
           onCook={() => { setDetails(null); setCooking(detailsMeal.id); }}
           onMove={() => { setDetails(null); setMoving(detailsMeal); }}
           onEdit={() => { setDetails(null); setEditing({ day: detailsMeal.date, meal: detailsMeal }); }}
-          onToggleCooked={() => toggleCooked(detailsMeal)}
           onAddMissing={() => addMissing(detailsMeal)} />
       )}
       {cooking && (
-        <CookMode mealId={cooking} onClose={() => setCooking(null)}
-          onCooked={() => { const m = meals.find((x) => x.id === cooking); setCooking(null); if (m && m.status !== 'done') toggleCooked(m); }} />
+        <CookMode mealId={cooking} onClose={() => setCooking(null)} />
       )}
       {editing && <MealSheet day={editing.day} meal={editing.meal} preset={editing.preset} onClose={() => setEditing(null)} />}
       {moving && (
@@ -369,16 +357,6 @@ export function Meals() {
 function miniMeta(meal: Meal, items: Item[], entries: ListEntry[]): string {
   const { summary, steps } = parseSteps(meal.notes);
   const mins = summary?.match(/^(\d+\s*(?:min|hr)[a-z]*)/i)?.[1];
-  const ready = meal.status === 'done' ? null : shortReadiness(meal, items, entries);
+  const ready = shortReadiness(meal, items, entries);
   return [meal.servings ? `For ${meal.servings}` : null, mins ?? null, steps.length ? `${steps.length} steps` : null, ready].filter(Boolean).join(' · ');
-}
-
-/** "¼ kg Chicken breast fillet, 1 Cabbage" (first three). */
-function usedText(list: { item: Item; used: number }[]): string {
-  const parts = list.map(({ item, used }) => {
-    const u = item.stock_unit;
-    const amount = !u || /^(pc|pcs|piece|pieces)$/i.test(u) ? formatQty(used) : `${formatQty(used)} ${u}`;
-    return `${amount} ${item.name}`;
-  });
-  return parts.length > 3 ? `${parts.slice(0, 3).join(', ')} and ${parts.length - 3} more` : parts.join(', ');
 }

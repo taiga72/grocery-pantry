@@ -22,7 +22,7 @@ interface RunningTimer {
 type Page = { kind: 'prep' } | { kind: 'step'; n: number; text: string; timers: CookTimer[] } | { kind: 'done' } | { kind: 'none' };
 
 /** Full-screen, step-by-step cooking: one big step at a time, timers found in the step text, screen kept awake. */
-export function CookMode({ mealId, onClose, onCooked }: { mealId: string; onClose: () => void; onCooked: () => void }) {
+export function CookMode({ mealId, onClose }: { mealId: string; onClose: () => void }) {
   const { meals, items, entries } = useReadyHousehold();
   const mealActions = useMealActions();
   const snack = useSnackbar();
@@ -50,6 +50,17 @@ export function CookMode({ mealId, onClose, onCooked }: { mealId: string; onClos
   const drawer = useRef<HTMLElement>(null);
   const drawerScrim = useRef<HTMLDivElement>(null);
   const closeDrawer = useCallback(() => setShowIngs(false), []);
+  // Cook mode is a card that slides up; drag its top bar down (or tap ×) to close it.
+  const cookScrim = useRef<HTMLDivElement>(null);
+  useSwipeToClose(ref, cookScrim, onClose, '.cook__grab');
+  const closeCard = useCallback(() => {
+    const el = ref.current;
+    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) { onClose(); return; }
+    el.style.transition = 'transform .22s cubic-bezier(.4,0,1,1)';
+    el.style.transform = `translateY(${el.offsetHeight + 40}px)`;
+    if (cookScrim.current) { cookScrim.current.style.transition = 'opacity .22s ease'; cookScrim.current.style.opacity = '0'; }
+    window.setTimeout(onClose, 200);
+  }, [onClose]);
 
   // Keep the screen on while cooking.
   useEffect(() => {
@@ -171,9 +182,12 @@ export function CookMode({ mealId, onClose, onCooked }: { mealId: string; onClos
   const rang = timers.filter((t) => t.rang);
 
   return (
+    <div className="panel-layer cook-layer">
+    <div ref={cookScrim} className="sheet-scrim" aria-hidden="true" />
     <div ref={ref} className="cook" role="dialog" aria-modal="true" aria-label={`Cooking ${meal.title}`}>
-      <header className="cook__bar">
-        <button type="button" className="cook__round" aria-label="Stop cooking" onClick={onClose}><Icon name="close" size={22} /></button>
+      <span aria-hidden="true" className="cook__handle cook__grab" />
+      <header className="cook__bar cook__grab">
+        <button type="button" className="cook__round" aria-label="Stop cooking" onClick={() => closeCard()}><Icon name="close" size={22} /></button>
         <span className="cook__title">{meal.title}</span>
         {meal.ingredients.length > 0 ? (
           <button type="button" className="cook__round" aria-label="Ingredients" aria-expanded={showIngs} onClick={() => setShowIngs((v) => !v)}><Icon name="list" size={20} /></button>
@@ -266,11 +280,7 @@ export function CookMode({ mealId, onClose, onCooked }: { mealId: string; onClos
           <div className="cook__empty">
             <span className="cook__kicker">All steps done</span>
             <h2 className="cook__text cook__text--head">Enjoy your {meal.title.toLowerCase()}</h2>
-            {meal.status !== 'done' ? (
-              <button type="button" className="btn cook-start" onClick={onCooked} data-autofocus><Icon name="check" size={18} />Mark cooked</button>
-            ) : (
-              <button type="button" className="btn cook-start" onClick={onClose} data-autofocus>Close</button>
-            )}
+            <button type="button" className="btn cook-start" onClick={() => closeCard()} data-autofocus><Icon name="check" size={18} />Done</button>
           </div>
         )}
       </main>
@@ -312,6 +322,7 @@ export function CookMode({ mealId, onClose, onCooked }: { mealId: string; onClos
           </section>
         </div>
       )}
+    </div>
     </div>
   );
 }

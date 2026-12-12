@@ -5,18 +5,17 @@ import type { Item, ListEntry, Meal } from '../../data/types';
 import { parseSteps } from '../../lib/cooking';
 
 /** Everything about one planned dish: ingredients, steps, and the actions. Opens from the compact meal card. */
-export function MealDetailsSheet({ meal, when, items, entries, busy, onCook, onMove, onEdit, onToggleCooked, onAddMissing, onClose }: {
+export function MealDetailsSheet({ meal, when, items, entries, busy, onCook, onMove, onEdit, onAddMissing, onClose }: {
   meal: Meal; when: string; items: Item[]; entries: ListEntry[]; busy: boolean;
-  onCook: () => void; onMove: () => void; onEdit: () => void; onToggleCooked: () => void; onAddMissing: () => void; onClose: () => void;
+  onCook: () => void; onMove: () => void; onEdit: () => void; onAddMissing: () => void; onClose: () => void;
 }) {
   const { summary, steps } = parseSteps(meal.notes);
   const ings = meal.ingredients.map((ing) => ({ ing, state: ingredientState(ing, items, entries).state }));
   const missing = ings.filter((x) => x.state === 'missing').length;
-  const cooked = meal.status === 'done';
   return (
     <BottomSheet title={meal.title} onClose={onClose}>
       <p className="meal-details__meta">
-        {[when, meal.servings ? `Makes ${meal.servings}` : null, cooked ? 'Cooked' : null].filter(Boolean).join(' · ')}
+        {[when, meal.servings ? `Makes ${meal.servings}` : null].filter(Boolean).join(' · ')}
         {summary && <><br />{summary}</>}
       </p>
 
@@ -56,9 +55,6 @@ export function MealDetailsSheet({ meal, when, items, entries, busy, onCook, onM
       <div className="meal-details__actions">
         <button type="button" className="btn tonal" onClick={onMove}><Icon name="swap" size={18} />Move</button>
         <button type="button" className="btn tonal" onClick={onEdit}><Icon name="edit" size={18} />Edit</button>
-        <button type="button" className={`btn ${cooked ? 'tonal' : 'dark'}`} disabled={busy} onClick={onToggleCooked}>
-          <Icon name="check" size={18} />{cooked ? 'Not cooked yet' : 'Mark cooked'}
-        </button>
       </div>
     </BottomSheet>
   );
