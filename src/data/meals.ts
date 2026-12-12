@@ -76,7 +76,7 @@ export function boughtWithin(item: Item, days: number, now = Date.now()): boolea
   return !!item.last_bought_at && now - Date.parse(item.last_bought_at) <= days * 86_400_000;
 }
 
-/** "You have everything", "You have everything except calamansi", "Missing chicken, rice +1". */
+/** "You have everything", "Calamansi is on your list", "Missing chicken and rice · 1 on your list". */
 export function readinessLine(meal: Meal, items: Item[], entries: ListEntry[]): string {
   if (!meal.ingredients.length) return meal.notes || 'No ingredients listed';
   const states = meal.ingredients.map((i) => ({ i, s: ingredientState(i, items, entries).state }));
@@ -84,9 +84,9 @@ export function readinessLine(meal: Meal, items: Item[], entries: ListEntry[]): 
   const onList = states.filter((x) => x.s === 'list').map((x) => x.i.name.toLowerCase());
   const short = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, 2).join(', ')} +${xs.length - 2}`);
   if (!missing.length && !onList.length) return 'You have everything';
-  if (!missing.length) return `You have everything except ${short(onList)} (on your list)`;
-  if (missing.length === states.length) return `Missing ${short(missing)}`;
-  return `You have everything except ${short([...missing, ...onList])}`;
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  if (!missing.length) return `${cap(short(onList))} ${onList.length === 1 ? 'is' : 'are'} on your list`;
+  return `Missing ${short(missing)}${onList.length ? ` · ${onList.length} on your list` : ''}`;
 }
 
 /** "You have everything", "2 missing", "1 on your list"; null when no ingredients are listed. */

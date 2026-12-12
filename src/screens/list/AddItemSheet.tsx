@@ -24,7 +24,6 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [categoryTouched, setCategoryTouched] = useState(false);
   const [repeatChoice, setRepeat] = useState<boolean | null>(null);
-  const [remindChoice, setRemindLow] = useState<boolean | null>(null);
   const [dismissedDupId, setDismissedDupId] = useState<string | null>(null);
   const [newCat, setNewCat] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,7 +54,7 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
     return scalePrice(Number(known.est_price), { qty: known.default_qty ?? 1, unit: known.unit }, qty);
   })();
   const repeat = repeatChoice ?? known?.repeat_list === list;
-  const remindLow = remindChoice ?? !!known?.notify_low;
+  const remindLow = !!known?.notify_low;
   const guess = useMemo(() => (name.trim().length < 3 ? null : smartDefaults(name, categories, locations)), [name, categories, locations]);
   const effectiveCategory = categoryTouched ? categoryId : (known?.category_id ?? showDup?.category_id ?? guess?.category?.id ?? categoryId);
 
@@ -189,8 +188,6 @@ export function AddItemSheet({ list, initialName = '', onClose }: { list: ListKi
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <Switch label="Keep it on the list" supporting="Comes back after each trip"
             checked={repeat} onChange={setRepeat} />
-          <Switch label="Remind me when it runs low" supporting="Notifies you from the pantry count"
-            checked={remindLow} onChange={setRemindLow} />
         </div>
 
         {error && <p className="error-text" role="alert">{error}</p>}

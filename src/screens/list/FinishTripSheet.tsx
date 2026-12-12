@@ -43,7 +43,7 @@ export function FinishTripSheet({ onClose }: { onClose: () => void }) {
         You checked off {checked.length} item{checked.length === 1 ? '' : 's'}.
         {repeating > 0 && ` ${repeating} go${repeating === 1 ? 'es' : ''} back on the list unchecked for next time.`}
         {checked.length - repeating > 0 && ` ${checked.length - repeating} come${checked.length - repeating === 1 ? 's' : ''} off the list.`}
-        {' Everything you bought is added to the pantry count.'}
+        {' Everything you bought is marked Have it in your Pantry.'}
         {left > 0 && ` ${left} unchecked item${left === 1 ? ' stays' : 's stay'} on the list.`}
       </p>
       {error && <p className="error-text" role="alert">{error}</p>}

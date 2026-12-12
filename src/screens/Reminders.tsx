@@ -4,7 +4,7 @@ import { SubScreenBar } from '../components/SubScreenBar';
 import { Switch } from '../components/Switch';
 import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
-import { dayKey, mealOn } from '../data/meals';
+import { buildDigest, localNow } from '../data/digest';
 import { notificationSettings, type NotificationSettings } from '../data/pantry';
 import { PhoneNotifications } from './settings/PhoneNotifications';
 
@@ -12,11 +12,12 @@ const HOURS = Array.from({ length: 17 }, (_, i) => `${String(i + 6).padStart(2, 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function Reminders() {
-  const { household, meals } = useReadyHousehold();
+  const { household, meals, items, entries } = useReadyHousehold();
   const actions = useActions();
   const snack = useSnackbar();
   const n = notificationSettings(household);
-  const tonight = mealOn(meals, dayKey(new Date()));
+  // What today's notification would say, from the same code the server uses.
+  const today = buildDigest({ items, entries, meals, settings: n }, localNow(new Date(), 'Asia/Manila'));
 
   async function setPref(patch: Partial<NotificationSettings>) {
     await actions.updateNotifications(patch).catch(() => snack("Couldn't save that setting"));
@@ -30,8 +31,8 @@ export function Reminders() {
           <span aria-hidden="true" className="notify-preview__icon"><Icon name="bell" size={20} /></span>
           <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span className="muted" style={{ fontSize: 12 }}>Kusina · {formatTime(n.dailySummaryTime)}</span>
-            <span style={{ fontSize: 15, fontWeight: 500 }}>{tonight ? `Tonight: ${tonight.title}` : 'Nothing planned for tonight yet'}</span>
-            {n.shoppingDay && <span className="muted" style={{ fontSize: 14 }}>On {WEEKDAYS[n.shoppingWeekday]}s it also tells you how much is on your list.</span>}
+            <span style={{ fontSize: 15, fontWeight: 500 }}>{today ? today.title : 'Nothing to tell you today'}</span>
+            {today?.body && <span className="muted" style={{ fontSize: 14 }}>{today.body}</span>}
           </span>
         </section>
 
@@ -44,7 +45,9 @@ export function Reminders() {
             </select>
           </label>
           <Switch label="Tonight's meal" supporting="What's planned for dinner" checked={n.dailySummary} onChange={(v) => void setPref({ dailySummary: v })} />
-          <Switch label="Shopping day nudge" supporting={`On ${WEEKDAYS[n.shoppingWeekday]}s, with how much is on your list`} checked={n.shoppingDay} onChange={(v) => void setPref({ shoppingDay: v })} />
+          <Switch label="Use soon" supporting="Pantry items close to their date" checked={n.expiry} onChange={(v) => void setPref({ expiry: v })} />
+          <Switch label="Running low" supporting="Low items not on your list yet" checked={n.lowStock} onChange={(v) => void setPref({ lowStock: v })} />
+          <Switch label="Shopping day nudge" supporting={`On ${WEEKDAYS[n.shoppingWeekday]}s, with your list count`} checked={n.shoppingDay} onChange={(v) => void setPref({ shoppingDay: v })} />
           {n.shoppingDay && (
             <label className="ofield" style={{ margin: '4px 0 12px' }}><span style={{ background: 'var(--paper)' }}>Shopping day</span>
               <select value={n.shoppingWeekday} onChange={(e) => void setPref({ shoppingWeekday: Number(e.target.value) })}>
@@ -53,7 +56,7 @@ export function Reminders() {
             </label>
           )}
         </section>
-        <p className="muted" style={{ fontSize: 12, padding: '0 8px' }}>One notification a day at {formatTime(n.dailySummaryTime)}, only when there's something to say. Everything also shows here and on Home.</p>
+        <p className="muted" style={{ fontSize: 12, padding: '0 8px' }}>One notification a day at {formatTime(n.dailySummaryTime)}, only when there's something to say.</p>
       </div>
     </div>
   );

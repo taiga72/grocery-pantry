@@ -34,8 +34,8 @@ describe('ingredients', () => {
   });
   it('says what is missing', () => {
     expect(readinessLine(meal({ ingredients: ings.slice(0, 1) }), items, entries)).toBe('You have everything');
-    expect(readinessLine(meal({ ingredients: [ings[0], ings[2]] }), items, entries)).toBe('You have everything except calamansi (on your list)');
-    expect(readinessLine(meal({ ingredients: ings }), items, entries)).toBe('You have everything except cabbage, soy sauce +1');
+    expect(readinessLine(meal({ ingredients: [ings[0], ings[2]] }), items, entries)).toBe('Calamansi is on your list');
+    expect(readinessLine(meal({ ingredients: ings }), items, entries)).toBe('Missing cabbage and soy sauce · 1 on your list');
   });
   it('prefers a planned meal over a skipped one', () => {
     const ms = [meal({ id: 'a', status: 'skipped' }), meal({ id: 'b' })];

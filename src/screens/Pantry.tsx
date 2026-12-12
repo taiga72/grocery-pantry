@@ -185,7 +185,7 @@ export function Pantry() {
       )}
       {!searching && (
         <div ref={tabsRef} className="tabs" role="tablist" aria-label="Locations">
-          <button role="tab" className="tab--low" aria-selected={showingLow} onClick={() => { setParams({ view: 'low' }, { replace: true }); if (selecting) setPicked(new Set()); }}>
+          <button role="tab" className={`tab--low${lowAll.length ? "" : " tab--none"}`} aria-selected={showingLow} onClick={() => { setParams({ view: 'low' }, { replace: true }); if (selecting) setPicked(new Set()); }}>
             Running low<span className="count">{lowAll.length}</span>
           </button>
           {visible.map((l) => (

@@ -23,7 +23,7 @@ function TabLink({ t, badge }: { t: Tab; badge?: number }) {
   );
 }
 
-/** Floating dark menu: Home, Meals, Scan, List, Budget. Pantry opens full screen from the fridge button. */
+/** Floating dark menu: Home, Meals, Scan, List, Budget. Pantry slides up from the fridge button. */
 export function BottomNav() {
   // Item details has its own bottom action bar (Used it up / Save).
   // Scan is full-screen; Receipt review has Retake / Save instead.

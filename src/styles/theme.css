@@ -1054,3 +1054,4 @@ body.cooking .bottom-nav { visibility: hidden; }
 .panel__handle { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; z-index: 2; }
 .panel .screen { padding-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+.tabs .tab--low.tab--none:not([aria-selected='true']) { background: var(--paper); border-color: var(--md-outline-variant); }

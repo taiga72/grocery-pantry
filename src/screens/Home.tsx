@@ -101,9 +101,9 @@ export function Home() {
               </span>
             )}
             {thisSnacks && thisSnacks.total > 0 ? (
-              <span className="muted" style={{ fontSize: 13 }}>Snacks {peso(thisSnacks.total)} so far</span>
+              <span className="muted" style={{ fontSize: 13 }}>Snacks & processed meat {peso(thisSnacks.total)}</span>
             ) : lastSnacks && lastSnacks.total > 0 ? (
-              <span className="muted" style={{ fontSize: 13 }}>Snacks were {peso(lastSnacks.total)} last month</span>
+              <span className="muted" style={{ fontSize: 13 }}>Snacks & processed meat: {peso(lastSnacks.total)} last month</span>
             ) : null}
           </span>
         </Link>

@@ -277,7 +277,7 @@ function SnackCard({ snacks, limit, over, onLimit }: { snacks: SnackSpend; limit
   else if (over > 0) line = snacks.total / 2 >= over ? "Halving these would have kept you under your limit." : snacks.total >= over ? 'Skipping these would have kept you under your limit.' : `These make up ${Math.round((snacks.total / over) * 100)}% of the ${peso(over)} you're over.`;
   return (
     <section className={`card snack-card${alarm ? ' snack-card--alarm' : ''}`} aria-label="Snacks and processed meat">
-      <span style={{ fontSize: 14, fontWeight: 500 }}>Snacks and processed meat, {snacks.label}</span>
+      <span style={{ fontSize: 14, fontWeight: 500 }}>Snacks & processed meat, {snacks.label}</span>
       <span className="money">{snacks.total ? `${peso(snacks.total)} across ${snacks.trips} trip${snacks.trips === 1 ? '' : 's'}` : 'None yet'}</span>
       {line && <span style={{ fontSize: 14 }}>{line}</span>}
       <button className={`btn ${alarm ? 'dark' : 'tonal'}`} style={{ alignSelf: 'flex-start', marginTop: 4 }} onClick={onLimit}>
