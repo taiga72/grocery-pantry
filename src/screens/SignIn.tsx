@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { isNativeApp, signInWithProvider } from '../lib/nativeAuth';
 import { supabase } from '../lib/supabase';
 
 type Mode = 'sign-in' | 'sign-up';
@@ -44,17 +45,28 @@ export function SignIn() {
     if (!supabase) return;
     setBusy(true);
     setError(null);
+    const failed = (message: string) => {
+      setError(/provider is not enabled|unsupported provider/i.test(message)
+        ? 'Google sign-in isn\'t switched on in Supabase yet (Authentication → Sign In / Providers → Google).'
+        : message);
+      setBusy(false);
+    };
+    if (isNativeApp()) {
+      // iPhone app: Apple's sign-in sheet; closing it just returns here.
+      try {
+        await signInWithProvider(supabase.auth, 'google');
+        setBusy(false);
+      } catch (e) {
+        failed((e as Error).message);
+      }
+      return;
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } },
     });
     // On success the browser leaves for Google, so only errors get here.
-    if (error) {
-      setError(/provider is not enabled|unsupported provider/i.test(error.message)
-        ? 'Google sign-in isn\'t switched on in Supabase yet (Authentication → Sign In / Providers → Google).'
-        : error.message);
-      setBusy(false);
-    }
+    if (error) failed(error.message);
   }
 
   return (
