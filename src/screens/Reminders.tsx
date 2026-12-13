@@ -6,6 +6,7 @@ import { useActions } from '../data/actions';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { buildDigest, localNow } from '../data/digest';
 import { notificationSettings, type NotificationSettings } from '../data/pantry';
+import { formatTime } from '../lib/format';
 import { PhoneNotifications } from './settings/PhoneNotifications';
 
 const HOURS = Array.from({ length: 17 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`); // 6 AM to 10 PM
@@ -60,10 +61,5 @@ export function Reminders() {
       </div>
     </div>
   );
-}
-
-function formatTime(hhmm: string) {
-  const [h, m] = hhmm.split(':').map(Number);
-  return new Date(2000, 0, 1, h, m).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 

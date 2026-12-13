@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatQty, initial, peso, qtyLabel } from './format';
+import { formatQty, formatTime, initial, peso, qtyLabel } from './format';
 
 describe('peso', () => {
   it('formats whole and fractional amounts', () => {
@@ -40,5 +40,13 @@ describe('shortDate year', () => {
     const now = new Date('2026-12-11T12:00:00');
     expect(shortDate('2026-12-03', now)).toBe('Dec 3');
     expect(shortDate('2024-12-03', now)).toBe('Dec 3, 2024');
+  });
+});
+
+describe('formatTime', () => {
+  it('shows a 24-hour time the way people read it', () => {
+    expect(formatTime('18:00')).toBe('6:00 PM');
+    expect(formatTime('07:30')).toBe('7:30 AM');
+    expect(formatTime('00:00')).toBe('12:00 AM');
   });
 });

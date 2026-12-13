@@ -1,5 +1,5 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { planAppReminders } from '../data/appReminders';
 import { useHousehold } from '../data/HouseholdContext';
@@ -15,6 +15,9 @@ export function useAppReminders(): void {
   // Coming back to Kusina moves the 7 days forward, even when nothing else changed.
   const [opened, setOpened] = useState(0);
 
+  // The tap listener is added once; navigate changes with every screen, so it's read through a ref.
+  const go = useRef(navigate);
+  go.current = navigate;
   useEffect(() => {
     if (!isNativeApp()) return;
     const changed = () => setOn(readOn());
@@ -23,14 +26,14 @@ export function useAppReminders(): void {
     document.addEventListener('visibilitychange', back);
     const tapped = LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
       const url = (notification.extra as { url?: string } | undefined)?.url;
-      if (url) navigate(url);
+      if (url) go.current(url);
     });
     return () => {
       window.removeEventListener(CHANGED, changed);
       document.removeEventListener('visibilitychange', back);
       void tapped.then((h) => h.remove());
     };
-  }, [navigate]);
+  }, []);
 
   useEffect(() => {
     if (!isNativeApp() || !household) return;

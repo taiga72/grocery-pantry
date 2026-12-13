@@ -4,6 +4,7 @@ import { useSnackbar } from '../../components/Snackbar';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { notificationSettings } from '../../data/pantry';
 import { appReminderState, sendAppTest, turnOffAppReminders, turnOnAppReminders, type AppReminderState } from '../../lib/appReminders';
+import { formatTime } from '../../lib/format';
 import { errorText } from '../../lib/errors';
 
 const STATUS: Record<AppReminderState, string> = {
@@ -58,7 +59,8 @@ export function AppNotifications() {
       {state === 'denied' && (
         <p className="sheet-note" style={{ margin: 0 }}>Open Settings → Notifications → Kusina and turn on Allow Notifications.</p>
       )}
-      {error && <p className="error-text" role="alert" style={{ margin: 0 }}>{error}</p>}
+      {/* When iOS blocks notifications, the status line and the Settings note already say it. */}
+      {error && state !== 'denied' && <p className="error-text" role="alert" style={{ margin: 0 }}>{error}</p>}
       <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {state === 'off' && (
           <button className="btn filled" disabled={busy} onClick={() => void run(async () => { await turnOnAppReminders(); return `Notifications are on. You'll get them at ${time}.`; })}>
@@ -74,9 +76,4 @@ export function AppNotifications() {
       </span>
     </section>
   );
-}
-
-function formatTime(hhmm: string) {
-  const [h, m] = hhmm.split(':').map(Number);
-  return new Date(2000, 0, 1, h, m).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }

@@ -52,18 +52,28 @@ class ShareViewController: UIViewController {
                 saved += 1
                 try? jpeg.write(to: inbox.appendingPathComponent("image-\(saved).jpg"))
             } else if url == nil, p.hasItemConformingToTypeIdentifier(UTType.url.identifier),
-                      let u = try? await p.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL,
-                      let scheme = u.scheme?.lowercased(), scheme == "http" || scheme == "https" {
+                      let u = webURL(try? await p.loadItem(forTypeIdentifier: UTType.url.identifier)) {
                 url = u.absoluteString
             }
         }
         // Written last, so Kusina never picks up a share that is still being saved.
         let note: [String: Any] = ["url": url ?? NSNull(), "images": saved, "total": total, "at": Date().timeIntervalSince1970]
         guard saved > 0 || url != nil, let json = try? JSONSerialization.data(withJSONObject: note),
-              (try? json.write(to: inbox.appendingPathComponent("share.json"))) != nil else {
+              (try? json.write(to: inbox.appendingPathComponent("share.json"), options: .atomic)) != nil else {
             return show("Kusina couldn't read this. Share a web link or photos.")
         }
         openKusina()
+    }
+
+    /// A web link, however the app hands it over: a URL, or the link as a string or as text data.
+    private func webURL(_ item: NSSecureCoding?) -> URL? {
+        var u = item as? URL
+        if u == nil, let s = item as? String { u = URL(string: s.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        if u == nil, let d = item as? Data, let s = String(data: d, encoding: .utf8) {
+            u = URL(string: s.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        guard let u, let scheme = u.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
+        return u
     }
 
     /// Longest edge Kusina sends on (Add a recipe shrinks to this anyway): a share extension has little memory, and a

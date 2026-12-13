@@ -1,8 +1,8 @@
 /** What the iPhone share sheet sent to Kusina (KusinaShare extension -> ShareInboxPlugin), and what it opens. */
 
 import { registerPlugin } from '@capacitor/core';
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { isNativeApp } from './nativeAuth';
 import { prepareFile, type PreparedImage } from './image';
 
@@ -31,6 +31,12 @@ export function decidePickup(note: InboxNote, now: Date, maxAgeMs = SHARE_MAX_AG
 /** What Your dishes opens Add a recipe with. `id` changes with every share, so a new one opens even on Your dishes. */
 export interface SharedRecipe { id: number; url?: string; images?: PreparedImage[]; tookFirst?: boolean }
 
+/** Where a share goes: Your dishes, replacing it (and keeping what it was opened over) when it's already open. */
+export function shareNavigation(path: string, state: unknown, share: SharedRecipe): { state: object; replace: boolean } {
+  if (path !== '/meals/dishes') return { state: { share }, replace: false };
+  return { state: { ...(state && typeof state === 'object' ? state : {}), share }, replace: true };
+}
+
 const ShareInbox = registerPlugin<{ take(): Promise<InboxNote> }>('ShareInbox');
 let busy = false;
 
@@ -45,6 +51,10 @@ async function toImage(b64: string, i: number): Promise<PreparedImage> {
  */
 export function useShareInbox(tell: (message: string) => void): void {
   const navigate = useNavigate();
+  // Read when a share arrives, without re-running the effect on every screen change.
+  const location = useLocation();
+  const where = useRef(location);
+  where.current = location;
   useEffect(() => {
     if (!isNativeApp()) return;
     const check = async () => {
@@ -56,7 +66,8 @@ export function useShareInbox(tell: (message: string) => void): void {
         const share: SharedRecipe = pick.kind === 'link'
           ? { id: Date.now(), url: pick.url }
           : { id: Date.now(), images: await Promise.all(pick.images.map(toImage)), tookFirst: pick.tookFirst };
-        navigate('/meals/dishes', { state: { share } });
+        const to = shareNavigation(where.current.pathname, where.current.state, share);
+        navigate('/meals/dishes', to);
       } catch (e) {
         console.warn('Share not opened:', e);
         tell("Couldn't open what you shared. Share it to Kusina again.");

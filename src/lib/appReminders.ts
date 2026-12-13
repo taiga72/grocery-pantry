@@ -4,7 +4,7 @@
  * Nothing goes through a server: they're as fresh as the last time Kusina was open.
  */
 import { LocalNotifications, type LocalNotificationsPlugin } from '@capacitor/local-notifications';
-import type { PlannedReminder } from '../data/appReminders';
+import { APP_REMINDER_DAYS, type PlannedReminder } from '../data/appReminders';
 import { isNativeApp } from './nativeAuth';
 
 export type NotificationsPlugin = Pick<LocalNotificationsPlugin, 'getPending' | 'cancel' | 'schedule'>;
@@ -13,7 +13,7 @@ export type AppReminderState = 'on' | 'off' | 'denied';
 /** On this phone only, like a browser's notification sign-up. */
 const ON_KEY = 'kusina:app-reminders';
 export const CHANGED = 'kusina:app-reminders-changed';
-const DAY_IDS = [1, 2, 3, 4, 5, 6, 7];
+const DAY_IDS = Array.from({ length: APP_REMINDER_DAYS }, (_, i) => i + 1);
 const TEST_ID = 99;
 
 export const readOn = () => { try { return localStorage.getItem(ON_KEY) === '1'; } catch { return false; } };

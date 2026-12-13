@@ -101,7 +101,8 @@ function RecipePick({ onRead, onClose, shared, autoRead }: {
         <button type="submit" className="btn filled" disabled={!url}>Read link</button>
       </form>
       <p className="recipe-or"><span>or</span></p>
-      {shared?.tookFirst && <p className="muted">Kusina reads up to {MAX_PHOTOS} photos at a time, so it took the first {MAX_PHOTOS}.</p>}
+      {/* Only while these are still the shared photos: adding or removing one makes it out of date. */}
+      {shared?.tookFirst && photos === shared.images && <p className="muted">Kusina reads up to {MAX_PHOTOS} photos at a time, so it took the first {MAX_PHOTOS}.</p>}
       {photos.length > 0 && (
         <div className="recipe-thumbs">
           {photos.map((p, i) => (

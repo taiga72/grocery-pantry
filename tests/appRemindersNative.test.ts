@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { replaceReminders, type NotificationsPlugin } from '../src/lib/appReminders';
+import { APP_REMINDER_DAYS } from '../src/data/appReminders';
 
 const fakePlugin = (pendingIds: number[]) => {
   const calls: string[] = [];
@@ -73,5 +74,15 @@ describe('replaceInOrder', () => {
     await expect(replaceInOrder(plugin, () => { throw new Error('boom'); })).rejects.toThrow('boom');
     await replaceInOrder(plugin, () => [{ id: 3, at, title: 'y', body: '', url: '/' }]);
     expect(raw.schedule).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('how far ahead', () => {
+  it('cancels every day the planner can schedule, and no more', async () => {
+    expect(APP_REMINDER_DAYS).toBe(7);
+    const ids = Array.from({ length: APP_REMINDER_DAYS + 1 }, (_, i) => i + 1);
+    const { plugin, raw } = fakePlugin(ids);
+    await replaceReminders(plugin, []);
+    expect(raw.cancel).toHaveBeenCalledWith({ notifications: ids.slice(0, APP_REMINDER_DAYS).map((id) => ({ id })) });
   });
 });

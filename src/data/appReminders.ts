@@ -17,11 +17,14 @@ export interface PlannedReminder {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** How many days ahead the phone schedules. Each day's reminder has id 1..APP_REMINDER_DAYS. */
+export const APP_REMINDER_DAYS = 7;
+
 /** Up to `days` reminders at the chosen hour, in the phone's local time; none for a day with nothing to say. */
 export function planAppReminders(
   input: { items: Item[]; entries: ListEntry[]; meals: Meal[]; settings: NotificationSettings },
   now: Date,
-  days = 7,
+  days = APP_REMINDER_DAYS,
 ): PlannedReminder[] {
   const hour = sendHour(input.settings);
   const plan: PlannedReminder[] = [];

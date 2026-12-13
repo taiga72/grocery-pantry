@@ -35,6 +35,11 @@ export function isKusinaProfile(appId) {
   return /^[A-Z0-9]+\.com\.kimsantiago\.kusina(\.share)?$/.test(appId)
 }
 
+/** Whether KUSINA_RENEW_FORCE asks for a reinstall even when it isn't due. */
+export function forced(env) {
+  return /^(1|true|yes)$/i.test(env.KUSINA_RENEW_FORCE ?? '')
+}
+
 /** KEY=value lines; comments, blanks and surrounding quotes dropped. */
 export function parseEnv(text) {
   const env = {}
@@ -202,7 +207,7 @@ function check() {
   const now = new Date()
   const ends = expiry()
   console.log(`${now.toISOString()} Kusina on ${device}: signed until ${ends ? ends.toISOString() : 'unknown'}`)
-  if (!env.KUSINA_RENEW_FORCE && !renewDue(ends, now)) return console.log('Not due yet.')
+  if (!forced(env) && !renewDue(ends, now)) return console.log('Not due yet.')
   if (!takeLock()) return console.log('Another run is going; skipping.')
   try {
     let old = { putBack() {} }

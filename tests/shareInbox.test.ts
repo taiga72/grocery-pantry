@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decidePickup, type InboxNote } from '../src/lib/shareInbox';
+import { decidePickup, shareNavigation, type InboxNote } from '../src/lib/shareInbox';
 
 const now = new Date('2026-12-14T03:00:00Z');
 const H = 3600;
@@ -40,5 +40,19 @@ describe('what a share becomes', () => {
   });
   it('no total means nothing was left out', () => {
     expect(decidePickup(note({ images: ['a'], total: undefined }), now)).toEqual({ kind: 'photos', images: ['a'], tookFirst: false });
+  });
+});
+
+describe('where a share goes', () => {
+  const share = { id: 1, url: 'https://example.com/adobo' };
+  it('opens Your dishes from anywhere else', () => {
+    expect(shareNavigation('/', null, share)).toEqual({ state: { share }, replace: false });
+  });
+  it('replaces Your dishes when it is already open, keeping what it was opened over', () => {
+    const background = { pathname: '/meals' };
+    expect(shareNavigation('/meals/dishes', { background }, share)).toEqual({ state: { background, share }, replace: true });
+  });
+  it('replaces Your dishes opened with no other state', () => {
+    expect(shareNavigation('/meals/dishes', null, share)).toEqual({ state: { share }, replace: true });
   });
 });

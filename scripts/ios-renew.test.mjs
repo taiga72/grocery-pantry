@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { attempt, installedUntil, isKusinaProfile, launchAgentPlist, lockIsStale, parseEnv, renewDue, renewerIn, renewMessage } from './ios-renew.mjs'
+import { attempt, forced, installedUntil, isKusinaProfile, launchAgentPlist, lockIsStale, parseEnv, renewDue, renewerIn, renewMessage } from './ios-renew.mjs'
 
 const now = new Date('2026-12-08T12:00:00Z')
 const H = 3_600_000
@@ -123,5 +123,12 @@ describe('turning the job on', () => {
   })
   it('refuses before main has the renewer, instead of a job that does nothing', () => {
     expect(() => renewerIn('/h/checkout', () => false)).toThrow(/isn’t on GitHub’s main yet/)
+  })
+})
+
+describe('forcing a reinstall', () => {
+  it('only for 1, true or yes', () => {
+    for (const v of ['1', 'true', 'TRUE', 'yes']) expect(forced({ KUSINA_RENEW_FORCE: v })).toBe(true)
+    for (const v of ['0', 'false', 'no', '', undefined]) expect(forced({ KUSINA_RENEW_FORCE: v })).toBe(false)
   })
 })
