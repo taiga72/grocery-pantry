@@ -35,6 +35,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Kusina uses the camera to scan barcodes, receipts and price tags.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Kusina reads the photos you pick, like receipts and recipe screenshots.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
