@@ -5,7 +5,7 @@ import { AppSkeleton } from './components/Skeleton';
 import { BottomNav } from './components/BottomNav';
 import { Dishes } from './screens/meals/Dishes';
 import { Intro } from './lib/intro';
-import { SnackbarProvider } from './components/Snackbar';
+import { SnackbarProvider, useSnackbar } from './components/Snackbar';
 import { PullToRefresh } from './components/PullToRefresh';
 import { useHousehold } from './data/HouseholdContext';
 import { clearAppReminders } from './lib/appReminders';
@@ -117,6 +117,6 @@ function Gate() {
 /** The iPhone app's own jobs, signed in only: reminders, and anything shared to Kusina (nothing on the web). */
 function NativeHooks() {
   useAppReminders();
-  useShareInbox();
+  useShareInbox(useSnackbar());
   return null;
 }

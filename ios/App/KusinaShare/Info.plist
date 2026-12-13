@@ -18,7 +18,7 @@
 			<key>NSExtensionActivationRule</key>
 			<dict>
 				<key>NSExtensionActivationSupportsWebURLWithMaxCount</key><integer>1</integer>
-				<key>NSExtensionActivationSupportsImageWithMaxCount</key><integer>20</integer>
+				<key>NSExtensionActivationSupportsImageWithMaxCount</key><integer>100</integer>
 			</dict>
 		</dict>
 		<key>NSExtensionPointIdentifier</key><string>com.apple.share-services</string>

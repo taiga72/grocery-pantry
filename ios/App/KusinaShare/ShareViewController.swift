@@ -1,3 +1,4 @@
+import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
@@ -65,14 +66,29 @@ class ShareViewController: UIViewController {
         openKusina()
     }
 
-    /// Any image the share gives (a file, raw data or a UIImage, HEIC or PNG) as a JPEG.
+    /// Longest edge Kusina sends on (Add a recipe shrinks to this anyway): a share extension has little memory, and a
+    /// 24-48 MP photo decoded whole would use most of it.
+    static let maxEdge = 2576
+
+    /// Any image the share gives (a file, raw data or a UIImage; HEIC, PNG or JPEG) as an upright JPEG, at most maxEdge.
     private func jpeg(from p: NSItemProvider) async -> Data? {
         let item = try? await p.loadItem(forTypeIdentifier: UTType.image.identifier)
-        var image: UIImage?
-        if let u = item as? URL, let d = try? Data(contentsOf: u) { image = UIImage(data: d) }
-        else if let d = item as? Data { image = UIImage(data: d) }
-        else if let i = item as? UIImage { image = i }
-        return image?.jpegData(compressionQuality: 0.85)
+        var source: CGImageSource?
+        if let u = item as? URL { source = CGImageSourceCreateWithURL(u as CFURL, nil) }
+        else if let d = item as? Data { source = CGImageSourceCreateWithData(d as CFData, nil) }
+        if let source {
+            // Reads a scaled-down copy straight from the file, turned the right way up, without decoding it full size.
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: Self.maxEdge,
+            ]
+            if let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+                return UIImage(cgImage: cg).jpegData(compressionQuality: 0.85)
+            }
+        }
+        // Some apps hand over a UIImage: already decoded, so just encode it.
+        return (item as? UIImage)?.jpegData(compressionQuality: 0.85)
     }
 
     /// A share extension can't use UIApplication.shared; the app object is found up the responder chain.

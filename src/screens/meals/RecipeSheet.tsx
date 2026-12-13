@@ -23,16 +23,20 @@ export interface RecipeStart { recipe: ParsedRecipe; source: string }
  */
 export function RecipeSheet({ start, shared, onClose, onSaved }: { start?: RecipeStart; shared?: SharedRecipe; onClose: () => void; onSaved: (meal: Meal) => void }) {
   const [read, setRead] = useState<RecipeStart | null>(start ?? null);
+  // A share is read by itself once. "Try another" comes back to the pick screen with it filled in, not read again.
+  const autoRead = useRef(!!shared && !shared.tookFirst);
   return read
     ? <RecipeReview start={read} onBack={() => setRead(null)} onClose={onClose} onSaved={onSaved} />
-    : <RecipePick onRead={setRead} onClose={onClose} shared={shared} />;
+    : <RecipePick onRead={setRead} onClose={onClose} shared={shared} autoRead={autoRead} />;
 }
 
 function hostOf(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'a link'; }
 }
 
-function RecipePick({ onRead, onClose, shared }: { onRead: (r: RecipeStart) => void; onClose: () => void; shared?: SharedRecipe }) {
+function RecipePick({ onRead, onClose, shared, autoRead }: {
+  onRead: (r: RecipeStart) => void; onClose: () => void; shared?: SharedRecipe; autoRead: { current: boolean };
+}) {
   const [link, setLink] = useState(shared?.url ?? '');
   const [photos, setPhotos] = useState<PreparedImage[]>(shared?.images ?? []);
   const [busy, setBusy] = useState(false);
@@ -52,10 +56,9 @@ function RecipePick({ onRead, onClose, shared }: { onRead: (r: RecipeStart) => v
   }
 
   // Shared from another app: read it straight away, unless photos were left out (then you check and tap Read).
-  const sharedRead = useRef(false);
   useEffect(() => {
-    if (!shared || shared.tookFirst || sharedRead.current) return;
-    sharedRead.current = true;
+    if (!shared || !autoRead.current) return;
+    autoRead.current = false;
     if (shared.images?.length) void go({ images: shared.images });
     else if (shared.url) void go({ url: shared.url });
     // eslint-disable-next-line react-hooks/exhaustive-deps

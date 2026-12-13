@@ -39,8 +39,11 @@ async function toImage(b64: string, i: number): Promise<PreparedImage> {
   return prepareFile(new File([bytes], `shared-${i + 1}.jpg`, { type: 'image/jpeg' }));
 }
 
-/** iPhone app only: on opening Kusina and on coming back to it, opens Add a recipe with anything shared to it. */
-export function useShareInbox(): void {
+/**
+ * iPhone app only: on opening Kusina and on coming back to it, opens Add a recipe with anything shared to it.
+ * `tell` shows a message (the app's snackbar) when a share can't be opened.
+ */
+export function useShareInbox(tell: (message: string) => void): void {
   const navigate = useNavigate();
   useEffect(() => {
     if (!isNativeApp()) return;
@@ -56,6 +59,7 @@ export function useShareInbox(): void {
         navigate('/meals/dishes', { state: { share } });
       } catch (e) {
         console.warn('Share not opened:', e);
+        tell("Couldn't open what you shared. Share it to Kusina again.");
       } finally {
         busy = false;
       }
@@ -63,5 +67,5 @@ export function useShareInbox(): void {
     void check();
     document.addEventListener('visibilitychange', check);
     return () => document.removeEventListener('visibilitychange', check);
-  }, [navigate]);
+  }, [navigate, tell]);
 }

@@ -21,7 +21,14 @@ describe('the iPhone app shell', () => {
     expect(project).toContain('PRODUCT_BUNDLE_IDENTIFIER = com.kimsantiago.kusina.share;');
     expect(project).toContain('CODE_SIGN_ENTITLEMENTS = App/App.entitlements;');
     expect(project).toContain('ShareInboxPlugin.swift in Sources');
-    expect(project).not.toMatch(/DEVELOPMENT_TEAM/);
+    expect(project).not.toMatch(/DEVELOPMENT_TEAM|DevelopmentTeam/);
+  });
+
+  it('runs on iOS 15 and up, in every build of both parts', () => {
+    const project = ios('App.xcodeproj/project.pbxproj');
+    const targets = [...project.matchAll(/IPHONEOS_DEPLOYMENT_TARGET = ([^;]+);/g)].map((m) => m[1]);
+    expect(targets.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(targets)).toEqual(new Set(['15.0']));
   });
 
   it('gives the app and the share sheet the same shared folder', () => {
@@ -30,10 +37,10 @@ describe('the iPhone app shell', () => {
     }
   });
 
-  it('offers Kusina for one web link or any number of photos, not for text', () => {
+  it('offers Kusina for one web link or up to 100 photos, not for text', () => {
     const plist = ios('KusinaShare/Info.plist');
     expect(plist).toMatch(/NSExtensionActivationSupportsWebURLWithMaxCount<\/key>\s*<integer>1<\/integer>/);
-    expect(plist).toMatch(/NSExtensionActivationSupportsImageWithMaxCount<\/key>\s*<integer>20<\/integer>/);
+    expect(plist).toMatch(/NSExtensionActivationSupportsImageWithMaxCount<\/key>\s*<integer>100<\/integer>/);
     expect(plist).not.toContain('NSExtensionActivationSupportsText');
     expect(plist).toContain('com.apple.share-services');
   });
