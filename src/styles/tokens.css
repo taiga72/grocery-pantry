@@ -2,6 +2,8 @@
    light gray canvas, white round cards, ink black for selection, Kusina orange for the main action. */
 :root {
   --ink: #141416;
+  /* Household's (and neutral categories') card and ring arc on Budget. */
+  --neutral-card: #141416;
   /* Colour scheme (Settings › Colours). Each scheme sets the four --s-* colours; everything else mixes from them. */
   --s-accent: #E8643C;       /* main actions, tonight, scan */
   --s-butter: #FFD37A;       /* expiring */
@@ -80,6 +82,8 @@
   color-scheme: dark;
   --ink: #F2F2EE;
   --on-ink: #141416;
+  /* Mid grey: black would vanish on the dark ring card, white into the ring's light empty track. */
+  --neutral-card: #4A4A50;
   --paper: #1C1C1F;
   --paper-soft: rgba(255, 255, 255, 0.04);
   --slab: #2A2A2F;
