@@ -21,7 +21,9 @@ const CHECKOUT = join(HOME, 'checkout')
 const LOCK = join(HOME, 'lock')
 const LOG = join(homedir(), 'Library/Logs/kusina-renew.log')
 const PROFILES = join(homedir(), 'Library/Developer/Xcode/UserData/Provisioning Profiles')
-const INSTALLED_PROFILE = join(DERIVED, 'Build/Products/Debug-iphoneos/App.app/embedded.mobileprovision')
+const BUILT_PROFILE = join(DERIVED, 'Build/Products/Debug-iphoneos/App.app/embedded.mobileprovision')
+// The build folder also holds builds whose install failed, so only a successful install writes this.
+const INSTALLED_UNTIL = join(HOME, 'installed-until')
 
 /** Whether to reinstall now: within `days` of the signing running out, after it, or when it can't be read. */
 export function renewDue(expiresAt, now, days = 2) {
@@ -59,7 +61,32 @@ export function renewMessage(outcome, { device, ends, next, now }) {
   if (outcome === 'stale') return `Kusina was reinstalled on ${device}, but its signing still ends ${next ? day(next) : 'soon'}: open the project in Xcode once to refresh it.`
   if (!lessThanADay(ends, now)) return null
   if (outcome === 'unreachable') return `${state} Couldn’t reach it: unlock ${device} and keep it on the same Wi-Fi as this Mac.`
-  return `${state} Renewing failed; see ~/Library/Logs/kusina-renew.log.`
+  return `${state} Renewing failed: unlock ${device}, keep it on this Mac's Wi-Fi, and check Xcode is signed in (Settings → Accounts). Details: ~/Library/Logs/kusina-renew.log`
+}
+
+/** The end date the last successful install wrote down; null when there is none or it can't be read. */
+export function installedUntil(text) {
+  const d = new Date((text ?? '').trim())
+  return text && !Number.isNaN(d.getTime()) ? d : null
+}
+
+/** One try: find the phone, then build and install. Never throws: every error is an outcome. */
+export function attempt({ findPhone, build }) {
+  try {
+    if (findPhone().error) return 'unreachable'
+    build()
+    return 'installed'
+  } catch (e) {
+    console.log(`Renewing failed: ${e?.message ?? e}`)
+    return 'failed'
+  }
+}
+
+/** The renewer inside the private copy of main, which the LaunchAgent runs. Throws until main has it. */
+export function renewerIn(checkout, exists = existsSync) {
+  const script = join(checkout, 'scripts/ios-renew.mjs')
+  if (!exists(script)) throw new Error('The renewer isn’t on GitHub’s main yet: merge the iPhone work first, then turn it on.')
+  return script
 }
 
 const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -107,10 +134,15 @@ function profileField(file, key) {
   }
 }
 
+/** When the build just made runs out, read from its embedded profile. */
+function builtUntil() {
+  if (!existsSync(BUILT_PROFILE)) return null
+  return installedUntil(profileField(BUILT_PROFILE, 'ExpirationDate'))
+}
+
+/** When the app on the phone runs out, as of the last successful install. */
 function expiry() {
-  if (!existsSync(INSTALLED_PROFILE)) return null
-  const d = new Date(profileField(INSTALLED_PROFILE, 'ExpirationDate') ?? '')
-  return Number.isNaN(d.getTime()) ? null : d
+  return installedUntil(existsSync(INSTALLED_UNTIL) ? readFileSync(INSTALLED_UNTIL, 'utf8') : null)
 }
 
 /** Xcode reuses a profile until it has expired, so moving Kusina's aside makes it fetch a fresh 7 days. */
@@ -173,22 +205,26 @@ function check() {
   if (!env.KUSINA_RENEW_FORCE && !renewDue(ends, now)) return console.log('Not due yet.')
   if (!takeLock()) return console.log('Another run is going; skipping.')
   try {
-    const { error } = pickPhone(listDevices(), device)
-    if (error) {
-      console.log(error)
-      return notify(renewMessage('unreachable', { device, ends, now }))
-    }
-    const old = setProfilesAside()
-    try {
-      const commit = updateCheckout()
-      console.log(`Building main at ${commit}`)
-      execFileSync('node', ['scripts/ios-phone.mjs'], { cwd: CHECKOUT, stdio: 'inherit', env: { ...env, KUSINA_DEVICE: device } })
-    } catch (e) {
+    let old = { putBack() {} }
+    const outcome = attempt({
+      findPhone: () => {
+        const found = pickPhone(listDevices(), device)
+        if (found.error) console.log(found.error)
+        return found
+      },
+      build: () => {
+        old = setProfilesAside()
+        const commit = updateCheckout()
+        console.log(`Building main at ${commit}`)
+        execFileSync('node', ['scripts/ios-phone.mjs'], { cwd: CHECKOUT, stdio: 'inherit', env: { ...env, KUSINA_DEVICE: device } })
+      },
+    })
+    if (outcome !== 'installed') {
       old.putBack()
-      console.log(`Renewing failed: ${e.message}`)
-      return notify(renewMessage('failed', { device, ends, now }))
+      return notify(renewMessage(outcome, { device, ends, now }))
     }
-    const next = expiry()
+    const next = builtUntil()
+    if (next) writeFileSync(INSTALLED_UNTIL, next.toISOString() + '\n')
     notify(renewMessage(ends && next && next.getTime() <= ends.getTime() ? 'stale' : 'renewed', { device, ends, next, now }))
   } finally {
     rmSync(LOCK, { recursive: true, force: true })
@@ -202,10 +238,11 @@ function turnOn() {
   if (!device) { console.error('Name the phone: KUSINA_DEVICE="Burpee" npm run ios:renew:on'); process.exit(1) }
   mkdirSync(HOME, { recursive: true })
   updateCheckout()
+  const script = renewerIn(CHECKOUT)
   mkdirSync(dirname(agentFile), { recursive: true })
   try { execFileSync('launchctl', ['bootout', `gui/${process.getuid()}`, agentFile], { stdio: 'ignore' }) } catch { /* wasn't on */ }
   writeFileSync(agentFile, launchAgentPlist({
-    node: process.execPath, script: join(CHECKOUT, 'scripts/ios-renew.mjs'), path: process.env.PATH ?? '/usr/bin:/bin', device, log: LOG,
+    node: process.execPath, script, path: process.env.PATH ?? '/usr/bin:/bin', device, log: LOG,
   }))
   execFileSync('launchctl', ['bootstrap', `gui/${process.getuid()}`, agentFile])
   console.log(`On: Kusina renews itself on ${device} at 9:20 AM and 9:20 PM when it's within 2 days of expiring. Log: ${LOG}`)
@@ -221,5 +258,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const arg = process.argv[2]
   if (arg === '--on') turnOn()
   else if (arg === '--off') turnOff()
-  else check()
+  else {
+    try {
+      check()
+    } catch (e) {
+      // Anything unexpected still reaches Kim, rather than only a stack trace in the log.
+      console.error(e)
+      notify(`Kusina’s renewer hit an error: ${e?.message ?? e}. Details: ~/Library/Logs/kusina-renew.log`)
+      process.exitCode = 1
+    }
+  }
 }

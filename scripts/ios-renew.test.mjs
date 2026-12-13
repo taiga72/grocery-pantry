@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { isKusinaProfile, launchAgentPlist, lockIsStale, parseEnv, renewDue, renewMessage } from './ios-renew.mjs'
+import { attempt, installedUntil, isKusinaProfile, launchAgentPlist, lockIsStale, parseEnv, renewDue, renewerIn, renewMessage } from './ios-renew.mjs'
 
 const now = new Date('2026-12-08T12:00:00Z')
 const H = 3_600_000
@@ -80,8 +80,47 @@ describe('what Kim is told', () => {
   it('says to open Xcode when the new signing didn’t move forward', () => {
     expect(renewMessage('stale', { ...base, ends: new Date('2026-12-09T00:00:00Z'), next: new Date('2026-12-09T00:00:00Z') })).toMatch(/open the project in Xcode once/)
   })
-  it('a failed build is reported once under a day is left', () => {
+  it('a failed build is reported once under a day is left, with what to check', () => {
     expect(renewMessage('failed', { ...base, ends: new Date(now.getTime() + 30 * H) })).toBeNull()
-    expect(renewMessage('failed', { ...base, ends: new Date(now.getTime() + 5 * H) })).toMatch(/kusina-renew\.log/)
+    const m = renewMessage('failed', { ...base, ends: new Date(now.getTime() + 5 * H) })
+    expect(m).toMatch(/kusina-renew\.log/)
+    expect(m).toMatch(/unlock Burpee/)
+    expect(m).toMatch(/Xcode.*Settings.*Accounts/)
+  })
+})
+
+describe('what counts as installed', () => {
+  // Written only after an install succeeded; a build whose install failed must not look renewed.
+  it('reads the date the last successful install runs until', () => {
+    expect(installedUntil('2026-12-20T13:34:16.000Z\n')?.toISOString()).toBe('2026-12-20T13:34:16.000Z')
+  })
+  it('treats a missing or unreadable record as unknown (so it renews)', () => {
+    expect(installedUntil(null)).toBeNull()
+    expect(installedUntil('garbage')).toBeNull()
+  })
+})
+
+describe('one renewal attempt', () => {
+  const ok = { findPhone: () => ({ phone: { name: 'Burpee', udid: 'u' } }), build: () => {} }
+  it('installs when the phone is there', () => {
+    expect(attempt(ok)).toBe('installed')
+  })
+  it('is unreachable when the phone is away', () => {
+    expect(attempt({ ...ok, findPhone: () => ({ error: 'Burpee is not connected.' }) })).toBe('unreachable')
+  })
+  it('a throw while looking for the phone is a failure, not a crash', () => {
+    expect(attempt({ ...ok, findPhone: () => { throw new Error('xcrun: error: unable to find utility "devicectl"') } })).toBe('failed')
+  })
+  it('a throw while building or installing is a failure', () => {
+    expect(attempt({ ...ok, build: () => { throw new Error('Command failed: xcodebuild') } })).toBe('failed')
+  })
+})
+
+describe('turning the job on', () => {
+  it('runs the renewer from the private copy of main', () => {
+    expect(renewerIn('/h/checkout', () => true)).toBe('/h/checkout/scripts/ios-renew.mjs')
+  })
+  it('refuses before main has the renewer, instead of a job that does nothing', () => {
+    expect(() => renewerIn('/h/checkout', () => false)).toThrow(/isn’t on GitHub’s main yet/)
   })
 })
