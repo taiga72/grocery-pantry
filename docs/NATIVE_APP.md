@@ -11,7 +11,8 @@ native-app work in Claude Code on Kim's Mac.
 - Done from the plan below: 1 (Capacitor), 2 (`VITE_API_BASE` + CORS for `capacitor://localhost` in
   `api/scan.ts`), 3 (Google sign-in through Apple's sign-in sheet: `src/lib/nativeAuth.ts`,
   `ios/App/App/WebAuthPlugin.swift`, redirect `com.kimsantiago.kusina://auth` is in Supabase's Redirect URLs),
-  6 (icon, splash). Reminders show "not available in the iPhone app yet".
+  6 (icon, splash). Reminders: the app schedules its own daily reminder for the next 7 days
+  (`@capacitor/local-notifications`, `src/lib/appReminders.ts`), as of the last time it was opened; no server push.
 - Not done (need the paid account): share extension, APNs reminders, TestFlight. JillianJ's phone: not for now.
 
 ## Installing and the 7-day renewal
