@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase';
 import { supabase } from './supabase';
 import type { PreparedImage } from './image';
 
@@ -48,7 +49,7 @@ async function post<T>(body: unknown): Promise<T> {
   const token = (await supabase?.auth.getSession())?.data.session?.access_token;
   let res: Response;
   try {
-    res = await fetch('/api/scan', {
+    res = await fetch(apiUrl('/api/scan'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body),

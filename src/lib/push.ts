@@ -1,4 +1,5 @@
 /** Phone notifications on this device: support checks, subscribe / unsubscribe, test. */
+import { apiUrl } from './apiBase';
 import { supabase } from './supabase';
 
 export type PushState = 'unsupported' | 'needs-install' | 'blocked' | 'off' | 'on';
@@ -49,7 +50,7 @@ async function api<T>(method: 'GET' | 'POST', body?: unknown): Promise<T> {
   const token = (await supabase?.auth.getSession())?.data.session?.access_token;
   let res: Response;
   try {
-    res = await fetch('/api/push', {
+    res = await fetch(apiUrl('/api/push'), {
       method,
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,

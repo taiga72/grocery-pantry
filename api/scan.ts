@@ -641,11 +641,34 @@ async function requireMember(request: Request) {
 
 // ---------------------------------------------------------------- handler
 
+export const APP_ORIGIN = 'capacitor://localhost';
+
+/** Lets the iPhone app (and only it) call this from another origin. Same-site web requests need nothing. */
+export function corsHeaders(origin: string | null): Record<string, string> {
+  if (origin !== APP_ORIGIN) return {};
+  return {
+    'Access-Control-Allow-Origin': APP_ORIGIN,
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+}
+
+export async function OPTIONS(request: Request): Promise<Response> {
+  return new Response(null, { status: 204, headers: corsHeaders(request.headers.get('Origin')) });
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const res = await handle(request);
+  for (const [k, v] of Object.entries(corsHeaders(request.headers.get('Origin')))) res.headers.set(k, v);
+  return res;
+}
+
 function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-export async function POST(request: Request): Promise<Response> {
+async function handle(request: Request): Promise<Response> {
   try {
     await requireMember(request);
     let body: Record<string, unknown>;
