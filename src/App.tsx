@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, type Location } from 'react-router-dom';
 import { Panel } from './components/Panel';
 import { AppSkeleton } from './components/Skeleton';
@@ -8,6 +8,8 @@ import { Intro } from './lib/intro';
 import { SnackbarProvider } from './components/Snackbar';
 import { PullToRefresh } from './components/PullToRefresh';
 import { useHousehold } from './data/HouseholdContext';
+import { clearAppReminders } from './lib/appReminders';
+import { useAppReminders } from './lib/useAppReminders';
 import { supabase } from './lib/supabase';
 import { Budget } from './screens/Budget';
 import { Home } from './screens/Home';
@@ -56,6 +58,11 @@ function Gate() {
     else navigate(panel?.fallback ?? '/', { replace: true });
   };
 
+  // A signed-out phone keeps no household reminders.
+  useEffect(() => {
+    if (status === 'signed-out') clearAppReminders().catch(() => undefined);
+  }, [status]);
+
   switch (status) {
     case 'loading':
       return <AppSkeleton />;
@@ -74,6 +81,7 @@ function Gate() {
     case 'ready':
       return (
         <>
+          <AppReminders />
           <Routes location={background ?? location}>
             <Route path="/" element={<Intro><Home /></Intro>} />
             <Route path="/list" element={<Intro><ShoppingList /></Intro>} />
@@ -103,4 +111,10 @@ function Gate() {
         </>
       );
   }
+}
+
+/** Keeps the iPhone app's own reminders scheduled (does nothing on the web). */
+function AppReminders() {
+  useAppReminders();
+  return null;
 }

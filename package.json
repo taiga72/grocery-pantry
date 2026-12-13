@@ -21,6 +21,7 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.7.1",
     "@capacitor/ios": "^8.7.1",
+    "@capacitor/local-notifications": "^8.3.1",
     "@google/genai": "^3.9.0",
     "@supabase/supabase-js": "^2.120.0",
     "@zxing/browser": "^0.2.1",
