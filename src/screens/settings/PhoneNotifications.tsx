@@ -4,6 +4,7 @@ import { useSnackbar } from '../../components/Snackbar';
 import { useReadyHousehold } from '../../data/HouseholdContext';
 import { isIOS, pushState, sendTest, turnOff, turnOn, type PushState } from '../../lib/push';
 import { isNativeApp } from '../../lib/nativeAuth';
+import { AppNotifications } from './AppNotifications';
 import { supabase } from '../../lib/supabase';
 import { errorText } from '../../lib/errors';
 
@@ -46,17 +47,8 @@ export function PhoneNotifications() {
     return sent ? 'Notifications are on. A test is on its way.' : 'Notifications are on.';
   }
 
-  if (isNativeApp()) {
-    // Web push doesn't run inside the iPhone app.
-    return (
-      <section className="card push-card" aria-label="Notifications on this phone">
-        <span className="push-card__head">
-          <span aria-hidden="true" className="notify-preview__icon"><Icon name="bell" size={20} /></span>
-          <span className="muted" style={{ fontSize: 14, flex: 1 }}>Reminders aren't available in the iPhone app yet.</span>
-        </span>
-      </section>
-    );
-  }
+  // Web push doesn't run inside the iPhone app; it schedules its own reminders.
+  if (isNativeApp()) return <AppNotifications />;
   if (!state) return null;
 
   return (
