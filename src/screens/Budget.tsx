@@ -166,7 +166,7 @@ const RING_COLORS: [string, string][] = [
 const CARD_COLORS: Record<CategoryColor, [string, string]> = {
   red: ['var(--accent)', '#fff'], green: ['#A9E39F', 'var(--ink)'], orange: ['#FFB877', 'var(--ink)'], yellow: ['var(--butter)', 'var(--ink)'],
   blue: ['#B5C8FF', 'var(--ink)'], purple: ['var(--lilac)', 'var(--ink)'], pink: ['#FFB3D6', 'var(--ink)'], teal: ['#92DDCD', 'var(--ink)'],
-  lime: ['var(--lime)', 'var(--ink)'], brown: ['#D8B793', 'var(--ink)'], neutral: ['var(--ink)', '#fff'],
+  lime: ['var(--lime)', 'var(--ink)'], brown: ['#D8B793', 'var(--ink)'], neutral: ['var(--neutral-card)', '#fff'],
 };
 
 function rowColors(key: string, i: number, categories: Category[]): [string, string] {
@@ -239,10 +239,7 @@ function CategoryCard({ row: r, index: i, categories, open, onToggle, periodLabe
           <b>{peso(Math.round(r.spent))}<small> spent</small></b>
         </span>
         <span className="stack-card__sub">
-          {[
-            `${r.bought.length} purchase${r.bought.length === 1 ? '' : 's'}`,
-            !open && r.key === 'household' && r.names.length ? r.names.slice(0, 3).join(', ').toLowerCase() : null,
-          ].filter(Boolean).join(' · ')}
+          {`${r.bought.length} purchase${r.bought.length === 1 ? '' : 's'}`}
           <span className="stack-card__chev" aria-hidden="true" />
         </span>
       </button>
