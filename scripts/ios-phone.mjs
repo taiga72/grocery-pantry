@@ -37,7 +37,8 @@ export function pickPhone(devices, wanted) {
   return { error: `More than one iPhone is connected: ${ready.map((d) => short(d).name).join(', ')}. Pick one with KUSINA_DEVICE="name".` }
 }
 
-function listDevices() {
+/** Every device `devicectl` knows, phones and Simulators, in its JSON shape. */
+export function listDevices() {
   const dir = mkdtempSync(join(tmpdir(), 'kusina-devices-'))
   try {
     execFileSync('xcrun', ['devicectl', 'list', 'devices', '--json-output', join(dir, 'devices.json')], { stdio: 'ignore' })
