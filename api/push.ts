@@ -149,7 +149,7 @@ export async function runHousehold(
   const [items, entries, meals] = await Promise.all([
     db.from('items').select('*').eq('household_id', h.id).eq('archived', false),
     db.from('list_entries').select('*').eq('household_id', h.id).is('checked_at', null),
-    db.from('meals').select('*').eq('household_id', h.id).eq('date', now.day),
+    db.from('meals').select('*').eq('household_id', h.id).neq('status', 'saved').eq('date', now.day),
   ]);
   const digest = buildDigest(
     { items: (items.data ?? []) as Item[], entries: (entries.data ?? []) as ListEntry[], meals: (meals.data ?? []) as Meal[], settings },

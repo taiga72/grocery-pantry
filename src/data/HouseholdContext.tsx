@@ -111,7 +111,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         supabase.from('locations').select('*').eq('household_id', hid).order('sort'),
         pagedResult(() => supabase!.from('items').select('*').eq('household_id', hid).order('name').order('id')),
         pagedResult(() => supabase!.from('list_entries').select('*').eq('household_id', hid).order('sort').order('id')),
-        supabase.from('meals').select('*').eq('household_id', hid).gte('date', sinceDay).order('date'),
+        supabase.from('meals').select('*').eq('household_id', hid).neq('status', 'saved').gte('date', sinceDay).order('date'),
       ]);
       for (const r of [h, mem, cats, locs, its, ents, mls]) if (r.error) throw r.error;
       setMe(membership);

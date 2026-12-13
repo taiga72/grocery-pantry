@@ -30,7 +30,7 @@ export function MealDetailsSheet({ meal, when, items, entries, busy, onCook, onM
             {ings.map(({ ing, state }, i) => (
               <li key={i} className={`ing-line ing-line--${state}`}>
                 <span className="ing-line__mark" aria-hidden="true"><Icon name={state === 'pantry' ? 'check' : state === 'list' ? 'cart' : 'plus'} size={14} strokeWidth={2.6} /></span>
-                <span className="ing-line__name">{ing.name}</span>
+                <span className="ing-line__name">{ing.name}{ing.amount && <small className="ing-line__amount">{ing.amount}</small>}</span>
                 <small>{state === 'pantry' ? 'Have it' : state === 'list' ? 'On your list' : 'Missing'}</small>
               </li>
             ))}

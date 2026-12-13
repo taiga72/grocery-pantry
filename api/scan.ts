@@ -14,6 +14,7 @@
  *   { mode: 'products',  images: [{ media_type, data }], items?: string[] }   every product in the photo
  *   { mode: 'barcode',   code: string }
  *   { mode: 'recipe_steps', title, ingredients?: string[], servings? }  -> { minutes, steps[] }
+ *   { mode: 'recipe', url } or { mode: 'recipe', images }  -> a recipe read from a web page or photos/screenshots
  *   { mode: 'meal_ideas', pantry: [{ name, qty?, expires? }], recent?: string[], wish?: string }
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -102,7 +103,20 @@ export const RecipeStepsSchema = z.object({
   steps: z.array(z.string()).describe('4 to 8 short steps in order. Put cooking times in the step as numbers, e.g. "Simmer for 15 minutes".'),
 });
 
+export const RecipeSchema = z.object({
+  found: z.boolean().describe('false when there is no recipe in what was given'),
+  title: z.string().describe('The dish name only, e.g. "Chicken adobo" (no site name, no "Best ever", no emojis)'),
+  servings: z.number().nullable(),
+  minutes: z.number().nullable().describe('Total time in minutes if the recipe says it or it is clear, else null'),
+  ingredients: z.array(z.object({
+    name: z.string().describe('Short shopping-list name, e.g. "Pork belly", "Soy sauce", "Calamansi". No amounts or prep words.'),
+    amount: z.string().nullable().describe('Amount as written, e.g. "500 g", "2 tbsp", "1 thumb, sliced"'),
+  })),
+  steps: z.array(z.string()).describe('The recipe steps in order, one action or two per step. Empty if the recipe has no method.'),
+});
+
 export type ParsedReceipt = z.infer<typeof ReceiptSchema>;
+export type ParsedRecipe = z.infer<typeof RecipeSchema>;
 export type RecipeSteps = z.infer<typeof RecipeStepsSchema>;
 export type MealIdeas = z.infer<typeof MealIdeasSchema>;
 export type ParsedPriceTag = z.infer<typeof PriceTagSchema>;
@@ -143,6 +157,15 @@ Write each step as one or two plain sentences a home cook can follow at the stov
 (boiling, simmering, frying, resting, baking, marinating), say how long as a number with a unit, e.g. "Simmer for 15 minutes"
 or "Fry 3 to 4 minutes per side". Use the ingredients given; you may add basic seasonings. Keep it to a weeknight-friendly method.`;
 
+const RECIPE_READ_SYSTEM = `You copy recipes into a home cooking app for a two-person household in Cebu, Philippines.
+You are given a recipe web page (or its structured recipe data), or photos: a cookbook page, a handwritten card, or
+screenshots of a social media post and its caption. Copy the recipe faithfully: keep the author's ingredients, amounts and
+method. Don't invent ingredients or steps that aren't there. Tidy the steps into clear sentences, one or two actions each,
+and whenever a step involves waiting (boiling, simmering, frying, resting, baking, marinating) keep the time as a number
+with a unit, e.g. "Simmer for 15 minutes". Ingredient names are short shopping-list names in English, keeping common
+Filipino names (kangkong, calamansi, sitaw, patis); put the amount and prep ("minced", "cut into cubes") in amount.
+If the text or photos hold no recipe, set found to false.`;
+
 export function recipeStepsText(title: string, ingredients: string[] = [], servings: number | null = null): string {
   const ings = ingredients.filter((x) => typeof x === 'string' && x.trim()).slice(0, 40).map((x) => `- ${x.trim().slice(0, 80)}`);
   return [
@@ -179,6 +202,117 @@ export function mealIdeasText(pantry: PantryInput[], recent: string[] = [], wish
 function itemListText(items: string[] | undefined): string {
   const names = (items ?? []).filter((s) => typeof s === 'string' && s.trim()).slice(0, MAX_ITEM_NAMES);
   return names.length ? `Household item list:\n${names.map((n) => `- ${n}`).join('\n')}` : 'Household item list: (empty)';
+}
+
+// ---------------------------------------------------------------- recipe pages
+
+const SOCIAL_HOSTS = /(^|\.)(instagram\.com|instagr\.am|tiktok\.com|facebook\.com|fb\.watch|fb\.com|threads\.net|threads\.com)$/i;
+const MAX_PAGE_BYTES = 3_000_000;
+const MAX_PAGE_TEXT = 40_000;
+
+/** Checks a pasted link: http(s), a public host name, not a social app that hides posts behind a login. */
+export function recipeUrl(raw: unknown): URL {
+  let url: URL;
+  try {
+    url = new URL(String(raw ?? '').trim());
+  } catch {
+    throw new ScanError(400, "That doesn't look like a link. Copy the whole address, starting with https://");
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new ScanError(400, 'Only web links (https://…) can be read.');
+  const host = url.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || !host.includes('.') || /^[\d.]+$/.test(host) || host.includes(':')) {
+    throw new ScanError(400, "That link can't be read.");
+  }
+  if (SOCIAL_HOSTS.test(host)) {
+    throw new ScanError(422, "Instagram, TikTok and Facebook don't let apps read their posts. Screenshot the caption and add the screenshots instead.");
+  }
+  return url;
+}
+
+const decodeEntities = (t: string) => t
+  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;|&#x27;/g, "'")
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+
+type Json = Record<string, unknown>;
+function isRecipe(x: unknown): x is Json {
+  if (!x || typeof x !== 'object') return false;
+  const t = (x as Json)['@type'];
+  return t === 'Recipe' || (Array.isArray(t) && t.includes('Recipe'));
+}
+function findRecipe(x: unknown): Json | null {
+  if (Array.isArray(x)) { for (const y of x) { const r = findRecipe(y); if (r) return r; } return null; }
+  if (!x || typeof x !== 'object') return null;
+  if (isRecipe(x)) return x;
+  const o = x as Json;
+  return findRecipe(o['@graph']) ?? findRecipe(o.mainEntity) ?? null;
+}
+function stepTexts(x: unknown): string[] {
+  if (!x) return [];
+  if (typeof x === 'string') return [decodeEntities(x.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()].filter(Boolean);
+  if (Array.isArray(x)) return x.flatMap(stepTexts);
+  const o = x as Json;
+  if (o.itemListElement) return [...(typeof o.name === 'string' ? [`${o.name}:`] : []), ...stepTexts(o.itemListElement)];
+  return stepTexts(o.text ?? o.name);
+}
+
+/** The schema.org Recipe most recipe sites embed in the page, as plain text; null when the page has none. */
+export function structuredRecipe(html: string): string | null {
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data: unknown;
+    try { data = JSON.parse(m[1].trim()); } catch { continue; }
+    const r = findRecipe(data);
+    if (!r) continue;
+    const ings = (Array.isArray(r.recipeIngredient) ? r.recipeIngredient : []).map((x) => decodeEntities(String(x)).trim()).filter(Boolean);
+    const steps = stepTexts(r.recipeInstructions);
+    if (!ings.length && !steps.length) continue;
+    const y = Array.isArray(r.recipeYield) ? r.recipeYield[0] : r.recipeYield;
+    return [
+      `Recipe: ${decodeEntities(String(r.name ?? '')).trim()}`,
+      y ? `Yield: ${String(y)}` : '',
+      r.totalTime ? `Total time: ${String(r.totalTime)}` : r.cookTime ? `Cook time: ${String(r.cookTime)}` : '',
+      `Ingredients:\n${ings.map((i) => `- ${i}`).join('\n')}`,
+      `Method:\n${steps.map((t, i) => `${i + 1}. ${t}`).join('\n')}`,
+    ].filter(Boolean).join('\n\n').slice(0, MAX_PAGE_TEXT);
+  }
+  return null;
+}
+
+/** A page without structured data, as readable text: title, description, then the body without scripts and menus. */
+export function pageText(html: string): string {
+  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
+  const desc = [...html.matchAll(/<meta[^>]+(?:name|property)=["'](?:description|og:description|og:title)["'][^>]*>/gi)]
+    .map((m) => m[0].match(/content=["']([\s\S]*?)["']/i)?.[1] ?? '').filter(Boolean);
+  const body = html
+    .replace(/<(script|style|noscript|svg|nav|footer|header|form|iframe)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(br|\/p|\/li|\/h\d|\/div|\/tr)[^>]*>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '- ')
+    .replace(/<[^>]+>/g, ' ');
+  const clean = (t: string) => decodeEntities(t).replace(/[ \t\f\v]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
+  return [clean(title), ...desc.map(clean), clean(body)].filter(Boolean).join('\n').slice(0, MAX_PAGE_TEXT);
+}
+
+/** Fetches a recipe link and returns the text to read (structured recipe data when the page has it). */
+export async function fetchRecipePage(url: URL, fetcher: typeof fetch = fetch): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetcher(url, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(15_000),
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KusinaRecipeReader/1.0)', Accept: 'text/html,application/xhtml+xml' },
+    });
+  } catch {
+    throw new ScanError(422, "Couldn't open that link. Check it opens in Safari, or add a screenshot instead.");
+  }
+  if (res.url) recipeUrl(res.url); // a redirect into Instagram etc. gets the same message
+  if (!res.ok) throw new ScanError(422, `That site wouldn't share the page (error ${res.status}). Add a screenshot of the recipe instead.`);
+  const type = res.headers.get('content-type') ?? '';
+  if (type && !/html|xml|text/i.test(type)) throw new ScanError(422, "That link isn't a web page. Add a screenshot of the recipe instead.");
+  const buf = await res.arrayBuffer();
+  const html = new TextDecoder().decode(buf.byteLength > MAX_PAGE_BYTES ? buf.slice(0, MAX_PAGE_BYTES) : buf);
+  const text = structuredRecipe(html) ?? pageText(html);
+  if (text.length < 40) throw new ScanError(422, "That page has no text to read. Add a screenshot of the recipe instead.");
+  return `Web page: ${url.hostname}\n\n${text}`;
 }
 
 // ---------------------------------------------------------------- Claude
@@ -338,6 +472,44 @@ export async function mealIdeasGemini(ai: GeminiLike, text: string, model = GEMI
   return parsed.data;
 }
 
+/** Reads a recipe from page text, or from photos (text may be empty then). */
+export async function readRecipeGemini(ai: GeminiLike, text: string, images: ImageInput[] = [], model = GEMINI_MODEL): Promise<ParsedRecipe> {
+  const response = await ai.models.generateContent({
+    model,
+    contents: [{ role: 'user', parts: [
+      ...images.map((img) => ({ inlineData: { mimeType: img.media_type, data: img.data } })),
+      { text: text || `Copy the recipe from ${images.length > 1 ? `these ${images.length} photos (they are parts of one recipe, in order)` : 'this photo'}.` },
+    ] }],
+    config: { systemInstruction: RECIPE_READ_SYSTEM, responseMimeType: 'application/json', responseJsonSchema: geminiSchema(RecipeSchema) },
+  });
+  let json: unknown;
+  try {
+    json = JSON.parse(response.text ?? '');
+  } catch {
+    throw new ScanError(502, "Couldn't read the recipe. Try again.");
+  }
+  const parsed = RecipeSchema.safeParse(json);
+  if (!parsed.success) throw new ScanError(502, "Couldn't read the recipe. Try again.");
+  return parsed.data;
+}
+
+export async function readRecipeClaude(client: ClaudeLike, text: string, images: ImageInput[] = []): Promise<ParsedRecipe> {
+  const response = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: betaZodOutputFormat(RecipeSchema) },
+    system: RECIPE_READ_SYSTEM,
+    messages: [{ role: 'user', content: [
+      ...images.map((img) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: img.media_type, data: img.data } })),
+      { type: 'text' as const, text: text || 'Copy the recipe from these photos.' },
+    ] }],
+  });
+  if (response.stop_reason === 'refusal' || !response.parsed_output) throw new ScanError(502, "Couldn't read the recipe. Try again.");
+  return response.parsed_output as ParsedRecipe;
+}
+
 export async function recipeStepsClaude(client: ClaudeLike, text: string): Promise<RecipeSteps> {
   const response = await client.beta.messages.parse({
     model: MODEL,
@@ -429,10 +601,22 @@ export async function POST(request: Request): Promise<Response> {
     if (mode === 'barcode') {
       return json(await lookupBarcode(String(body.code ?? '').trim()));
     }
-    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'product' && mode !== 'products' && mode !== 'meal_ideas' && mode !== 'recipe_steps') throw new ScanError(400, 'Unknown scan mode.');
+    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'product' && mode !== 'products' && mode !== 'meal_ideas' && mode !== 'recipe_steps' && mode !== 'recipe') throw new ScanError(400, 'Unknown scan mode.');
     const geminiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
     if (!geminiKey && !process.env.ANTHROPIC_API_KEY) {
       throw new ScanError(503, 'Receipt reading is not set up yet: add GEMINI_API_KEY in Vercel and redeploy.');
+    }
+    if (mode === 'recipe') {
+      const fromLink = body.url != null;
+      const text = fromLink ? await fetchRecipePage(recipeUrl(body.url)) : '';
+      const images = fromLink ? [] : validateImages(body.images);
+      const result = geminiKey
+        ? await readRecipeGemini(new GoogleGenAI({ apiKey: geminiKey }), text, images, process.env.GEMINI_MODEL || GEMINI_MODEL)
+        : await readRecipeClaude(new Anthropic(), text, images);
+      if (!result.found || (!result.ingredients.length && !result.steps.length)) {
+        throw new ScanError(422, fromLink ? "There's no recipe on that page. If it's in a video, screenshot the caption instead." : "Couldn't find a recipe in that. Try a clearer screenshot of the ingredients and steps.");
+      }
+      return json({ mode, result });
     }
     if (mode === 'recipe_steps') {
       const title = typeof body.title === 'string' ? body.title.trim() : '';

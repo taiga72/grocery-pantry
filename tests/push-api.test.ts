@@ -7,18 +7,20 @@ function fakeDb(tables: Record<string, Row[]>) {
   const calls: string[] = [];
   const from = (t: string) => {
     const filters: [string, unknown][] = [];
+    const not: [string, unknown][] = [];
     let op: 'select' | 'delete' | 'upsert' = 'select';
     let upsertRows: Row[] = [];
     const q: Record<string, unknown> = {
       select: () => q,
       eq: (k: string, v: unknown) => (filters.push([k, v]), q),
       is: (k: string, v: unknown) => (filters.push([k, v]), q),
+      neq: (k: string, v: unknown) => (not.push([k, v]), q),
       in: (k: string, v: unknown[]) => (filters.push([k, v]), q),
       delete: () => ((op = 'delete'), q),
       upsert: (rows: Row | Row[]) => ((op = 'upsert'), (upsertRows = Array.isArray(rows) ? rows : [rows]), q),
       then: (resolve: (r: { data: Row[] | null; error: null }) => void) => {
         const rows = tables[t] ?? (tables[t] = []);
-        const match = (r: Row) => filters.every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v));
+        const match = (r: Row) => filters.every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v)) && not.every(([k, v]) => r[k] !== v);
         if (op === 'delete') {
           calls.push(`delete ${t}`);
           tables[t] = rows.filter((r) => !match(r));

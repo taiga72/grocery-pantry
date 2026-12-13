@@ -121,3 +121,18 @@ export interface RecipeSteps {
 export async function writeRecipeSteps(title: string, ingredients: string[], servings: number | null): Promise<RecipeSteps> {
   return (await post<{ result: RecipeSteps }>({ mode: 'recipe_steps', title, ingredients, servings })).result;
 }
+
+export interface ParsedRecipe {
+  found: boolean;
+  title: string;
+  servings: number | null;
+  minutes: number | null;
+  ingredients: { name: string; amount: string | null }[];
+  steps: string[];
+}
+
+/** A recipe copied from a web page link, or from photos / screenshots (cookbook page, a post's caption). */
+export async function readRecipe(from: { url: string } | { images: PreparedImage[] }): Promise<ParsedRecipe> {
+  const body = 'url' in from ? { mode: 'recipe', url: from.url } : { mode: 'recipe', images: strip(from.images) };
+  return (await post<{ result: ParsedRecipe }>(body)).result;
+}

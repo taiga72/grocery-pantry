@@ -144,6 +144,8 @@ export interface Barcode {
 export interface MealIngredient {
   name: string;
   item_id: string | null;
+  /** How much, as the recipe says it ("500 g", "2 tbsp"). Only recipes read from a link or photo have it. */
+  amount?: string | null;
 }
 
 export interface Meal {
@@ -155,6 +157,7 @@ export interface Meal {
   notes: string | null;
   servings: number | null;
   ingredients: MealIngredient[];
-  status: 'planned' | 'done' | 'skipped';
+  /** 'saved' = a recipe kept in Your dishes, not on the calendar. */
+  status: 'planned' | 'done' | 'skipped' | 'saved';
   created_at?: string;
 }

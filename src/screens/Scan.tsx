@@ -3,18 +3,20 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { useReadyHousehold } from '../data/HouseholdContext';
 import { captureVideoFrame, prepareFile, type PreparedImage } from '../lib/image';
-import { readPriceTag, readReceipt, type ParsedPriceTag } from '../lib/scanApi';
+import { readPriceTag, readReceipt, readRecipe, type ParsedPriceTag } from '../lib/scanApi';
+import { errorText } from '../lib/errors';
 import { BarcodeSheet } from './scan/BarcodeSheet';
 import { PriceTagSheet } from './scan/PriceTagSheet';
 import { saveReceiptRead } from './scan/receiptStore';
 
-type Mode = 'receipt' | 'barcode' | 'price_tag';
+type Mode = 'receipt' | 'barcode' | 'price_tag' | 'recipe';
 type Camera = 'starting' | 'on' | 'denied' | 'unavailable';
 
 const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: 'receipt', label: 'Receipt', hint: 'Fit the whole receipt inside the frame' },
   { id: 'barcode', label: 'Barcode', hint: 'Line the barcode up inside the box' },
   { id: 'price_tag', label: 'Price tag', hint: 'Fill the frame with the shelf tag' },
+  { id: 'recipe', label: 'Recipe', hint: 'Photograph a recipe page, or pick screenshots' },
 ];
 const MAX_PARTS = 4;
 
@@ -24,8 +26,9 @@ export function Scan() {
   const { items } = useReadyHousehold();
   const [mode, setMode] = useState<Mode>(() => {
     const m = params.get('mode') ?? localStorage.getItem('gp.scanMode');
-    return m === 'barcode' || m === 'price_tag' ? m : 'receipt';
+    return m === 'barcode' || m === 'price_tag' || m === 'recipe' ? m : 'receipt';
   });
+  const multi = mode === 'receipt' || mode === 'recipe';
   const [camera, setCamera] = useState<Camera>('starting');
   const [torch, setTorch] = useState<boolean | null>(null); // null = not supported
   const [shots, setShots] = useState<PreparedImage[]>([]);
@@ -103,6 +106,7 @@ export function Scan() {
   }, [mode, camera, barcode, typing]);
 
   function pickMode(m: Mode) {
+    if (m !== mode) setShots([]);
     setMode(m);
     setError(null);
     localStorage.setItem('gp.scanMode', m);
@@ -132,6 +136,17 @@ export function Scan() {
       } finally {
         setBusy(null);
       }
+    } else if (mode === 'recipe') {
+      setBusy('Reading the recipe…');
+      try {
+        const recipe = await readRecipe({ images });
+        const source = `from ${images.length > 1 ? `${images.length} photos` : 'a photo'}`;
+        navigate('/meals/dishes', { replace: true, state: { recipe: { recipe, source } } });
+      } catch (e) {
+        setError(errorText(e));
+      } finally {
+        setBusy(null);
+      }
     } else if (mode === 'price_tag') {
       setBusy('Reading the price tag…');
       try {
@@ -155,8 +170,8 @@ export function Scan() {
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
     try {
-      const imgs = await Promise.all([...files].slice(0, mode === 'receipt' ? MAX_PARTS : 1).map(prepareFile));
-      if (mode === 'receipt') setShots((s) => [...s, ...imgs].slice(0, MAX_PARTS));
+      const imgs = await Promise.all([...files].slice(0, multi ? MAX_PARTS : 1).map(prepareFile));
+      if (multi) setShots((s) => [...s, ...imgs].slice(0, MAX_PARTS));
       else void read(imgs);
     } catch {
       setError("Couldn't open that photo.");
@@ -169,7 +184,9 @@ export function Scan() {
   const hint =
     mode === 'receipt' && shots.length
       ? `${shots.length} photo${shots.length > 1 ? 's' : ''}. Long receipt? Take the next part, top to bottom.`
-      : current.hint;
+      : mode === 'recipe' && shots.length
+        ? `${shots.length} photo${shots.length > 1 ? 's' : ''}. More pages? Take the next one, in order.`
+        : current.hint;
 
   return (
     <div className="camera" aria-label="Scan">
@@ -235,7 +252,7 @@ export function Scan() {
         ) : (
           <button
             className="shutter"
-            aria-label={mode === 'receipt' ? (shots.length ? 'Take the next part' : 'Take photo') : 'Take photo of the price tag'}
+            aria-label={multi ? (shots.length ? 'Take the next part' : 'Take photo') : 'Take photo of the price tag'}
             onClick={shoot}
             disabled={camera !== 'on' || !!busy || shots.length >= MAX_PARTS}
           >
@@ -243,7 +260,7 @@ export function Scan() {
           </button>
         )}
 
-        {mode === 'receipt' && shots.length > 0 ? (
+        {multi && shots.length > 0 ? (
           <button className="cam-btn primary" onClick={() => void read(shots)} disabled={!!busy}>
             Read
           </button>
@@ -251,12 +268,16 @@ export function Scan() {
           <button className="cam-btn" aria-label="Past trips" onClick={() => navigate('/trips')}>
             <Icon name="history" size={20} />
           </button>
+        ) : mode === 'recipe' ? (
+          <button className="cam-btn" aria-label="Paste a recipe link" onClick={() => navigate('/meals/dishes', { replace: true, state: { addRecipe: true } })}>
+            <Icon name="link" size={20} />
+          </button>
         ) : (
           <span />
         )}
       </div>
 
-      <input ref={fileRef} type="file" accept="image/*" multiple={mode === 'receipt'} hidden onChange={(e) => void onFiles(e.target.files)} />
+      <input ref={fileRef} type="file" accept="image/*" multiple={multi} hidden onChange={(e) => void onFiles(e.target.files)} />
 
       {busy && (
         <div className="camera__busy" role="status" aria-live="polite">

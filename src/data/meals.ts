@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { cached, remember } from '../lib/screenCache';
 import { bestMatches } from '../lib/match';
+import { fetchAll } from '../lib/fetchAll';
 import { supabase } from '../lib/supabase';
 import { useActions } from './actions';
 import { useReadyHousehold } from './HouseholdContext';
@@ -111,9 +112,17 @@ export function linkIngredients(names: string[], items: Item[]): MealIngredient[
     });
 }
 
-/** Past meal titles, most recent first, for quick re-planning. */
-/** One dish you've planned or cooked, with the most complete version of it (most steps, then most ingredients). */
-export interface Dish { key: string; title: string; best: Meal; times: number; last: string }
+/** One dish you've planned, cooked or saved, with the most complete version of it (most steps, then most ingredients). */
+export interface Dish {
+  key: string;
+  title: string;
+  best: Meal;
+  /** Times it was on the calendar (a saved recipe doesn't count). */
+  times: number;
+  last: string;
+  /** Only ever saved from a link or photo, never planned. */
+  savedOnly: boolean;
+}
 
 export function allDishes(meals: Meal[]): Dish[] {
   const by = new Map<string, Dish>();
@@ -121,17 +130,29 @@ export function allDishes(meals: Meal[]): Dish[] {
   for (const m of meals) {
     if (m.status === 'skipped' || !m.title.trim()) continue;
     const key = m.title.trim().toLowerCase();
+    const saved = m.status === 'saved';
     const d = by.get(key);
-    if (!d) { by.set(key, { key, title: m.title.trim(), best: m, times: 1, last: m.date }); continue; }
-    d.times++;
+    if (!d) { by.set(key, { key, title: m.title.trim(), best: m, times: saved ? 0 : 1, last: m.date, savedOnly: saved }); continue; }
+    if (!saved) d.times++;
+    d.savedOnly = d.savedOnly && saved;
     if (m.date > d.last) { d.last = m.date; d.title = m.title.trim(); }
     if (score(m) > score(d.best)) d.best = m;
   }
   return [...by.values()].sort((a, b) => b.last.localeCompare(a.last));
 }
 
+// The full meal history (kept while the app is open). Saving or changing a meal patches it, so Your dishes stays current.
+const allMealsListeners = new Set<() => void>();
+function patchAllMeals(householdId: string, change: (ms: Meal[]) => Meal[]) {
+  const key = `all-meals:${householdId}`;
+  const now = cached<Meal[]>(key);
+  if (!now) return;
+  remember(key, change(now));
+  allMealsListeners.forEach((f) => f());
+}
+
 /**
- * Every dish ever planned. The app only keeps the last 3 weeks of meals loaded, so this fetches the
+ * Every dish ever planned or saved. The app only keeps the last 3 weeks of meals loaded, so this fetches the
  * full history once (kept while the app is open) and merges in the loaded meals, which are fresher.
  */
 export function useAllDishes(): Dish[] {
@@ -140,9 +161,12 @@ export function useAllDishes(): Dish[] {
   const [older, setOlder] = useState<Meal[]>(() => cached<Meal[]>(key) ?? []);
   useEffect(() => {
     let live = true;
-    void supabase?.from('meals').select('*').eq('household_id', household.id).order('date', { ascending: false }).limit(2000)
-      .then(({ data }) => { if (live && data) setOlder(remember(key, data as Meal[])); });
-    return () => { live = false; };
+    const sync = () => { if (live) setOlder(cached<Meal[]>(key) ?? []); };
+    allMealsListeners.add(sync);
+    void fetchAll<Meal>((a, b) => db().from('meals').select('*').eq('household_id', household.id).order('date', { ascending: false }).order('id').range(a, b), 5000)
+      .then((data) => { if (live) setOlder(remember(key, data)); })
+      .catch(() => {});
+    return () => { live = false; allMealsListeners.delete(sync); };
   }, [household.id, key]);
   return useMemo(() => {
     const byId = new Map(older.map((m) => [m.id, m]));
@@ -199,11 +223,32 @@ export function useMealActions() {
           setMeals((ms) => ms.map((m) => (m.id === existing.id ? existing : m)));
           throw e;
         }
+        patchAllMeals(hid, (ms) => ms.map((m) => (m.id === existing.id ? next : m)));
         return next;
       }
       const meal = check(await db().from('meals').insert({ household_id: hid, ...row, status: 'planned' }).select().single()) as Meal;
       setMeals((ms) => [...ms, meal]);
+      patchAllMeals(hid, (ms) => [meal, ...ms]);
       return meal;
+    }
+
+    /** Keeps a recipe read from a link or photo in Your dishes (status 'saved': not on the calendar). */
+    async function saveRecipe(input: Omit<MealInput, 'date'>): Promise<Meal> {
+      const row = { household_id: hid, date: dayKey(new Date()), title: input.title.trim(), notes: input.notes?.trim() || null, servings: input.servings, ingredients: input.ingredients, status: 'saved' };
+      const r = await db().from('meals').insert(row).select().single();
+      if (r.error) {
+        if (r.error.code === '23514') throw new Error('Saving recipes needs a one-time database update: paste saved-recipes.sql into the Supabase SQL editor.');
+        throw Object.assign(new Error(r.error.message), { code: r.error.code });
+      }
+      const meal = r.data as Meal;
+      patchAllMeals(hid, (ms) => [meal, ...ms]);
+      return meal;
+    }
+
+    /** Takes a saved recipe out of Your dishes (planned and cooked meals stay). */
+    async function removeRecipe(meal: Meal) {
+      check(await db().from('meals').delete().eq('id', meal.id).eq('status', 'saved'));
+      patchAllMeals(hid, (ms) => ms.filter((m) => m.id !== meal.id));
     }
 
     /**
@@ -233,6 +278,7 @@ export function useMealActions() {
         setMeals((ms) => [...ms, meal]);
         throw e;
       }
+      patchAllMeals(hid, (ms) => ms.filter((m) => m.id !== meal.id));
     }
 
     /** Moves a meal to another day; whatever was planned there moves to this meal's day. */
@@ -266,6 +312,6 @@ export function useMealActions() {
       return added;
     }
 
-    return { saveMeal, setStatus, removeMeal, swapDays, addMissingToList };
+    return { saveMeal, saveRecipe, removeRecipe, setStatus, removeMeal, swapDays, addMissingToList };
   }, [hid, items, entries, meals, setMeals, actions]);
 }

@@ -1079,3 +1079,24 @@ body.cooking .bottom-nav { visibility: hidden; }
 .snap-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-weight: 600; font-size: 15px; }
 .snap-row__text small { font-weight: 500; font-size: 12px; color: var(--md-on-surface-variant); }
 .snap-row .btn { min-height: 38px; padding: 0 14px; }
+
+/* Add a recipe (link or photos) */
+.recipe-pick { display: flex; flex-direction: column; gap: 12px; }
+.recipe-or { display: flex; align-items: center; gap: 12px; margin: 4px 0; color: var(--md-on-surface-variant); font-size: 13px; }
+.recipe-or::before, .recipe-or::after { content: ''; flex: 1; height: 1px; background: rgba(127, 127, 127, .22); }
+.recipe-thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+.recipe-thumbs .shots__thumb { width: 64px; height: 84px; border-radius: 14px; overflow: hidden; border: 0; padding: 0; position: relative; }
+.recipe-thumbs .shots__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.recipe-photo-actions { display: flex; flex-direction: column; gap: 8px; }
+.recipe-photo-actions .btn { gap: 8px; }
+.recipe-tip { font-size: 13px; line-height: 1.45; margin: 0; }
+.recipe-reading { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 0 36px; text-align: center; }
+.recipe-reading .spinner { border-color: color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent); }
+.recipe-reading p { margin: 0; font-weight: 600; }
+.recipe-reading small { color: var(--md-on-surface-variant); }
+.ing-line__amount { display: block; font-size: 13px; color: var(--md-on-surface-variant); margin-top: 1px; }
+.ing-line__drop { flex: none; width: 30px; height: 30px; margin: -4px -6px -4px 0; border: 0; border-radius: 50%; background: transparent; color: var(--md-on-surface-variant); display: flex; align-items: center; justify-content: center; }
+.ing-line__drop:active { background: rgba(127, 127, 127, .16); }
+.pantry-dock__add--sm { width: 56px; height: 56px; }
+.cook__amount { opacity: .7; font-weight: 400; }
+.ing-line--missing .ing-line__amount { color: var(--md-on-surface-variant); font-weight: 400; }

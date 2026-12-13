@@ -91,3 +91,5 @@ npm run build   # typecheck + production build
 ## Daily snapshots (optional)
 
 Supabase → **SQL Editor** → paste all of `supabase/migrations/20261213000000_snapshots.sql` → **Run**. Kusina then saves a copy of your data every night at 3 AM (Manila) and keeps 14 days; Settings › Your data › Back up and restore lists them with a Roll back button. It needs pg_cron, which the Reminders setup already turned on.
+
+Saved recipes (Your dishes › + reads a recipe link or screenshots): Supabase → **SQL Editor** → paste `supabase/migrations/20261213010000_saved_recipes.sql` → **Run**. It lets a meal have status `saved` (kept in Your dishes, not on the calendar).

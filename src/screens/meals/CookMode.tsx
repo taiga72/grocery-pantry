@@ -1,3 +1,4 @@
+import type { Meal } from '../../data/types';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import { useSnackbar } from '../../components/Snackbar';
@@ -23,11 +24,13 @@ interface RunningTimer {
 type Page = { kind: 'prep' } | { kind: 'step'; n: number; text: string; timers: CookTimer[] } | { kind: 'done' } | { kind: 'none' };
 
 /** Full-screen, step-by-step cooking: one big step at a time, timers found in the step text, screen kept awake. */
-export function CookMode({ mealId, onClose }: { mealId: string; onClose: () => void }) {
+/** `fallback` is used when the meal isn't among the loaded weeks (an older dish or a saved recipe). */
+export function CookMode({ mealId, fallback, onClose }: { mealId: string; fallback?: Meal; onClose: () => void }) {
   const { meals, items, entries } = useReadyHousehold();
   const mealActions = useMealActions();
   const snack = useSnackbar();
-  const meal = meals.find((m) => m.id === mealId);
+  const [written, setWritten] = useState<Meal | null>(null);
+  const meal = written ?? meals.find((m) => m.id === mealId) ?? fallback;
   const { summary, steps } = useMemo(() => parseSteps(meal?.notes), [meal?.notes]);
   const pages = useMemo<Page[]>(() => {
     if (!meal) return [];
@@ -150,7 +153,7 @@ export function CookMode({ mealId, onClose }: { mealId: string; onClose: () => v
     try {
       const r = await writeRecipeSteps(meal.title, meal.ingredients.map((i) => i.name), meal.servings);
       const head = summary ?? (r.minutes ? `${Math.round(r.minutes)} min` : null);
-      await mealActions.saveMeal({ date: meal.date, title: meal.title, notes: stepsToNotes(head, r.steps), servings: meal.servings, ingredients: meal.ingredients }, meal);
+      setWritten(await mealActions.saveMeal({ date: meal.date, title: meal.title, notes: stepsToNotes(head, r.steps), servings: meal.servings, ingredients: meal.ingredients }, meal));
       setAt(0);
     } catch (e) {
       snack(errorText(e));
@@ -236,7 +239,7 @@ export function CookMode({ mealId, onClose }: { mealId: string; onClose: () => v
                   <li key={i}>
                     <button type="button" aria-pressed={on} onClick={() => setTicked((t) => { const n = new Set(t); if (on) n.delete(i); else n.add(i); return n; })}>
                       <span className="cook__tick" aria-hidden="true">{on && <Icon name="check" size={16} strokeWidth={3} />}</span>
-                      <span>{ing.name}</span>
+                      <span>{ing.name}{ing.amount && <span className="cook__amount"> · {ing.amount}</span>}</span>
                       {s === 'missing' && <small>Missing</small>}
                       {s === 'list' && <small>On your list</small>}
                     </button>
@@ -317,7 +320,7 @@ export function CookMode({ mealId, onClose }: { mealId: string; onClose: () => v
             <span className="sheet__handle" aria-hidden="true" />
             <h3>Ingredients</h3>
             <ul>
-              {meal.ingredients.map((ing, i) => <li key={i}>{ing.name}</li>)}
+              {meal.ingredients.map((ing, i) => <li key={i}>{ing.name}{ing.amount && <span className="cook__amount"> · {ing.amount}</span>}</li>)}
             </ul>
             <button type="button" className="btn tonal" onClick={() => setShowIngs(false)}>Back to step</button>
           </section>
