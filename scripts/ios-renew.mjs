@@ -30,9 +30,9 @@ export function renewDue(expiresAt, now, days = 2) {
   return !expiresAt || expiresAt.getTime() - now.getTime() < days * DAY
 }
 
-/** A signing profile for Kusina (its application-identifier is TEAM.com.kimsantiago.kusina). */
+/** A signing profile for Kusina or its share sheet (application-identifier TEAM.com.kimsantiago.kusina[.share]). */
 export function isKusinaProfile(appId) {
-  return /^[A-Z0-9]+\.com\.kimsantiago\.kusina$/.test(appId)
+  return /^[A-Z0-9]+\.com\.kimsantiago\.kusina(\.share)?$/.test(appId)
 }
 
 /** KEY=value lines; comments, blanks and surrounding quotes dropped. */

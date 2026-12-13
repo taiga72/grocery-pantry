@@ -13,14 +13,23 @@ native-app work in Claude Code on Kim's Mac.
   `ios/App/App/WebAuthPlugin.swift`, redirect `com.kimsantiago.kusina://auth` is in Supabase's Redirect URLs),
   6 (icon, splash). Reminders: the app schedules its own daily reminder for the next 7 days
   (`@capacitor/local-notifications`, `src/lib/appReminders.ts`), as of the last time it was opened; no server push.
-- Not done (need the paid account): share extension, APNs reminders, TestFlight. JillianJ's phone: not for now.
+- Share sheet: "Kusina" appears when sharing a web link or photos from any app. The `KusinaShare` extension
+  (`ios/App/KusinaShare/`, bundle id `com.kimsantiago.kusina.share`) saves the link or the first 4 photos in the
+  App Group `group.com.kimsantiago.kusina` and opens Kusina; `ShareInboxPlugin.swift` hands it to the web side
+  (`src/lib/shareInbox.ts`), which opens Add a recipe on Your dishes. Design:
+  `docs/superpowers/specs/2026-12-13-kusina-share-sheet-design.md`.
+- Not done (need the paid account): APNs reminders, TestFlight. JillianJ's phone: not for now.
 
 ## Installing and the 7-day renewal
 - `KUSINA_DEVICE=Burpee KUSINA_TEAM=<team id> npm run ios:phone` builds and installs from this folder.
   The team id is never committed (the repo is public); don't pick a team in Xcode's Signing tab, as that
   writes it into `project.pbxproj`.
+- **One exception, done once on 2026-12-13:** on the free account the build tools can't attach the App Group to the
+  signing profiles, so it was ticked by hand in Xcode (Signing & Capabilities → App Groups →
+  `group.com.kimsantiago.kusina`, for both the App and KusinaShare targets). That writes `DEVELOPMENT_TEAM` lines
+  into `project.pbxproj`: delete them before committing (`tests/ios-shell.test.ts` fails while they're there).
 - The renewer (`scripts/ios-renew.mjs`, LaunchAgent `com.kimsantiago.kusina.renew`) runs at 9:20, 21:20 and
-  login. Under 2 days left, it builds GitHub's `main` in a private worktree
+  login. It renews both signing profiles, the app's and the share sheet's. Under 2 days left, it builds GitHub's `main` in a private worktree
   (`~/Library/Application Support/KusinaRenew/checkout`) and reinstalls on Burpee. Its settings
   (`KUSINA_TEAM`, `VITE_*`) are in `~/Library/Application Support/KusinaRenew/.env`; log at
   `~/Library/Logs/kusina-renew.log`. On / off / check now: `npm run ios:renew:on` (with `KUSINA_DEVICE`),

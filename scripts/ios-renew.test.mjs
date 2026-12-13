@@ -21,6 +21,7 @@ describe('when to renew', () => {
 describe('which signing profiles are Kusina’s', () => {
   it('only Kusina’s, never Kita’s or Tally’s', () => {
     expect(isKusinaProfile('ABCDE12345.com.kimsantiago.kusina')).toBe(true)
+    expect(isKusinaProfile('ABCDE12345.com.kimsantiago.kusina.share')).toBe(true)
     expect(isKusinaProfile('ABCDE12345.com.kimsantiago.tally')).toBe(false)
     expect(isKusinaProfile('ABCDE12345.app.kita.finance')).toBe(false)
     expect(isKusinaProfile('ABCDE12345.com.kimsantiago.kusina.extra')).toBe(false)
