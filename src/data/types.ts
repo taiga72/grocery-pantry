@@ -146,6 +146,8 @@ export interface MealIngredient {
   item_id: string | null;
   /** How much, as the recipe says it ("500 g", "2 tbsp"). Only recipes read from a link or photo have it. */
   amount?: string | null;
+  /** A swap you accepted: this pantry item stands in for the ingredient. */
+  use?: { name: string; item_id: string | null; how: string | null } | null;
 }
 
 export interface Meal {

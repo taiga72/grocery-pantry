@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Icon } from '../../components/Icon';
 import { useSnackbar } from '../../components/Snackbar';
@@ -9,6 +9,7 @@ import { stepsToNotes } from '../../lib/cooking';
 import { errorText } from '../../lib/errors';
 import { prepareFile, type PreparedImage } from '../../lib/image';
 import { readRecipe, type ParsedRecipe } from '../../lib/scanApi';
+import { IngredientList } from './IngredientList';
 
 const MAX_PHOTOS = 4;
 
@@ -122,21 +123,18 @@ function RecipeReview({ start, onBack, onClose, onSaved }: { start: RecipeStart;
   const snack = useSnackbar();
   const { recipe, source } = start;
   const [title, setTitle] = useState(recipe.title.trim());
-  const [dropped, setDropped] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Link each ingredient to a pantry item by name, so it shows Have it / On your list / Missing.
-  const linked = useMemo<(MealIngredient & { i: number })[]>(() => {
-    const names = linkIngredients(recipe.ingredients.map((x) => x.name), items);
-    return names.map((n, i) => ({ ...n, amount: recipe.ingredients[i]?.amount ?? null, i })).filter((x) => x.name);
-  }, [recipe.ingredients, items]);
-  const kept = linked.filter((x) => !dropped.has(x.i));
-  const states = kept.map((ing) => ingredientState(ing, items, entries).state);
+  const [ingredients, setIngredients] = useState<MealIngredient[]>(() => {
+    const linked = linkIngredients(recipe.ingredients.map((x) => x.name), items);
+    return linked.map((n, i) => ({ ...n, amount: recipe.ingredients[i]?.amount ?? null })).filter((x) => x.name);
+  });
+  const states = ingredients.map((ing) => ingredientState(ing, items, entries).state);
   const missing = states.filter((s) => s === 'missing').length;
   const onList = states.filter((s) => s === 'list').length;
   const status = missing ? `${missing} missing` : onList ? `${onList} on your list` : 'you have everything';
-  const ingredients: MealIngredient[] = kept.map(({ name, item_id, amount }) => ({ name, item_id, amount }));
   const meta = [recipe.servings ? `Makes ${Math.round(recipe.servings)}` : null, recipe.minutes ? `${Math.round(recipe.minutes)} min` : null, source].filter(Boolean).join(' · ');
   const summary = [recipe.minutes ? `${Math.round(recipe.minutes)} min` : null, source].filter(Boolean).join(' · ');
 
@@ -174,23 +172,10 @@ function RecipeReview({ start, onBack, onClose, onSaved }: { start: RecipeStart;
       </label>
       {meta && <p className="meal-details__meta" style={{ margin: 0 }}>{meta}</p>}
       <section className="meal-details__section" aria-label="Ingredients">
-        <h3>Ingredients{kept.length ? ` · ${status}` : ''}</h3>
-        {kept.length ? (
-          <ul className="meal-details__ings">
-            {kept.map((ing, k) => {
-              const state = states[k];
-              return (
-                <li key={ing.i} className={`ing-line ing-line--${state}`}>
-                  <span className="ing-line__mark" aria-hidden="true"><Icon name={state === 'pantry' ? 'check' : state === 'list' ? 'cart' : 'plus'} size={14} strokeWidth={2.6} /></span>
-                  <span className="ing-line__name">{ing.name}{ing.amount && <small className="ing-line__amount">{ing.amount}</small>}</span>
-                  <small>{state === 'pantry' ? 'Have it' : state === 'list' ? 'On your list' : 'Missing'}</small>
-                  <button type="button" className="ing-line__drop" aria-label={`Leave out ${ing.name}`} onClick={() => setDropped((d) => new Set(d).add(ing.i))}>
-                    <Icon name="close" size={16} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+        <h3>Ingredients{ingredients.length ? ` · ${status}` : ''}</h3>
+        {ingredients.length ? (
+          <IngredientList title={title} ingredients={ingredients} onChange={setIngredients}
+            onDrop={(i) => setIngredients((xs) => xs.filter((_, j) => j !== i))} />
         ) : <p className="muted" style={{ margin: 0 }}>No ingredients were found.</p>}
         {missing > 0 && (
           <button type="button" className="btn tonal" onClick={() => void addMissing()} disabled={busy} style={{ marginTop: 10 }}>

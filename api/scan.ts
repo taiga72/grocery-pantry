@@ -15,6 +15,7 @@
  *   { mode: 'barcode',   code: string }
  *   { mode: 'recipe_steps', title, ingredients?: string[], servings? }  -> { minutes, steps[] }
  *   { mode: 'recipe', url } or { mode: 'recipe', images }  -> a recipe read from a web page or photos/screenshots
+ *   { mode: 'swaps', dish, missing: string[], pantry: string[] }  -> { swaps: [{ missing, use[], how }] } from the pantry
  *   { mode: 'meal_ideas', pantry: [{ name, qty?, expires? }], recent?: string[], wish?: string }
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -115,7 +116,16 @@ export const RecipeSchema = z.object({
   steps: z.array(z.string()).describe('The recipe steps in order, one action or two per step. Empty if the recipe has no method.'),
 });
 
+export const SwapsSchema = z.object({
+  swaps: z.array(z.object({
+    missing: z.string().describe('The missing ingredient, exactly as given'),
+    use: z.array(z.string()).describe('Pantry items to use instead, copied exactly from the pantry list'),
+    how: z.string().describe('One short line on how to use them, e.g. "Use the same amount of light soy sauce plus a pinch of salt"'),
+  })),
+});
+
 export type ParsedReceipt = z.infer<typeof ReceiptSchema>;
+export type Swaps = z.infer<typeof SwapsSchema>;
 export type ParsedRecipe = z.infer<typeof RecipeSchema>;
 export type RecipeSteps = z.infer<typeof RecipeStepsSchema>;
 export type MealIdeas = z.infer<typeof MealIdeasSchema>;
@@ -165,6 +175,22 @@ and whenever a step involves waiting (boiling, simmering, frying, resting, bakin
 with a unit, e.g. "Simmer for 15 minutes". Ingredient names are short shopping-list names in English, keeping common
 Filipino names (kangkong, calamansi, sitaw, patis); put the amount and prep ("minced", "cut into cubes") in amount.
 If the text or photos hold no recipe, set found to false.`;
+
+const SWAP_SYSTEM = `You help a home cook in Cebu, Philippines make a dish with what they already have.
+For each missing ingredient, suggest a swap ONLY from their pantry list, and only when it works for that dish
+(light soy sauce for soy sauce, patis for fish sauce, calamansi for lemon, evaporated milk for cream in a sauce).
+Copy pantry names exactly. Basic water is always available. Leave out a missing ingredient when nothing in the pantry
+is a fair swap; don't stretch (no ketchup for tomatoes in sinigang). Keep each "how" to one short, practical line.`;
+
+export function swapsText(dish: string, missing: string[], pantry: string[]): string {
+  const clean = (xs: string[], n: number) => xs.filter((x) => typeof x === 'string' && x.trim()).slice(0, n).map((x) => `- ${x.trim().slice(0, 80)}`);
+  return [
+    `Dish: ${dish.trim().slice(0, 120) || 'a home-cooked dish'}`,
+    `Missing:\n${clean(missing, 30).join('\n')}`,
+    `Pantry (what they have):\n${clean(pantry, 250).join('\n') || '(nothing recorded)'}`,
+    'Suggest swaps from the pantry for the missing ingredients.',
+  ].join('\n\n');
+}
 
 export function recipeStepsText(title: string, ingredients: string[] = [], servings: number | null = null): string {
   const ings = ingredients.filter((x) => typeof x === 'string' && x.trim()).slice(0, 40).map((x) => `- ${x.trim().slice(0, 80)}`);
@@ -510,6 +536,37 @@ export async function readRecipeClaude(client: ClaudeLike, text: string, images:
   return response.parsed_output as ParsedRecipe;
 }
 
+export async function swapsGemini(ai: GeminiLike, text: string, model = GEMINI_MODEL): Promise<Swaps> {
+  const response = await ai.models.generateContent({
+    model,
+    contents: [{ role: 'user', parts: [{ text }] }],
+    config: { systemInstruction: SWAP_SYSTEM, responseMimeType: 'application/json', responseJsonSchema: geminiSchema(SwapsSchema) },
+  });
+  let json: unknown;
+  try {
+    json = JSON.parse(response.text ?? '');
+  } catch {
+    throw new ScanError(502, "Couldn't look for swaps. Try again.");
+  }
+  const parsed = SwapsSchema.safeParse(json);
+  if (!parsed.success) throw new ScanError(502, "Couldn't look for swaps. Try again.");
+  return parsed.data;
+}
+
+export async function swapsClaude(client: ClaudeLike, text: string): Promise<Swaps> {
+  const response = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: 4000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: betaZodOutputFormat(SwapsSchema) },
+    system: SWAP_SYSTEM,
+    messages: [{ role: 'user', content: text }],
+  });
+  if (response.stop_reason === 'refusal' || !response.parsed_output) throw new ScanError(502, "Couldn't look for swaps. Try again.");
+  return response.parsed_output as Swaps;
+}
+
 export async function recipeStepsClaude(client: ClaudeLike, text: string): Promise<RecipeSteps> {
   const response = await client.beta.messages.parse({
     model: MODEL,
@@ -601,10 +658,25 @@ export async function POST(request: Request): Promise<Response> {
     if (mode === 'barcode') {
       return json(await lookupBarcode(String(body.code ?? '').trim()));
     }
-    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'product' && mode !== 'products' && mode !== 'meal_ideas' && mode !== 'recipe_steps' && mode !== 'recipe') throw new ScanError(400, 'Unknown scan mode.');
+    if (mode !== 'receipt' && mode !== 'price_tag' && mode !== 'product' && mode !== 'products' && mode !== 'meal_ideas' && mode !== 'recipe_steps' && mode !== 'recipe' && mode !== 'swaps') throw new ScanError(400, 'Unknown scan mode.');
     const geminiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
     if (!geminiKey && !process.env.ANTHROPIC_API_KEY) {
       throw new ScanError(503, 'Receipt reading is not set up yet: add GEMINI_API_KEY in Vercel and redeploy.');
+    }
+    if (mode === 'swaps') {
+      const missing = Array.isArray(body.missing) ? (body.missing as string[]) : [];
+      const pantry = Array.isArray(body.pantry) ? (body.pantry as string[]) : [];
+      if (!missing.length) return json({ mode, result: { swaps: [] } });
+      const text = swapsText(typeof body.dish === 'string' ? body.dish : '', missing, pantry);
+      const result = geminiKey
+        ? await swapsGemini(new GoogleGenAI({ apiKey: geminiKey }), text, process.env.GEMINI_MODEL || GEMINI_MODEL)
+        : await swapsClaude(new Anthropic(), text);
+      // Keep only swaps that name real pantry items.
+      const have = new Set(pantry.map((p) => p.trim().toLowerCase()));
+      result.swaps = result.swaps
+        .map((x) => ({ ...x, use: x.use.filter((u) => have.has(u.trim().toLowerCase())) }))
+        .filter((x) => x.use.length);
+      return json({ mode, result });
     }
     if (mode === 'recipe') {
       const fromLink = body.url != null;

@@ -1,13 +1,16 @@
 import { BottomSheet } from '../../components/BottomSheet';
 import { Icon } from '../../components/Icon';
 import { ingredientState } from '../../data/meals';
-import type { Item, ListEntry, Meal } from '../../data/types';
+import { IngredientList } from './IngredientList';
+import type { Item, ListEntry, Meal, MealIngredient } from '../../data/types';
 import { parseSteps } from '../../lib/cooking';
 
 /** Everything about one planned dish: ingredients, steps, and the actions. Opens from the compact meal card. */
-export function MealDetailsSheet({ meal, when, items, entries, busy, onCook, onMove, onEdit, onAddMissing, onClose }: {
+export function MealDetailsSheet({ meal, when, items, entries, busy, onCook, onMove, onEdit, onAddMissing, onIngredients, onClose }: {
   meal: Meal; when: string; items: Item[]; entries: ListEntry[]; busy: boolean;
   onCook: () => void; onMove: () => void; onEdit: () => void; onAddMissing: () => void; onClose: () => void;
+  /** Saves ingredient changes (an accepted swap). */
+  onIngredients?: (next: MealIngredient[]) => void;
 }) {
   const { summary, steps } = parseSteps(meal.notes);
   const ings = meal.ingredients.map((ing) => ({ ing, state: ingredientState(ing, items, entries).state }));
@@ -26,15 +29,7 @@ export function MealDetailsSheet({ meal, when, items, entries, busy, onCook, onM
       {ings.length > 0 && (
         <section className="meal-details__section" aria-label="Ingredients">
           <h3>Ingredients</h3>
-          <ul className="meal-details__ings">
-            {ings.map(({ ing, state }, i) => (
-              <li key={i} className={`ing-line ing-line--${state}`}>
-                <span className="ing-line__mark" aria-hidden="true"><Icon name={state === 'pantry' ? 'check' : state === 'list' ? 'cart' : 'plus'} size={14} strokeWidth={2.6} /></span>
-                <span className="ing-line__name">{ing.name}{ing.amount && <small className="ing-line__amount">{ing.amount}</small>}</span>
-                <small>{state === 'pantry' ? 'Have it' : state === 'list' ? 'On your list' : 'Missing'}</small>
-              </li>
-            ))}
-          </ul>
+          <IngredientList title={meal.title} ingredients={meal.ingredients} onChange={onIngredients} />
           {missing > 0 && (
             <button type="button" className="btn tonal" disabled={busy} style={{ alignSelf: 'flex-start' }} onClick={onAddMissing}>
               <Icon name="cart" size={18} />Add {missing === 1 ? 'the missing one' : `${missing} missing`} to your list

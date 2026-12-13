@@ -57,16 +57,74 @@ function linkedItem(ing: MealIngredient, items: Item[]): Item | undefined {
   return live.find((i) => i.name.toLowerCase() === ing.name.trim().toLowerCase());
 }
 
-export function ingredientState(ing: MealIngredient, items: Item[], entries: ListEntry[]): { state: IngredientState; item?: Item } {
-  const item = linkedItem(ing, items);
-  if (item) {
-    // In stock wins over "on list": the list entry is for restocking.
-    if (item.stock_qty != null && item.stock_qty > 0) return { state: 'pantry', item };
-    // Not counted: bought in the last two weeks counts as having it.
-    if (item.stock_qty == null && boughtWithin(item, 14)) return { state: 'pantry', item };
-    if (pendingEntry(entries, item.id)) return { state: 'list', item };
-    return { state: 'missing', item };
+export interface IngredientCheck {
+  state: IngredientState;
+  item?: Item;
+  /** The pantry item that stands in: a close variant ("Light soy sauce" for soy sauce) or an accepted swap. */
+  via?: Item;
+}
+
+/** In the pantry now: counted and above zero, or not counted and bought in the last two weeks. */
+export function haveItem(item: Item): boolean {
+  if (item.archived) return false;
+  if (item.stock_qty != null) return item.stock_qty > 0;
+  return boughtWithin(item, 14);
+}
+
+// Words that make a different ingredient when they come in front: coconut milk isn't milk, sweet potato isn't potato.
+const DIFFERENT = new Set(['coconut', 'almond', 'oat', 'soy', 'soya', 'peanut', 'chocolate', 'ice', 'sour', 'baking', 'cream', 'sesame', 'condensed',
+  'corn', 'sweet', 'green', 'spring', 'bell', 'garlic', 'onion', 'fish', 'oyster', 'hot', 'chili', 'chilli', 'rice', 'glutinous', 'malagkit', 'sweetened']);
+
+function singular(w: string): string {
+  if (w.length <= 3) return w;
+  if (w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+  if (w.endsWith('oes')) return w.slice(0, -2);
+  if (/(ch|sh|ss|x)es$/.test(w)) return w.slice(0, -2);
+  if (w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
+  return w;
+}
+
+/** "Bananas (lakatan)" → ['banana'] ; "Light Soy-Sauce" → ['light', 'soy', 'sauce']. */
+export function nameWords(name: string): string[] {
+  return name.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter(Boolean).map(singular);
+}
+
+/**
+ * True when one name is the other with describing words in front: "light soy sauce" ~ "soy sauce",
+ * "red onions" ~ "onion". The shorter name must be the end of the longer one (the thing itself),
+ * and none of the extra words may turn it into another ingredient (coconut milk, sweet potato).
+ */
+export function closeNames(a: string, b: string): boolean {
+  const x = nameWords(a), y = nameWords(b);
+  if (!x.length || !y.length) return false;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (!short.some((w) => w.length >= 3)) return false;
+  const tail = long.slice(long.length - short.length);
+  if (tail.join(' ') !== short.join(' ')) return false;
+  return long.slice(0, long.length - short.length).every((w) => !DIFFERENT.has(w));
+}
+
+/** The pantry item you have that's a close variant of this ingredient (fewest extra words wins). */
+export function closeItem(name: string, items: Item[], skipId?: string): Item | undefined {
+  const n = nameWords(name).length;
+  return items
+    .filter((i) => i.id !== skipId && haveItem(i) && closeNames(name, i.name))
+    .sort((a, b) => Math.abs(nameWords(a.name).length - n) - Math.abs(nameWords(b.name).length - n))[0];
+}
+
+export function ingredientState(ing: MealIngredient, items: Item[], entries: ListEntry[]): IngredientCheck {
+  // An accepted swap: the swap item stands in while you have it.
+  if (ing.use?.item_id) {
+    const u = items.find((i) => i.id === ing.use!.item_id);
+    if (u && haveItem(u)) return { state: 'pantry', item: u, via: u };
   }
+  const item = linkedItem(ing, items);
+  // In stock wins over "on list": the list entry is for restocking.
+  if (item && haveItem(item)) return { state: 'pantry', item, via: nameWords(item.name).join(' ') === nameWords(ing.name).join(' ') ? undefined : item };
+  // A close variant you have counts too (light soy sauce for soy sauce).
+  const near = closeItem(ing.name, items, item?.id);
+  if (near) return { state: 'pantry', item: near, via: near };
+  if (item) return { state: pendingEntry(entries, item.id) ? 'list' : 'missing', item };
   const name = ing.name.trim().toLowerCase();
   if (entries.some((e) => !e.checked_at && e.name.toLowerCase() === name)) return { state: 'list' };
   return { state: 'missing' };

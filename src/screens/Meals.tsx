@@ -339,7 +339,9 @@ export function Meals() {
           onCook={() => { setDetails(null); setCooking(detailsMeal.id); }}
           onMove={() => { setDetails(null); setMoving(detailsMeal); }}
           onEdit={() => { setDetails(null); setEditing({ day: detailsMeal.date, meal: detailsMeal }); }}
-          onAddMissing={() => addMissing(detailsMeal)} />
+          onAddMissing={() => addMissing(detailsMeal)}
+          onIngredients={(ingredients) => mealActions.saveMeal({ date: detailsMeal.date, title: detailsMeal.title, notes: detailsMeal.notes, servings: detailsMeal.servings, ingredients }, detailsMeal)
+            .then(() => undefined, (e) => snack(errorText(e)))} />
       )}
       {cooking && (
         <CookMode mealId={cooking} onClose={() => setCooking(null)} />

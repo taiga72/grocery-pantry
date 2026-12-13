@@ -233,13 +233,13 @@ export function CookMode({ mealId, fallback, onClose }: { mealId: string; fallba
             <h2 className="cook__text cook__text--head">Get everything out</h2>
             <ul className="cook__ings">
               {meal.ingredients.map((ing, i) => {
-                const s = ingredientState(ing, items, entries).state;
+                const { state: s, via } = ingredientState(ing, items, entries);
                 const on = ticked.has(i);
                 return (
                   <li key={i}>
                     <button type="button" aria-pressed={on} onClick={() => setTicked((t) => { const n = new Set(t); if (on) n.delete(i); else n.add(i); return n; })}>
                       <span className="cook__tick" aria-hidden="true">{on && <Icon name="check" size={16} strokeWidth={3} />}</span>
-                      <span>{ing.name}{ing.amount && <span className="cook__amount"> · {ing.amount}</span>}</span>
+                      <span>{ing.name}{ing.amount && <span className="cook__amount"> · {ing.amount}</span>}{via && <span className="cook__amount"> · {ing.use && ing.use.item_id === via.id ? `swap: ${ing.use.name.toLowerCase()}${ing.use.how ? ` (${ing.use.how.replace(/\.$/, '')})` : ''}` : `using ${via.name.toLowerCase()}`}</span>}</span>
                       {s === 'missing' && <small>Missing</small>}
                       {s === 'list' && <small>On your list</small>}
                     </button>
@@ -320,7 +320,7 @@ export function CookMode({ mealId, fallback, onClose }: { mealId: string; fallba
             <span className="sheet__handle" aria-hidden="true" />
             <h3>Ingredients</h3>
             <ul>
-              {meal.ingredients.map((ing, i) => <li key={i}>{ing.name}{ing.amount && <span className="cook__amount"> · {ing.amount}</span>}</li>)}
+              {meal.ingredients.map((ing, i) => <li key={i}>{ing.name}{ing.amount && <span className="cook__amount"> · {ing.amount}</span>}{ing.use?.name && <span className="cook__amount"> · swap: {ing.use.name.toLowerCase()}</span>}</li>)}
             </ul>
             <button type="button" className="btn tonal" onClick={() => setShowIngs(false)}>Back to step</button>
           </section>

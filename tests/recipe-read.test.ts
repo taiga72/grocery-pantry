@@ -78,3 +78,17 @@ describe('readRecipeGemini', () => {
     await expect(readRecipeGemini({ models: { generateContent: bad } } as unknown as GeminiLike, 'x')).rejects.toThrow("Couldn't read the recipe");
   });
 });
+
+describe('swaps', () => {
+  it('lists the dish, the missing ingredients and the pantry', async () => {
+    const { swapsText, swapsGemini } = await import('../api/scan');
+    const t = swapsText('Sinigang', ['Fish sauce'], ['Patis', 'Light soy sauce']);
+    expect(t).toContain('Dish: Sinigang');
+    expect(t).toContain('Missing:\n- Fish sauce');
+    expect(t).toContain('- Light soy sauce');
+    const generateContent = vi.fn().mockResolvedValue({ text: JSON.stringify({ swaps: [{ missing: 'Fish sauce', use: ['Patis'], how: 'Same amount.' }] }) });
+    const out = await swapsGemini({ models: { generateContent } } as unknown as GeminiLike, t);
+    expect(out.swaps[0].use).toEqual(['Patis']);
+    expect(generateContent.mock.calls[0][0].config.systemInstruction).toContain('ONLY from their pantry list');
+  });
+});

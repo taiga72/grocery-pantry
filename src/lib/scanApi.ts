@@ -136,3 +136,10 @@ export async function readRecipe(from: { url: string } | { images: PreparedImage
   const body = 'url' in from ? { mode: 'recipe', url: from.url } : { mode: 'recipe', images: strip(from.images) };
   return (await post<{ result: ParsedRecipe }>(body)).result;
 }
+
+export interface Swap { missing: string; use: string[]; how: string }
+
+/** Swaps from the pantry for missing ingredients (Gemini, only when asked). */
+export async function findSwaps(dish: string, missing: string[], pantry: string[]): Promise<Swap[]> {
+  return (await post<{ result: { swaps: Swap[] } }>({ mode: 'swaps', dish, missing, pantry })).result.swaps ?? [];
+}

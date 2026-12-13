@@ -1100,3 +1100,16 @@ body.cooking .bottom-nav { visibility: hidden; }
 .pantry-dock__add--sm { width: 56px; height: 56px; }
 .cook__amount { opacity: .7; font-weight: 400; }
 .ing-line--missing .ing-line__amount { color: var(--md-on-surface-variant); font-weight: 400; }
+
+/* Ingredient rows with close matches and swaps */
+.ing-item + .ing-item { border-top: 1px solid rgba(127, 127, 127, 0.14); }
+.ing-line__via { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--accent-text, var(--accent)); margin-top: 2px; font-weight: 500; }
+.ing-line--pantry .ing-line__via { color: color-mix(in srgb, var(--ink) 62%, var(--lime)); }
+[data-theme='dark'] .ing-line--pantry .ing-line__via { color: var(--lime); }
+.ing-line__undo { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--md-on-surface-variant); text-decoration: underline; }
+.ing-swap { display: flex; align-items: center; gap: 10px; margin: 0 12px 12px 50px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--lime) 30%, var(--paper)); font-size: 14px; line-height: 1.4; }
+.ing-swap > svg { flex: none; color: var(--ink); }
+.ing-swap span { flex: 1; min-width: 0; }
+.ing-swap b { font-weight: 700; }
+.ing-swap .btn { flex: none; height: 36px; padding: 0 14px; font-size: 14px; }
+.ing-find { align-self: flex-start; gap: 6px; margin-top: 4px; padding: 0 6px; }

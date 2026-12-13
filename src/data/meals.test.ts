@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, ingredientState, linkIngredients, mealOn, readinessLine, weekDays, weekStart } from './meals';
+import { addDays, closeNames, ingredientState, linkIngredients, mealOn, readinessLine, weekDays, weekStart } from './meals';
 import type { Item, ListEntry, Meal } from './types';
 
 const item = (p: Partial<Item>): Item => ({
@@ -40,5 +40,34 @@ describe('ingredients', () => {
   it('prefers a planned meal over a skipped one', () => {
     const ms = [meal({ id: 'a', status: 'skipped' }), meal({ id: 'b' })];
     expect(mealOn(ms, '2026-12-11')?.id).toBe('b');
+  });
+});
+
+describe('close ingredients and swaps', () => {
+  it('matches variants but not different ingredients', () => {
+    expect(closeNames('soy sauce', 'Light soy sauce')).toBe(true);
+    expect(closeNames('dark soy sauce', 'Soy sauce')).toBe(true);
+    expect(closeNames('Onions', 'Red onion')).toBe(true);
+    expect(closeNames('banana', 'Bananas (lakatan)')).toBe(true);
+    expect(closeNames('tomatoes', 'Tomato')).toBe(true);
+    expect(closeNames('milk', 'Coconut milk')).toBe(false);
+    expect(closeNames('potato', 'Sweet potatoes')).toBe(false);
+    expect(closeNames('chicken', 'Chicken stock')).toBe(false);
+    expect(closeNames('soy sauce', 'Oyster sauce')).toBe(false);
+    expect(closeNames('pepper', 'Bell pepper')).toBe(false);
+    expect(closeNames('salt', 'Garlic salt')).toBe(false);
+  });
+  it('counts a close variant you have, and an accepted swap', () => {
+    const light = item({ name: 'Light soy sauce', stock_qty: 100, stock_unit: '%' });
+    const patis = item({ name: 'Patis', stock_qty: 100, stock_unit: '%' });
+    const all = [...items, light, patis];
+    const soy = ingredientState({ name: 'Soy sauce', item_id: null }, all, entries);
+    expect(soy.state).toBe('pantry');
+    expect(soy.via?.name).toBe('Light soy sauce');
+    expect(ingredientState({ name: 'Fish sauce', item_id: null }, all, entries).state).toBe('missing');
+    const swapped = ingredientState({ name: 'Fish sauce', item_id: null, use: { name: 'Patis', item_id: 'Patis', how: null } }, all, entries);
+    expect(swapped).toMatchObject({ state: 'pantry', via: { name: 'Patis' } });
+    // A swap you no longer have falls back to the usual check.
+    expect(ingredientState({ name: 'Fish sauce', item_id: null, use: { name: 'Gone', item_id: 'nope', how: null } }, all, entries).state).toBe('missing');
   });
 });

@@ -7,12 +7,13 @@ import { BottomSheet } from '../../components/BottomSheet';
 import { Icon } from '../../components/Icon';
 import { SubScreenBar } from '../../components/SubScreenBar';
 import { useReadyHousehold } from '../../data/HouseholdContext';
-import { addDays, dayKey, dayLabel, ingredientState, mealOn, useAllDishes, useMealActions, type Dish } from '../../data/meals';
-import type { Meal } from '../../data/types';
+import { addDays, dayKey, dayLabel, mealOn, useAllDishes, useMealActions, type Dish } from '../../data/meals';
+import type { Meal, MealIngredient } from '../../data/types';
 import { useSnackbar } from '../../components/Snackbar';
 import { parseSteps } from '../../lib/cooking';
 import { bestMatches } from '../../lib/match';
 import { CookMode } from './CookMode';
+import { IngredientList } from './IngredientList';
 import { RecipeSheet, type RecipeStart } from './RecipeSheet';
 import { errorText } from '../../lib/errors';
 
@@ -123,7 +124,20 @@ export function Dishes() {
 }
 
 function DishSheet({ dish, onClose, onCook, onPlan, onRemove }: { dish: Dish; onClose: () => void; onCook: () => void; onPlan: () => void; onRemove?: () => void }) {
-  const { items, entries } = useReadyHousehold();
+  const { saveMeal } = useMealActions();
+  const snack = useSnackbar();
+  // Accepted swaps are saved on the dish's best version, so Plan it and cooking carry them.
+  const [best, setBest] = useState(dish.best);
+  async function changeIngredients(ingredients: MealIngredient[]) {
+    const was = best;
+    setBest({ ...best, ingredients });
+    try {
+      setBest(await saveMeal({ date: was.date, title: was.title, notes: was.notes, servings: was.servings, ingredients }, was));
+    } catch (e) {
+      setBest(was);
+      snack(errorText(e));
+    }
+  }
   const { summary, steps } = parseSteps(dish.best.notes);
   return (
     <BottomSheet title={dish.title} onClose={onClose}>
@@ -135,21 +149,10 @@ function DishSheet({ dish, onClose, onCook, onPlan, onRemove }: { dish: Dish; on
         <button type="button" className="btn cook-start" onClick={onCook} data-autofocus><Icon name="play" size={18} />Start cooking</button>
         <button type="button" className="btn tonal" onClick={onPlan}><Icon name="calendar" size={18} />Plan it</button>
       </div>
-      {dish.best.ingredients.length > 0 && (
+      {best.ingredients.length > 0 && (
         <section className="meal-details__section" aria-label="Ingredients">
           <h3>Ingredients</h3>
-          <ul className="meal-details__ings">
-            {dish.best.ingredients.map((ing, i) => {
-              const state = ingredientState(ing, items, entries).state;
-              return (
-                <li key={i} className={`ing-line ing-line--${state}`}>
-                  <span className="ing-line__mark" aria-hidden="true"><Icon name={state === 'pantry' ? 'check' : state === 'list' ? 'cart' : 'plus'} size={14} strokeWidth={2.6} /></span>
-                  <span className="ing-line__name">{ing.name}{ing.amount && <small className="ing-line__amount">{ing.amount}</small>}</span>
-                  <small>{state === 'pantry' ? 'Have it' : state === 'list' ? 'On your list' : 'Missing'}</small>
-                </li>
-              );
-            })}
-          </ul>
+          <IngredientList title={dish.title} ingredients={best.ingredients} onChange={(next) => void changeIngredients(next)} />
         </section>
       )}
       <section className="meal-details__section" aria-label="Steps">
