@@ -3,13 +3,30 @@
 Kusina is a Vite + React + TypeScript PWA on Vercel with Supabase. This note is for continuing the
 native-app work in Claude Code on Kim's Mac.
 
-## Where things stand
-- The PWA works (Add to Home Screen). Live at the Vercel main URL; data in Supabase.
-- Kim's Mac (checked 2026-12-13): macOS 27, Xcode 27 + iOS 27 SDK and simulators, Node 24, git, GitHub CLI
-  signed in as taiga72. One "Apple Development" certificate, no "Apple Distribution". CocoaPods not installed.
-  The repo isn't cloned there yet.
-- Open question for Kim: paid Apple Developer Program ($99/yr) or a free Apple ID? Free signing expires
-  after 7 days and can't do push or a share extension.
+## Where things stand (updated 2026-12-13)
+- **Built:** Kusina runs on Kim's iPhone "Burpee" as a Capacitor 8 app (`com.kimsantiago.kusina`, Swift
+  Package Manager, no CocoaPods), signed with Kim's **free** Apple ID (Kim's choice: 7-day signing).
+  Design: `docs/superpowers/specs/2026-12-13-kusina-iphone-app-design.md`; plan:
+  `docs/superpowers/plans/2026-12-13-kusina-iphone-app.md`.
+- Done from the plan below: 1 (Capacitor), 2 (`VITE_API_BASE` + CORS for `capacitor://localhost` in
+  `api/scan.ts`), 3 (Google sign-in through Apple's sign-in sheet: `src/lib/nativeAuth.ts`,
+  `ios/App/App/WebAuthPlugin.swift`, redirect `com.kimsantiago.kusina://auth` is in Supabase's Redirect URLs),
+  6 (icon, splash). Reminders show "not available in the iPhone app yet".
+- Not done (need the paid account): share extension, APNs reminders, TestFlight. JillianJ's phone: not for now.
+
+## Installing and the 7-day renewal
+- `KUSINA_DEVICE=Burpee KUSINA_TEAM=<team id> npm run ios:phone` builds and installs from this folder.
+  The team id is never committed (the repo is public); don't pick a team in Xcode's Signing tab, as that
+  writes it into `project.pbxproj`.
+- The renewer (`scripts/ios-renew.mjs`, LaunchAgent `com.kimsantiago.kusina.renew`) runs at 9:20, 21:20 and
+  login. Under 2 days left, it builds GitHub's `main` in a private worktree
+  (`~/Library/Application Support/KusinaRenew/checkout`) and reinstalls on Burpee. Its settings
+  (`KUSINA_TEAM`, `VITE_*`) are in `~/Library/Application Support/KusinaRenew/.env`; log at
+  `~/Library/Logs/kusina-renew.log`. On / off / check now: `npm run ios:renew:on` (with `KUSINA_DEVICE`),
+  `ios:renew:off`, `ios:renew` (`KUSINA_RENEW_FORCE=1` to force).
+- It needs: the Mac on, Burpee on the same Wi-Fi (or cabled) and unlocked now and then, and **Xcode signed in**
+  (Settings → Accounts). On 2026-12-13 Xcode was found signed out, which also breaks Kita's and Tally's renewals.
+- It runs the copy of itself in the private checkout, so changes to the renewer take effect once on `main`.
 
 ## Why go native
 The main gain is a **Share extension**: share an Instagram reel / recipe link / screenshot from any app
