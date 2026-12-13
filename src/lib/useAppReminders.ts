@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { planAppReminders } from '../data/appReminders';
 import { useHousehold } from '../data/HouseholdContext';
 import { notificationSettings } from '../data/pantry';
-import { CHANGED, readOn, replaceReminders } from './appReminders';
+import { CHANGED, readOn, replaceInOrder } from './appReminders';
 import { isNativeApp } from './nativeAuth';
 
 /** In the signed-in app: keeps the next 7 days scheduled, and opens the right screen when one is tapped. */
@@ -36,8 +36,9 @@ export function useAppReminders(): void {
     if (!isNativeApp() || !household) return;
     // A moment after the last change, so ticking off several list items doesn't reschedule each time.
     const timer = window.setTimeout(() => {
-      const plan = on ? planAppReminders({ items, entries, meals, settings: notificationSettings(household) }, new Date()) : [];
-      replaceReminders(LocalNotifications, plan).catch((e) => console.warn('Reminders not scheduled:', e));
+      // On/off is read when the run starts, so a Turn off in between always wins.
+      const plan = () => (readOn() ? planAppReminders({ items, entries, meals, settings: notificationSettings(household) }, new Date()) : []);
+      replaceInOrder(LocalNotifications, plan).catch((e) => console.warn('Reminders not scheduled:', e));
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [on, opened, household, items, entries, meals]);

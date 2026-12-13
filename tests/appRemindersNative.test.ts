@@ -34,3 +34,44 @@ describe('replaceReminders', () => {
     expect(calls).toEqual(['cancel 5']);
   });
 });
+
+describe('replaceInOrder', () => {
+  it('runs one replacement at a time, so an older plan can never land after a newer one', async () => {
+    const { replaceInOrder } = await import('../src/lib/appReminders');
+    const calls: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let first = true;
+    const plugin = {
+      getPending: vi.fn(async () => {
+        if (first) { first = false; await gate; }
+        return { notifications: [] };
+      }),
+      cancel: vi.fn(async () => {}),
+      schedule: vi.fn(async (o: { notifications: { title: string }[] }) => { calls.push(o.notifications[0].title); return { notifications: [] }; }),
+    } as unknown as NotificationsPlugin;
+    const plan = (title: string) => () => [{ id: 1, at, title, body: '', url: '/' }];
+    const a = replaceInOrder(plugin, plan('old'));
+    const b = replaceInOrder(plugin, plan('new'));
+    release();
+    await Promise.all([a, b]);
+    expect(calls).toEqual(['old', 'new']);
+  });
+  it('works out each plan when its turn comes, so a clear queued after it wins', async () => {
+    const { replaceInOrder } = await import('../src/lib/appReminders');
+    const { plugin, raw } = fakePlugin([]);
+    let on = true;
+    const a = replaceInOrder(plugin, () => (on ? [{ id: 1, at, title: 'x', body: '', url: '/' }] : []));
+    on = false;
+    const b = replaceInOrder(plugin, () => []);
+    await Promise.all([a, b]);
+    expect(raw.schedule).toHaveBeenCalledTimes(0);
+  });
+  it('keeps going after a failed run', async () => {
+    const { replaceInOrder } = await import('../src/lib/appReminders');
+    const { plugin, raw } = fakePlugin([]);
+    await expect(replaceInOrder(plugin, () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    await replaceInOrder(plugin, () => [{ id: 3, at, title: 'y', body: '', url: '/' }]);
+    expect(raw.schedule).toHaveBeenCalledTimes(1);
+  });
+});

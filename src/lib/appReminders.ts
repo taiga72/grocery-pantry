@@ -34,6 +34,18 @@ export async function replaceReminders(plugin: NotificationsPlugin, plan: Planne
   }
 }
 
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Replaces the scheduled reminders one run at a time. `plan` is worked out when this run's turn comes, so a
+ * clear (sign-out, Turn off) queued after a reschedule always has the last word.
+ */
+export function replaceInOrder(plugin: NotificationsPlugin, plan: () => PlannedReminder[]): Promise<void> {
+  const run = queue.then(() => replaceReminders(plugin, plan()));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 export async function appReminderState(): Promise<AppReminderState> {
   const { display } = await LocalNotifications.checkPermissions();
   if (display === 'denied') return 'denied';
@@ -55,7 +67,7 @@ export async function turnOffAppReminders(): Promise<void> {
 /** Removes the daily reminders, e.g. on sign-out, so a signed-out phone gets nothing. */
 export async function clearAppReminders(): Promise<void> {
   if (!isNativeApp()) return;
-  await replaceReminders(LocalNotifications, []);
+  await replaceInOrder(LocalNotifications, () => []);
 }
 
 export async function sendAppTest(time: string): Promise<void> {

@@ -21,10 +21,14 @@ export function AppNotifications() {
   const [error, setError] = useState<string | null>(null);
   const time = formatTime(notificationSettings(household).dailySummaryTime);
 
+  // Checked again on coming back to Kusina, e.g. after allowing notifications in Settings.
   useEffect(() => {
     let live = true;
-    appReminderState().then((s) => live && setState(s)).catch(() => live && setState('off'));
-    return () => { live = false; };
+    const read = () => appReminderState().then((s) => live && setState(s)).catch(() => live && setState('off'));
+    const back = () => { if (document.visibilityState === 'visible') void read(); };
+    void read();
+    document.addEventListener('visibilitychange', back);
+    return () => { live = false; document.removeEventListener('visibilitychange', back); };
   }, []);
 
   async function run(fn: () => Promise<string | null>) {
