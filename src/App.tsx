@@ -10,6 +10,7 @@ import { PullToRefresh } from './components/PullToRefresh';
 import { useHousehold } from './data/HouseholdContext';
 import { clearAppReminders } from './lib/appReminders';
 import { useAppReminders } from './lib/useAppReminders';
+import { useShareInbox } from './lib/shareInbox';
 import { supabase } from './lib/supabase';
 import { Budget } from './screens/Budget';
 import { Home } from './screens/Home';
@@ -81,7 +82,7 @@ function Gate() {
     case 'ready':
       return (
         <>
-          <AppReminders />
+          <NativeHooks />
           <Routes location={background ?? location}>
             <Route path="/" element={<Intro><Home /></Intro>} />
             <Route path="/list" element={<Intro><ShoppingList /></Intro>} />
@@ -113,8 +114,9 @@ function Gate() {
   }
 }
 
-/** Keeps the iPhone app's own reminders scheduled (does nothing on the web). */
-function AppReminders() {
+/** The iPhone app's own jobs, signed in only: reminders, and anything shared to Kusina (nothing on the web). */
+function NativeHooks() {
   useAppReminders();
+  useShareInbox();
   return null;
 }

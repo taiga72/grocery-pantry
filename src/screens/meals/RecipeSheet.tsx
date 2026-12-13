@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Icon } from '../../components/Icon';
 import { useSnackbar } from '../../components/Snackbar';
@@ -9,6 +9,7 @@ import { stepsToNotes } from '../../lib/cooking';
 import { errorText } from '../../lib/errors';
 import { prepareFile, type PreparedImage } from '../../lib/image';
 import { readRecipe, type ParsedRecipe } from '../../lib/scanApi';
+import type { SharedRecipe } from '../../lib/shareInbox';
 import { IngredientList } from './IngredientList';
 
 const MAX_PHOTOS = 4;
@@ -20,20 +21,20 @@ export interface RecipeStart { recipe: ParsedRecipe; source: string }
  * Add a recipe: paste a link or pick screenshots / photos, then check what was read against the
  * pantry (Have it / On your list / Missing) and save it to Your dishes.
  */
-export function RecipeSheet({ start, onClose, onSaved }: { start?: RecipeStart; onClose: () => void; onSaved: (meal: Meal) => void }) {
+export function RecipeSheet({ start, shared, onClose, onSaved }: { start?: RecipeStart; shared?: SharedRecipe; onClose: () => void; onSaved: (meal: Meal) => void }) {
   const [read, setRead] = useState<RecipeStart | null>(start ?? null);
   return read
     ? <RecipeReview start={read} onBack={() => setRead(null)} onClose={onClose} onSaved={onSaved} />
-    : <RecipePick onRead={setRead} onClose={onClose} />;
+    : <RecipePick onRead={setRead} onClose={onClose} shared={shared} />;
 }
 
 function hostOf(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'a link'; }
 }
 
-function RecipePick({ onRead, onClose }: { onRead: (r: RecipeStart) => void; onClose: () => void }) {
-  const [link, setLink] = useState('');
-  const [photos, setPhotos] = useState<PreparedImage[]>([]);
+function RecipePick({ onRead, onClose, shared }: { onRead: (r: RecipeStart) => void; onClose: () => void; shared?: SharedRecipe }) {
+  const [link, setLink] = useState(shared?.url ?? '');
+  const [photos, setPhotos] = useState<PreparedImage[]>(shared?.images ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -49,6 +50,16 @@ function RecipePick({ onRead, onClose }: { onRead: (r: RecipeStart) => void; onC
       setBusy(false);
     }
   }
+
+  // Shared from another app: read it straight away, unless photos were left out (then you check and tap Read).
+  const sharedRead = useRef(false);
+  useEffect(() => {
+    if (!shared || shared.tookFirst || sharedRead.current) return;
+    sharedRead.current = true;
+    if (shared.images?.length) void go({ images: shared.images });
+    else if (shared.url) void go({ url: shared.url });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
@@ -87,6 +98,7 @@ function RecipePick({ onRead, onClose }: { onRead: (r: RecipeStart) => void; onC
         <button type="submit" className="btn filled" disabled={!url}>Read link</button>
       </form>
       <p className="recipe-or"><span>or</span></p>
+      {shared?.tookFirst && <p className="muted">Kusina reads up to {MAX_PHOTOS} photos at a time, so it took the first {MAX_PHOTOS}.</p>}
       {photos.length > 0 && (
         <div className="recipe-thumbs">
           {photos.map((p, i) => (

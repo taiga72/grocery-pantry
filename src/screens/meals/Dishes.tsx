@@ -15,6 +15,7 @@ import { bestMatches } from '../../lib/match';
 import { CookMode } from './CookMode';
 import { IngredientList } from './IngredientList';
 import { RecipeSheet, type RecipeStart } from './RecipeSheet';
+import type { SharedRecipe } from '../../lib/shareInbox';
 import { errorText } from '../../lib/errors';
 
 /** Every dish you've planned, with its recipe (steps + ingredients), so old favourites are never lost. */
@@ -28,8 +29,20 @@ export function Dishes() {
   // The Scan screen's Recipe mode opens this page with what it read (or asks for the link box).
   const location = useLocation();
   const navigate = useNavigate();
-  const incoming = (location.state as { recipe?: RecipeStart; addRecipe?: boolean } | null) ?? null;
-  const [adding, setAdding] = useState<RecipeStart | true | null>(() => incoming?.recipe ?? (incoming?.addRecipe ? true : null));
+  const incoming = (location.state as { recipe?: RecipeStart; addRecipe?: boolean; share?: SharedRecipe } | null) ?? null;
+  const [adding, setAdding] = useState<RecipeStart | true | null>(() => incoming?.recipe ?? (incoming?.addRecipe || incoming?.share ? true : null));
+  // Something shared to Kusina from another app. Each share has its own id, so one arriving while this page
+  // is open still opens Add a recipe (and replaces one already open).
+  const [shared, setShared] = useState<SharedRecipe | undefined>(() => incoming?.share);
+  const shareId = incoming?.share?.id;
+  useEffect(() => {
+    if (!incoming?.share) return;
+    setShared(incoming.share);
+    setAdding(true);
+    const { share: _s, ...rest } = incoming;
+    navigate(location.pathname + location.search, { replace: true, state: Object.keys(rest).length ? rest : null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shareId]);
   useEffect(() => {
     // Forget the hand-off so a reload or Back doesn't open it again.
     if (incoming?.recipe || incoming?.addRecipe) {
@@ -117,7 +130,8 @@ export function Dishes() {
       {open && <DishSheet dish={open} onClose={() => setOpen(null)} onCook={() => { setCooking(open.best); setOpen(null); }} onPlan={() => { setPlanning(open); setOpen(null); }}
         onRemove={open.savedOnly ? () => void removeSaved(open) : undefined} />}
       {cooking && createPortal(<CookMode mealId={cooking.id} fallback={cooking} onClose={() => setCooking(null)} />, document.querySelector('.app') ?? document.body)}
-      {adding && <RecipeSheet start={adding === true ? undefined : adding} onClose={() => setAdding(null)} onSaved={() => { setAdding(null); setQuery(''); }} />}
+      {adding && <RecipeSheet key={shared?.id ?? 'manual'} start={adding === true ? undefined : adding} shared={shared}
+        onClose={() => { setAdding(null); setShared(undefined); }} onSaved={() => { setAdding(null); setShared(undefined); setQuery(''); }} />}
       {planning && <PlanDaySheet dish={planning} meals={meals} today={today} onPick={(d) => void planOn(planning, d)} onClose={() => setPlanning(null)} />}
     </div>
   );

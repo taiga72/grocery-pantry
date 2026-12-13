@@ -1,5 +1,11 @@
 /** What the iPhone share sheet sent to Kusina (KusinaShare extension -> ShareInboxPlugin), and what it opens. */
 
+import { registerPlugin } from '@capacitor/core';
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { isNativeApp } from './nativeAuth';
+import { prepareFile, type PreparedImage } from './image';
+
 /** What ShareInbox.take() resolves with. `at` is Unix seconds; `url` is null when only photos were shared. */
 export interface InboxNote { found: boolean; url?: string | null; images?: string[]; total?: number; at?: number }
 
@@ -18,4 +24,44 @@ export function decidePickup(note: InboxNote, now: Date, maxAgeMs = SHARE_MAX_AG
     return { kind: 'photos', images: images.slice(0, MAX_PHOTOS), tookFirst: Math.max(note.total ?? 0, images.length) > MAX_PHOTOS };
   }
   return note.url && /^https?:\/\//i.test(note.url) ? { kind: 'link', url: note.url } : null;
+}
+
+// ---- In the app: pick the share up and open Your dishes with it ----
+
+/** What Your dishes opens Add a recipe with. `id` changes with every share, so a new one opens even on Your dishes. */
+export interface SharedRecipe { id: number; url?: string; images?: PreparedImage[]; tookFirst?: boolean }
+
+const ShareInbox = registerPlugin<{ take(): Promise<InboxNote> }>('ShareInbox');
+let busy = false;
+
+async function toImage(b64: string, i: number): Promise<PreparedImage> {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return prepareFile(new File([bytes], `shared-${i + 1}.jpg`, { type: 'image/jpeg' }));
+}
+
+/** iPhone app only: on opening Kusina and on coming back to it, opens Add a recipe with anything shared to it. */
+export function useShareInbox(): void {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    const check = async () => {
+      if (busy || document.visibilityState !== 'visible') return;
+      busy = true;
+      try {
+        const pick = decidePickup(await ShareInbox.take(), new Date());
+        if (!pick) return;
+        const share: SharedRecipe = pick.kind === 'link'
+          ? { id: Date.now(), url: pick.url }
+          : { id: Date.now(), images: await Promise.all(pick.images.map(toImage)), tookFirst: pick.tookFirst };
+        navigate('/meals/dishes', { state: { share } });
+      } catch (e) {
+        console.warn('Share not opened:', e);
+      } finally {
+        busy = false;
+      }
+    };
+    void check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [navigate]);
 }
